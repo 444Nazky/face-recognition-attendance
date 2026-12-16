@@ -302,17 +302,6 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       </div>
 
       <div className="scan-stage">
-        <div className="scan-feedback-slot">
-          {phase === 'success' && feedback?.kind === 'success' && (
-            <div className="scan-success-popup" key={feedbackKey}>
-              <Icon name="check" size={15} />
-              <span>
-                {feedback.name} • {feedback.type === 'in' ? 'Masuk' : 'Pulang'} {feedback.time} • Berhasil
-              </span>
-            </div>
-          )}
-        </div>
-
         <div className={`scan-circle-wrap state-${visualState}`}>
           <div className={`scan-circle state-${visualState}`} ref={stageRef}>
             <video ref={videoRef} className="scan-video-circle" autoPlay playsInline muted />
@@ -356,6 +345,17 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
             <span className={`scan-progress ${phase}`} key={feedbackKey} />
           </div>
         )}
+
+        <div className="scan-feedback-slot">
+          {phase === 'success' && feedback?.kind === 'success' && (
+            <div className="scan-success-popup" key={feedbackKey}>
+              <Icon name="check" size={15} />
+              <span>
+                {feedback.name} • {feedback.type === 'in' ? 'Masuk' : 'Pulang'} {feedback.time} • Berhasil
+              </span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
