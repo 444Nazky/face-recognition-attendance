@@ -1,0 +1,53 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - generic [ref=f3e3]:
+      - generic [ref=f3e4]: A
+      - generic [ref=f3e5]:
+        - heading "Preview Petugas · Interaktif" [level=1] [ref=f3e6]
+        - paragraph [ref=f3e7]: Klik seperti aplikasi asli · 8 layar
+    - generic [ref=f3e8]:
+      - navigation [ref=f3e9]:
+        - link "📱 Mockup" [ref=f3e10] [cursor=pointer]:
+          - /url: absensi-mockup.html
+        - link "📱 Preview" [ref=f3e11] [cursor=pointer]:
+          - /url: preview-mobile.html
+        - link "👮 Petugas board" [ref=f3e12] [cursor=pointer]:
+          - /url: absensi-petugas.html
+        - link "👮 Petugas Preview" [ref=f3e13] [cursor=pointer]:
+          - /url: preview-petugas.html
+        - link "🖥 Board" [ref=f3e14] [cursor=pointer]:
+          - /url: admin-dashboard.html
+        - link "🖥 Admin Preview" [ref=f3e15] [cursor=pointer]:
+          - /url: preview-admin.html
+      - button "Reset demo" [ref=f3e16] [cursor=pointer]
+      - button "Aktifkan mode gelap" [ref=f3e17] [cursor=pointer]:
+        - generic [ref=f3e20]: Mode gelap
+  - paragraph [ref=f3e21]: Preview interaktif — klik tombol & tab seperti aplikasi asli · klik bingkai wajah = verifikasi berhasil · shift+klik = simulasi gagal.
+  - main [ref=f3e22]:
+    - generic [ref=f3e26]:
+      - generic [ref=f3e31]:
+        - generic [ref=f3e32]: Welcome Back,
+        - strong [ref=f3e33]: Log In!
+      - img "Karyamas Plantation" [ref=f3e35]
+      - generic [ref=f3e58]:
+        - generic [ref=f3e59]:
+          - textbox "Username" [ref=f3e60]:
+            - /placeholder: Enter Username
+          - generic [ref=f3e61] [cursor=pointer]
+        - generic [ref=f3e64]:
+          - textbox "Password" [ref=f3e65]:
+            - /placeholder: Enter Password
+          - button "Tampilkan password" [ref=f3e66] [cursor=pointer]
+        - generic [ref=f3e69]:
+          - button "LOG IN" [ref=f3e70] [cursor=pointer]
+          - button "HOME" [ref=f3e71] [cursor=pointer]
+        - paragraph [ref=f3e72]: Absensi Face Recognition - v0.0.0
+      - generic [ref=f3e73]: Perangkat terverifikasi • Device ID terikat
+  - status
+  - status:
+    - generic:
+      - generic:
+        - strong: Mode guest (lihat saja)
+        - paragraph
+      - button "Tutup"
+    - button "Masuk sebagai Petugas"

@@ -1,0 +1,49 @@
+- generic [active] [ref=f16e1]:
+  - banner [ref=f16e2]:
+    - generic [ref=f16e3]:
+      - generic [ref=f16e4]: A
+      - generic [ref=f16e5]:
+        - heading "Preview Mobile · Interaktif" [level=1] [ref=f16e6]
+        - paragraph [ref=f16e7]: Klik seperti aplikasi asli · 12 layar
+    - generic [ref=f16e8]:
+      - navigation [ref=f16e9]:
+        - link "📱 Mockup" [ref=f16e10] [cursor=pointer]:
+          - /url: absensi-mockup.html
+        - link "📱 Preview" [ref=f16e11] [cursor=pointer]:
+          - /url: preview-mobile.html
+        - link "🖥 Board" [ref=f16e12] [cursor=pointer]:
+          - /url: admin-dashboard.html
+        - link "🖥 Preview" [ref=f16e13] [cursor=pointer]:
+          - /url: preview-admin.html
+      - button "Reset demo" [ref=f16e14] [cursor=pointer]
+      - button "Aktifkan mode terang" [ref=f16e15] [cursor=pointer]:
+        - generic [ref=f16e18]: Mode terang
+  - paragraph [ref=f16e19]: Preview interaktif — klik tombol & tab seperti aplikasi asli · klik bingkai wajah = verifikasi berhasil · shift+klik = simulasi gagal · tombol absen reset tiap hari.
+  - main [ref=f16e20]:
+    - generic [ref=f16e24]:
+      - generic [ref=f16e29]:
+        - generic [ref=f16e30]: Welcome Back,
+        - strong [ref=f16e31]: Log In!
+      - img "Karyamas Plantation" [ref=f16e33]
+      - generic [ref=f16e56]:
+        - generic [ref=f16e57]:
+          - textbox "Username" [ref=f16e58]:
+            - /placeholder: Enter Username
+          - generic [ref=f16e59] [cursor=pointer]
+        - generic [ref=f16e62]:
+          - textbox "Password" [ref=f16e63]:
+            - /placeholder: Enter Password
+          - button "Tampilkan password" [ref=f16e64] [cursor=pointer]
+        - generic [ref=f16e67]:
+          - button "LOG IN" [ref=f16e68] [cursor=pointer]
+          - button "HOME" [ref=f16e69] [cursor=pointer]
+        - paragraph [ref=f16e70]: Absensi Face Recognition - v0.0.0
+      - generic [ref=f16e71]: Perangkat terverifikasi • Device ID terikat
+  - status
+  - status:
+    - generic:
+      - generic:
+        - strong: Mode guest (lihat saja)
+        - paragraph
+      - button "Tutup"
+    - button "Masuk sebagai Petugas"

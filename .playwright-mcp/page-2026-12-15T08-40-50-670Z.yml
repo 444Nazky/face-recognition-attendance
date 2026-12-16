@@ -1,0 +1,469 @@
+- generic [active] [ref=f32e1]:
+  - banner [ref=f32e2]:
+    - generic [ref=f32e3]:
+      - generic [ref=f32e4]: A
+      - generic [ref=f32e5]:
+        - heading "Absensi Face Recognition" [level=1] [ref=f32e6]
+        - paragraph [ref=f32e7]: Mobile UI mockup · 12 layar lengkap
+    - generic [ref=f32e8]:
+      - navigation [ref=f32e9]:
+        - link "📱 Mockup" [ref=f32e10] [cursor=pointer]:
+          - /url: absensi-mockup.html
+        - link "📱 Preview" [ref=f32e11] [cursor=pointer]:
+          - /url: preview-mobile.html
+        - link "👮 Petugas" [ref=f32e12] [cursor=pointer]:
+          - /url: absensi-petugas.html
+        - link "👮 Preview" [ref=f32e13] [cursor=pointer]:
+          - /url: preview-petugas.html
+        - link "🖥 Board" [ref=f32e14] [cursor=pointer]:
+          - /url: admin-dashboard.html
+        - link "🖥 Preview" [ref=f32e15] [cursor=pointer]:
+          - /url: preview-admin.html
+      - button "Aktifkan mode gelap" [ref=f32e16] [cursor=pointer]:
+        - generic [ref=f32e19]: Mode gelap
+  - main [ref=f32e20]:
+    - generic [ref=f32e21]:
+      - generic [ref=f32e22]:
+        - generic [ref=f32e23]: "01"
+        - text: Login & device verification
+      - generic [ref=f32e25]:
+        - generic [ref=f32e30]:
+          - generic [ref=f32e31]: Welcome Back,
+          - strong [ref=f32e32]: Log In!
+        - img "Karyamas Plantation" [ref=f32e34]
+        - generic [ref=f32e57]:
+          - generic [ref=f32e58]:
+            - textbox "Username" [ref=f32e59]:
+              - /placeholder: Enter Username
+            - generic [ref=f32e60] [cursor=pointer]
+          - generic [ref=f32e63]:
+            - textbox "Password" [ref=f32e64]:
+              - /placeholder: Enter Password
+            - button "Tampilkan password" [ref=f32e65] [cursor=pointer]
+          - generic [ref=f32e68]:
+            - button "LOG IN" [ref=f32e69] [cursor=pointer]
+            - button "HOME" [ref=f32e70] [cursor=pointer]
+          - paragraph [ref=f32e71]: Absensi Face Recognition - v2.4.0
+        - generic [ref=f32e72]: Perangkat terverifikasi • Device ID terikat
+    - generic [ref=f32e76]:
+      - generic [ref=f32e77]:
+        - generic [ref=f32e78]: "02"
+        - text: Beranda guest · mode lihat-saja
+      - generic [ref=f32e80]:
+        - generic [ref=f32e81]:
+          - generic [ref=f32e82]: 9:41
+          - generic [ref=f32e83]: 5G
+        - generic [ref=f32e88]:
+          - generic [ref=f32e93]:
+            - strong [ref=f32e94]: Guest
+            - generic [ref=f32e95]: Mode lihat-saja · tanpa login
+          - generic [ref=f32e96]: Guest
+        - generic [ref=f32e101]:
+          - strong [ref=f32e102]: Hubungi Admin
+          - generic [ref=f32e103]: Akun guest belum punya area kerja, rute, atau hak akses.
+        - generic [ref=f32e104]:
+          - generic [ref=f32e105]:
+            - generic [ref=f32e114]: Lokasi kantor · lihat saja
+            - generic [ref=f32e116]: 50 m
+          - generic [ref=f32e117]: Kantor Pusat · Jl. Sudirman 45
+          - generic [ref=f32e124]:
+            - generic [ref=f32e125]: GPS Valid · Anti-Spoofing aktif
+            - generic [ref=f32e128]: ±4 m
+        - generic [ref=f32e129]:
+          - generic [ref=f32e130]:
+            - generic [ref=f32e131]:
+              - generic [ref=f32e132]: Shift hari ini
+              - strong [ref=f32e133]: Belum tersedia
+            - generic [ref=f32e134]: Terkunci
+          - generic [ref=f32e136]:
+            - generic [ref=f32e137]: Data shift hanya untuk petugas
+            - generic [ref=f32e138]: —
+        - generic [ref=f32e140]:
+          - button "Absen Masuk Sekarang" [ref=f32e141]
+          - paragraph [ref=f32e144]: Masuk sebagai petugas untuk memulai absensi
+        - navigation [ref=f32e145]:
+          - generic [ref=f32e146]: Beranda
+          - generic [ref=f32e150] [cursor=pointer]: Riwayat
+          - generic [ref=f32e157]: Server
+          - generic [ref=f32e161]: Profil
+    - generic [ref=f32e165]:
+      - generic [ref=f32e166]:
+        - generic [ref=f32e167]: "03"
+        - text: Server & endpoint
+      - generic [ref=f32e169]:
+        - generic [ref=f32e170]:
+          - generic [ref=f32e171]: 10:58
+          - generic [ref=f32e172]: 4G+
+        - generic [ref=f32e177]:
+          - heading "Pilih Endpoint" [level=2] [ref=f32e178]
+          - paragraph [ref=f32e179]: Server intranet yang dipakai aplikasi.
+          - generic [ref=f32e180]:
+            - generic [ref=f32e184]:
+              - generic [ref=f32e185]:
+                - strong [ref=f32e186]: Intranet Kantor (LAN)
+                - generic [ref=f32e187]: Aktif
+              - textbox "URL endpoint" [ref=f32e188]: http://192.168.1.123:3000/api
+              - generic [ref=f32e189]: Server utama. Bisa diganti nama & URL-nya.
+            - button "Ubah endpoint" [ref=f32e190] [cursor=pointer]
+          - button "Simpan & Terapkan" [ref=f32e194] [cursor=pointer]
+          - paragraph [ref=f32e195]: Antrean offline tersimpan. Sinkronkan dari Beranda saat server terhubung.
+        - button "Sinkronisasi" [ref=f32e196] [cursor=pointer]
+        - navigation [ref=f32e201]:
+          - generic [ref=f32e202]: Beranda
+          - generic [ref=f32e206] [cursor=pointer]: Riwayat
+          - generic [ref=f32e213]: Server
+          - generic [ref=f32e217]: Profil
+    - generic [ref=f32e221]:
+      - generic [ref=f32e222]:
+        - generic [ref=f32e223]: "04"
+        - text: Persyaratan pendaftaran wajah
+      - generic [ref=f32e225]:
+        - generic [ref=f32e226]:
+          - generic [ref=f32e227]: 9:41
+          - generic [ref=f32e228]: 5G
+        - generic [ref=f32e233]:
+          - button "Kembali" [ref=f32e234] [cursor=pointer]
+          - heading "Pendaftaran Wajah" [level=2] [ref=f32e237]
+        - paragraph [ref=f32e238]: Sebelum memindai, pastikan kondisi berikut terpenuhi.
+        - generic [ref=f32e239]:
+          - generic [ref=f32e244]:
+            - strong [ref=f32e245]: Wajah terlihat jelas
+            - generic [ref=f32e246]: Tanpa masker, kacamata gelap, atau penutup wajah.
+          - generic [ref=f32e251]:
+            - strong [ref=f32e252]: Pencahayaan cukup
+            - generic [ref=f32e253]: Hindari cahaya dari belakang dan ruangan gelap.
+          - generic [ref=f32e258]:
+            - strong [ref=f32e259]: Hadap kamera depan
+            - generic [ref=f32e260]: Wajah di dalam bingkai, jarak sekitar 40 cm.
+          - generic [ref=f32e265]:
+            - strong [ref=f32e266]: Perangkat & lokasi aktif
+            - generic [ref=f32e267]: Perangkat terverifikasi dan GPS valid.
+        - generic [ref=f32e272]:
+          - strong [ref=f32e273]: Data wajah terenkripsi
+          - generic [ref=f32e274]: Embedding disimpan aman, bukan foto mentah.
+        - button "Mulai Pemindaian" [ref=f32e276] [cursor=pointer]
+        - paragraph [ref=f32e277]: 3 langkah liveness · ±10 detik
+    - generic [ref=f32e278]:
+      - generic [ref=f32e279]:
+        - generic [ref=f32e280]: "05"
+        - text: Liveness · akun baru (3 langkah)
+      - generic [ref=f32e282]:
+        - generic [ref=f32e285]:
+          - button "Batal" [ref=f32e286] [cursor=pointer]
+          - generic [ref=f32e289]: Cahaya cukup
+        - generic [ref=f32e292]:
+          - heading "Verifikasi Wajah" [level=2] [ref=f32e293]
+          - paragraph [ref=f32e294]: Pastikan wajah terlihat jelas dan tidak tertutup
+        - generic [ref=f32e299]:
+          - paragraph [ref=f32e303]: Posisikan wajah di dalam bingkai
+          - generic [ref=f32e304]: Mendeteksi wajah
+        - generic [ref=f32e306]:
+          - generic [ref=f32e307]:
+            - strong [ref=f32e308]: Instruksi liveness
+            - generic [ref=f32e309]: 2 dari 3
+          - generic [ref=f32e310]:
+            - generic [ref=f32e311]: "1"
+            - text: Posisikan wajah di dalam bingkai
+          - generic [ref=f32e312]:
+            - generic [ref=f32e313]: "2"
+            - text: Kedipkan mata perlahan
+          - generic [ref=f32e314]:
+            - generic [ref=f32e315]: "3"
+            - text: Tersenyum singkat
+          - paragraph [ref=f32e320]: Langkah kedip & senyum hanya saat pendaftaran pertama
+        - generic [ref=f32e323]: Jangan tutup aplikasi selama verifikasi
+    - generic [ref=f32e324]:
+      - generic [ref=f32e325]:
+        - generic [ref=f32e326]: "06"
+        - text: Home & location validation
+      - generic [ref=f32e328]:
+        - generic [ref=f32e329]:
+          - generic [ref=f32e330]: 9:41
+          - generic [ref=f32e331]: 5G
+        - generic [ref=f32e337]:
+          - img "Foto profil Arya Rahman" [ref=f32e339]
+          - generic [ref=f32e340]:
+            - strong [ref=f32e341]: Arya Rahman
+            - generic [ref=f32e342]: Product Designer · Kreatif
+        - generic [ref=f32e346]:
+          - generic [ref=f32e347]:
+            - generic [ref=f32e348]: Waktu server
+            - generic [ref=f32e349]: 07:54:12
+          - generic [ref=f32e350]: Tersinkron
+        - generic [ref=f32e352]:
+          - generic [ref=f32e353]:
+            - generic [ref=f32e362]: Dalam Radius Kantor (18m)
+            - generic [ref=f32e364]: 50 m
+          - generic [ref=f32e365]: Kantor Pusat · Jl. Sudirman 45
+          - generic [ref=f32e372]:
+            - generic [ref=f32e373]: GPS Valid · Anti-Spoofing aktif
+            - generic [ref=f32e376]: ±4 m
+        - generic [ref=f32e377]:
+          - generic [ref=f32e378]:
+            - generic [ref=f32e379]:
+              - generic [ref=f32e380]: Shift hari ini
+              - strong [ref=f32e381]: Reguler · 08:00 – 17:00
+            - generic [ref=f32e382]: Aktif
+          - generic [ref=f32e385]:
+            - generic [ref=f32e386]: Masuk 07:00
+            - generic [ref=f32e387]: Sisa 6 jam 12 menit
+        - generic [ref=f32e389]:
+          - button "Absen Jam Masuk" [ref=f32e390] [cursor=pointer]
+          - paragraph [ref=f32e394]: Absen masuk dibuka 07:00 – 08:15
+        - navigation [ref=f32e395]:
+          - generic [ref=f32e396]: Beranda
+          - generic [ref=f32e400]: Riwayat
+          - generic [ref=f32e404]: Server
+          - generic [ref=f32e408]: Profil
+    - generic [ref=f32e412]:
+      - generic [ref=f32e413]:
+        - generic [ref=f32e414]: "07"
+        - text: Home · tombol Absen Pulang
+      - generic [ref=f32e416]:
+        - generic [ref=f32e417]:
+          - generic [ref=f32e418]: 9:41
+          - generic [ref=f32e419]: 5G
+        - generic [ref=f32e425]:
+          - img "Foto profil Arya Rahman" [ref=f32e427]
+          - generic [ref=f32e428]:
+            - strong [ref=f32e429]: Arya Rahman
+            - generic [ref=f32e430]: Product Designer · Kreatif
+        - generic [ref=f32e434]:
+          - generic [ref=f32e435]:
+            - generic [ref=f32e436]: Waktu server
+            - generic [ref=f32e437]: 07:54:12
+          - generic [ref=f32e438]: Tersinkron
+        - generic [ref=f32e440]:
+          - generic [ref=f32e441]:
+            - generic [ref=f32e450]: Dalam Radius Kantor (18m)
+            - generic [ref=f32e452]: 50 m
+          - generic [ref=f32e453]: Kantor Pusat · Jl. Sudirman 45
+          - generic [ref=f32e460]:
+            - generic [ref=f32e461]: GPS Valid · Anti-Spoofing aktif
+            - generic [ref=f32e464]: ±4 m
+        - generic [ref=f32e465]:
+          - generic [ref=f32e466]:
+            - generic [ref=f32e467]:
+              - generic [ref=f32e468]: Shift hari ini
+              - strong [ref=f32e469]: Reguler · 08:00 – 17:00
+            - generic [ref=f32e470]: Aktif
+          - generic [ref=f32e473]:
+            - generic [ref=f32e474]: Masuk 07:00
+            - generic [ref=f32e475]: Sisa 6 jam 12 menit
+        - generic [ref=f32e477]:
+          - button "Absen Jam Masuk" [ref=f32e478] [cursor=pointer]
+          - paragraph [ref=f32e482]: Absen masuk dibuka 07:00 – 08:15
+        - navigation [ref=f32e483]:
+          - generic [ref=f32e484]: Beranda
+          - generic [ref=f32e488]: Riwayat
+          - generic [ref=f32e492]: Server
+          - generic [ref=f32e496]: Profil
+    - generic [ref=f32e500]:
+      - generic [ref=f32e501]:
+        - generic [ref=f32e502]: "08"
+        - text: Liveness · akun terverifikasi (1 langkah)
+      - generic [ref=f32e504]:
+        - generic [ref=f32e507]:
+          - button "Batal" [ref=f32e508] [cursor=pointer]
+          - generic [ref=f32e511]: Cahaya cukup
+        - generic [ref=f32e514]:
+          - heading "Absen Masuk" [level=2] [ref=f32e515]
+          - paragraph [ref=f32e516]: Wajah sudah terdaftar · verifikasi otomatis
+        - generic [ref=f32e521]:
+          - paragraph [ref=f32e525]: Posisikan wajah di dalam bingkai
+          - generic [ref=f32e526]: Wajah terverifikasi
+        - generic [ref=f32e528]:
+          - generic [ref=f32e529]:
+            - strong [ref=f32e530]: Instruksi liveness
+            - generic [ref=f32e531]: Terverifikasi
+          - generic [ref=f32e532]:
+            - generic [ref=f32e533]: "1"
+            - text: Posisikan wajah di dalam bingkai
+        - generic [ref=f32e536]: Jangan tutup aplikasi selama verifikasi
+    - generic [ref=f32e537]:
+      - generic [ref=f32e538]:
+        - generic [ref=f32e539]: "09"
+        - text: Absen masuk berhasil
+      - generic [ref=f32e541]:
+        - generic [ref=f32e542]:
+          - generic [ref=f32e543]: 9:41
+          - generic [ref=f32e544]: 5G
+        - generic [ref=f32e549]:
+          - heading "Absen Masuk Berhasil" [level=2] [ref=f32e553]
+          - paragraph [ref=f32e554]: Absensi masuk tercatat pukul 07:54:12 WIB
+        - generic [ref=f32e555]:
+          - generic [ref=f32e556]:
+            - img "Selfie bukti kehadiran" [ref=f32e558]
+            - generic [ref=f32e559]:
+              - strong [ref=f32e560]: Arya Rahman
+              - generic [ref=f32e561]: NIP 19870213 · Divisi Kreatif
+              - generic [ref=f32e562]: Wajah cocok
+          - generic [ref=f32e567]:
+            - generic [ref=f32e568]: Waktu server
+            - paragraph [ref=f32e569]: 07:54:12 WIB · Senin, 15 Des 2026
+          - generic [ref=f32e573]:
+            - generic [ref=f32e574]: Lokasi
+            - paragraph [ref=f32e575]: Kantor Pusat · Jl. Sudirman 45, Jakarta · -6.2088, 106.8456
+          - generic [ref=f32e579]:
+            - generic [ref=f32e580]: Perangkat
+            - paragraph [ref=f32e581]: SN-8F2A-1140 · Terverifikasi
+          - generic [ref=f32e583]:
+            - generic [ref=f32e584]: Match score
+            - generic [ref=f32e587]: 98.4%
+        - paragraph [ref=f32e590]: Bukti kehadiran tersimpan otomatis
+        - button "Kembali ke Beranda" [ref=f32e594] [cursor=pointer]
+        - paragraph [ref=f32e595]: Lihat riwayat hari ini
+    - generic [ref=f32e596]:
+      - generic [ref=f32e597]:
+        - generic [ref=f32e598]: "10"
+        - text: Absen pulang berhasil
+      - generic [ref=f32e600]:
+        - generic [ref=f32e601]:
+          - generic [ref=f32e602]: 17:04
+          - generic [ref=f32e603]: 5G
+        - generic [ref=f32e608]:
+          - heading "Absen Pulang Berhasil" [level=2] [ref=f32e612]
+          - paragraph [ref=f32e613]: Absensi pulang tercatat pukul 17:03:44 WIB
+        - generic [ref=f32e614]:
+          - generic [ref=f32e615]:
+            - img "Selfie bukti kehadiran" [ref=f32e617]
+            - generic [ref=f32e618]:
+              - strong [ref=f32e619]: Arya Rahman
+              - generic [ref=f32e620]: NIP 19870213 · Divisi Kreatif
+              - generic [ref=f32e621]: Wajah cocok
+          - generic [ref=f32e626]:
+            - generic [ref=f32e627]: Waktu server
+            - paragraph [ref=f32e628]: 17:03:44 WIB · Senin, 15 Des 2026
+          - generic [ref=f32e632]:
+            - generic [ref=f32e633]: Lokasi
+            - paragraph [ref=f32e634]: Kantor Pusat · Jl. Sudirman 45, Jakarta
+          - generic [ref=f32e638]:
+            - generic [ref=f32e639]: Durasi kerja
+            - paragraph [ref=f32e640]: 8 jam 59 menit · masuk 07:54
+        - paragraph [ref=f32e641]: Bukti kehadiran tersimpan otomatis
+        - button "Kembali ke Beranda" [ref=f32e645] [cursor=pointer]
+        - paragraph [ref=f32e646]: Lihat rekap hari ini
+    - generic [ref=f32e647]:
+      - generic [ref=f32e648]:
+        - generic [ref=f32e649]: "11"
+        - text: History & leave request
+      - generic [ref=f32e651]:
+        - generic [ref=f32e652]:
+          - generic [ref=f32e653]: 9:41
+          - generic [ref=f32e654]: 5G
+        - heading "Aktivitas" [level=2] [ref=f32e660]
+        - generic [ref=f32e664]:
+          - generic [ref=f32e665]:
+            - generic [ref=f32e666]:
+              - generic [ref=f32e667]: "18"
+              - generic [ref=f32e668]: Hadir
+            - generic [ref=f32e670]:
+              - generic [ref=f32e671]: "2"
+              - generic [ref=f32e672]: Terlambat
+          - generic [ref=f32e675]:
+            - generic [ref=f32e676]: Target 21 hari kerja
+            - generic [ref=f32e677]: 86% tercapai
+        - generic [ref=f32e678]:
+          - generic [ref=f32e679]: Desember 2026
+          - generic [ref=f32e680]: Lihat semua
+        - generic [ref=f32e681]:
+          - generic [ref=f32e682]:
+            - generic [ref=f32e683]:
+              - generic [ref=f32e684]: "12"
+              - generic [ref=f32e685]: Des
+            - generic [ref=f32e686]:
+              - generic [ref=f32e687]: 07:54 masuk · 17:03 keluar
+              - generic [ref=f32e688]: Kantor Pusat
+            - generic [ref=f32e689]: Tepat waktu
+          - generic [ref=f32e690]:
+            - generic [ref=f32e691]:
+              - generic [ref=f32e692]: "11"
+              - generic [ref=f32e693]: Des
+            - generic [ref=f32e694]:
+              - generic [ref=f32e695]: 08:12 masuk · 17:20 keluar
+              - generic [ref=f32e696]: Kantor Pusat
+            - generic [ref=f32e697]: Terlambat
+          - generic [ref=f32e698]:
+            - generic [ref=f32e699]:
+              - generic [ref=f32e700]: "9"
+              - generic [ref=f32e701]: Des
+            - generic [ref=f32e702]:
+              - generic [ref=f32e703]: 07:48 masuk · 17:01 keluar
+              - generic [ref=f32e704]: Kantor Pusat
+            - generic [ref=f32e705]: Tepat waktu
+        - navigation [ref=f32e707]:
+          - generic [ref=f32e708]: Beranda
+          - generic [ref=f32e712]: Riwayat
+          - generic [ref=f32e716]: Server
+          - generic [ref=f32e720]: Profil
+    - generic [ref=f32e724]:
+      - generic [ref=f32e725]:
+        - generic [ref=f32e726]: "12"
+        - text: Profil & keamanan perangkat
+      - generic [ref=f32e728]:
+        - generic [ref=f32e729]:
+          - generic [ref=f32e730]: 9:41
+          - generic [ref=f32e731]: 5G
+        - heading "Profil" [level=2] [ref=f32e737]
+        - generic [ref=f32e741]:
+          - img "Foto profil Arya Rahman" [ref=f32e743]
+          - strong [ref=f32e744]: Arya Rahman
+          - generic [ref=f32e745]: Product Designer · Divisi Kreatif
+          - generic [ref=f32e746]: NIP 19870213
+        - generic [ref=f32e751]:
+          - strong [ref=f32e752]: Perangkat terverifikasi
+          - generic [ref=f32e753]: SN-8F2A-1140 · Android 14
+        - generic [ref=f32e756]:
+          - generic [ref=f32e757]: Data pribadi
+          - generic [ref=f32e762] [cursor=pointer]:
+            - text: Wajah terdaftar
+            - generic [ref=f32e765]: Kelola
+          - generic [ref=f32e768]:
+            - text: Notifikasi
+            - generic [ref=f32e771]: Aktif
+          - generic [ref=f32e774]:
+            - text: Bahasa
+            - generic [ref=f32e777]: Indonesia
+          - generic [ref=f32e780]:
+            - text: Tentang aplikasi
+            - generic [ref=f32e783]: v2.4.0
+        - button "Keluar" [ref=f32e787] [cursor=pointer]
+        - navigation [ref=f32e790]:
+          - generic [ref=f32e791]: Beranda
+          - generic [ref=f32e795]: Riwayat
+          - generic [ref=f32e799]: Server
+          - generic [ref=f32e803]: Profil
+    - generic [ref=f32e807]:
+      - generic [ref=f32e808]:
+        - generic [ref=f32e809]: "13"
+        - text: Error · wajah tidak cocok
+      - generic [ref=f32e811]:
+        - generic [ref=f32e812]:
+          - generic [ref=f32e813]: 9:41
+          - generic [ref=f32e814]: 5G
+        - generic [ref=f32e819]:
+          - heading "Wajah Tidak Cocok" [level=2] [ref=f32e823]
+          - paragraph [ref=f32e824]: Skor kemiripan di bawah ambang batas. Pastikan wajah tidak tertutup dan pencahayaan cukup.
+        - generic [ref=f32e825]:
+          - generic [ref=f32e826]:
+            - img "Selfie percobaan verifikasi" [ref=f32e828]
+            - generic [ref=f32e829]:
+              - strong [ref=f32e830]: Arya Rahman
+              - generic [ref=f32e831]: NIP 19870213 · Divisi Kreatif
+              - generic [ref=f32e832]: Tidak cocok
+          - generic [ref=f32e837]:
+            - generic [ref=f32e838]: Match score
+            - paragraph [ref=f32e839]: 62.1% · ambang batas 85%
+          - generic [ref=f32e845]:
+            - generic [ref=f32e846]: Penyebab umum
+            - paragraph [ref=f32e847]: Kacamata gelap, masker, atau cahaya redup
+        - paragraph [ref=f32e848]: 3 percobaan tersisa
+        - button "Coba Lagi" [ref=f32e852] [cursor=pointer]
+        - button "Batal" [ref=f32e855] [cursor=pointer]
+  - status:
+    - generic:
+      - generic:
+        - strong: Mode guest (lihat saja)
+        - paragraph
+      - button "Tutup"
+    - button "Masuk sebagai Petugas"

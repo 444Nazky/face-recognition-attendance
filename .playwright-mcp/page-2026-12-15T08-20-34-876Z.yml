@@ -1,0 +1,329 @@
+- generic [active] [ref=f21e1]:
+  - banner [ref=f21e2]:
+    - generic [ref=f21e3]:
+      - generic [ref=f21e4]: A
+      - generic [ref=f21e5]:
+        - heading "Absensi Face Recognition · Petugas" [level=1] [ref=f21e6]
+        - paragraph [ref=f21e7]: Akun Petugas Absen · 8 layar · Figma-ready (tanpa zoom)
+    - generic [ref=f21e8]:
+      - navigation [ref=f21e9]:
+        - link "📱 Mockup" [ref=f21e10] [cursor=pointer]:
+          - /url: absensi-mockup.html
+        - link "📱 Preview" [ref=f21e11] [cursor=pointer]:
+          - /url: preview-mobile.html
+        - link "👮 Petugas" [ref=f21e12] [cursor=pointer]:
+          - /url: absensi-petugas.html
+        - link "🖥 Board" [ref=f21e13] [cursor=pointer]:
+          - /url: admin-dashboard.html
+        - link "🖥 Preview" [ref=f21e14] [cursor=pointer]:
+          - /url: preview-admin.html
+      - button "Aktifkan mode gelap" [ref=f21e15] [cursor=pointer]:
+        - generic [ref=f21e18]: Mode gelap
+  - main [ref=f21e19]:
+    - generic [ref=f21e20]:
+      - generic [ref=f21e21]:
+        - generic [ref=f21e22]: "01"
+        - text: Login & device verification
+      - generic [ref=f21e24]:
+        - generic [ref=f21e29]:
+          - generic [ref=f21e30]: Welcome Back,
+          - strong [ref=f21e31]: Log In!
+        - img "Karyamas Plantation" [ref=f21e33]
+        - generic [ref=f21e56]:
+          - generic [ref=f21e57]:
+            - textbox "Username" [ref=f21e58]:
+              - /placeholder: Enter Username
+            - generic [ref=f21e59] [cursor=pointer]
+          - generic [ref=f21e62]:
+            - textbox "Password" [ref=f21e63]:
+              - /placeholder: Enter Password
+            - button "Tampilkan password" [ref=f21e64] [cursor=pointer]
+          - generic [ref=f21e67]:
+            - button "LOG IN" [ref=f21e68] [cursor=pointer]
+            - button "HOME" [ref=f21e69] [cursor=pointer]
+          - paragraph [ref=f21e70]: Absensi Face Recognition - v2.4.0
+        - generic [ref=f21e71]: Perangkat terverifikasi • Device ID terikat
+    - generic [ref=f21e75]:
+      - generic [ref=f21e76]:
+        - generic [ref=f21e77]: "02"
+        - text: Home Petugas · tombol Absen Masuk
+      - generic [ref=f21e79]:
+        - generic [ref=f21e80]:
+          - generic [ref=f21e81]: 9:41
+          - generic [ref=f21e82]: 5G
+        - generic [ref=f21e88]:
+          - img "Foto profil Arya Rahman" [ref=f21e90]
+          - generic [ref=f21e91]:
+            - strong [ref=f21e92]: Arya Rahman
+            - generic [ref=f21e93]: Petugas Absen · Operasional
+            - generic [ref=f21e94]: 1 akun · banyak orang
+        - generic [ref=f21e98]:
+          - generic [ref=f21e99]:
+            - generic [ref=f21e100]: Waktu server
+            - generic [ref=f21e101]: 07:54:12
+          - generic [ref=f21e102]: Tersinkron
+        - generic [ref=f21e104]:
+          - generic [ref=f21e105]:
+            - generic [ref=f21e114]: Dalam Radius Kantor (18m)
+            - generic [ref=f21e116]: 50 m
+          - generic [ref=f21e117]: Kantor Pusat · Jl. Sudirman 45
+          - generic [ref=f21e124]:
+            - generic [ref=f21e125]: GPS Valid · Anti-Spoofing aktif
+            - generic [ref=f21e128]: ±4 m
+        - generic [ref=f21e129]:
+          - generic [ref=f21e130]:
+            - generic [ref=f21e131]:
+              - generic [ref=f21e132]: Shift hari ini
+              - strong [ref=f21e133]: Reguler · 08:00 – 17:00
+            - generic [ref=f21e134]: Aktif
+          - generic [ref=f21e137]:
+            - generic [ref=f21e138]: Masuk 07:00
+            - generic [ref=f21e139]: Sisa 6 jam 12 menit
+        - generic [ref=f21e141]:
+          - button "Absen Jam Masuk" [ref=f21e142] [cursor=pointer]
+          - paragraph [ref=f21e146]: Absen masuk dibuka 07:00 – 08:15
+        - navigation [ref=f21e147]:
+          - generic [ref=f21e148]: Beranda
+          - generic [ref=f21e152]: Riwayat
+          - generic [ref=f21e156]: Server
+          - generic [ref=f21e160]: Profil
+    - generic [ref=f21e164]:
+      - generic [ref=f21e165]:
+        - generic [ref=f21e166]: "03"
+        - text: Home Petugas · tombol Absen Pulang
+      - generic [ref=f21e168]:
+        - generic [ref=f21e169]:
+          - generic [ref=f21e170]: 9:41
+          - generic [ref=f21e171]: 5G
+        - generic [ref=f21e177]:
+          - img "Foto profil Arya Rahman" [ref=f21e179]
+          - generic [ref=f21e180]:
+            - strong [ref=f21e181]: Arya Rahman
+            - generic [ref=f21e182]: Petugas Absen · Operasional
+            - generic [ref=f21e183]: 1 akun · banyak orang
+        - generic [ref=f21e187]:
+          - generic [ref=f21e188]:
+            - generic [ref=f21e189]: Waktu server
+            - generic [ref=f21e190]: 07:54:12
+          - generic [ref=f21e191]: Tersinkron
+        - generic [ref=f21e193]:
+          - generic [ref=f21e194]:
+            - generic [ref=f21e203]: Dalam Radius Kantor (18m)
+            - generic [ref=f21e205]: 50 m
+          - generic [ref=f21e206]: Kantor Pusat · Jl. Sudirman 45
+          - generic [ref=f21e213]:
+            - generic [ref=f21e214]: GPS Valid · Anti-Spoofing aktif
+            - generic [ref=f21e217]: ±4 m
+        - generic [ref=f21e218]:
+          - generic [ref=f21e219]:
+            - generic [ref=f21e220]:
+              - generic [ref=f21e221]: Shift hari ini
+              - strong [ref=f21e222]: Reguler · 08:00 – 17:00
+            - generic [ref=f21e223]: Aktif
+          - generic [ref=f21e226]:
+            - generic [ref=f21e227]: Masuk 07:00
+            - generic [ref=f21e228]: Sisa 6 jam 12 menit
+        - generic [ref=f21e230]:
+          - button "Absen Jam Masuk" [ref=f21e231] [cursor=pointer]
+          - paragraph [ref=f21e235]: Absen masuk dibuka 07:00 – 08:15
+        - navigation [ref=f21e236]:
+          - generic [ref=f21e237]: Beranda
+          - generic [ref=f21e241]: Riwayat
+          - generic [ref=f21e245]: Server
+          - generic [ref=f21e249]: Profil
+    - generic [ref=f21e253]:
+      - generic [ref=f21e254]:
+        - generic [ref=f21e255]: "04"
+        - text: Liveness · akun terverifikasi (1 langkah)
+      - generic [ref=f21e257]:
+        - generic [ref=f21e260]:
+          - button "Batal" [ref=f21e261] [cursor=pointer]
+          - generic [ref=f21e264]: Cahaya cukup
+        - generic [ref=f21e267]:
+          - heading "Absen Masuk" [level=2] [ref=f21e268]
+          - paragraph [ref=f21e269]: Wajah sudah terdaftar · verifikasi otomatis
+        - generic [ref=f21e274]:
+          - paragraph [ref=f21e278]: Posisikan wajah di dalam bingkai
+          - generic [ref=f21e279]: Wajah terverifikasi
+        - generic [ref=f21e281]:
+          - generic [ref=f21e282]:
+            - strong [ref=f21e283]: Instruksi liveness
+            - generic [ref=f21e284]: Terverifikasi
+          - generic [ref=f21e285]:
+            - generic [ref=f21e286]: "1"
+            - text: Posisikan wajah di dalam bingkai
+        - generic [ref=f21e289]: Jangan tutup aplikasi selama verifikasi
+    - generic [ref=f21e290]:
+      - generic [ref=f21e291]:
+        - generic [ref=f21e292]: "05"
+        - text: Absen masuk berhasil (nama auto-dikenali)
+      - generic [ref=f21e294]:
+        - generic [ref=f21e295]:
+          - generic [ref=f21e296]: 9:41
+          - generic [ref=f21e297]: 5G
+        - generic [ref=f21e302]:
+          - heading "Absen Masuk Berhasil" [level=2] [ref=f21e306]
+          - paragraph [ref=f21e307]: Absensi masuk tercatat pukul 07:54:12 WIB
+        - generic [ref=f21e308]:
+          - generic [ref=f21e309]:
+            - img "Selfie bukti kehadiran" [ref=f21e311]
+            - generic [ref=f21e312]:
+              - strong [ref=f21e313]: Siti Nurhaliza
+              - generic [ref=f21e314]: NIP 19900321 · Human Capital
+              - generic [ref=f21e315]: Wajah cocok
+          - generic [ref=f21e320]:
+            - generic [ref=f21e321]: Waktu server
+            - paragraph [ref=f21e322]: 07:54:12 WIB · Senin, 15 Des 2026
+          - generic [ref=f21e326]:
+            - generic [ref=f21e327]: Lokasi
+            - paragraph [ref=f21e328]: Kantor Pusat · Jl. Sudirman 45, Jakarta · -6.2088, 106.8456
+          - generic [ref=f21e332]:
+            - generic [ref=f21e333]: Perangkat
+            - paragraph [ref=f21e334]: SN-8F2A-1140 · Terverifikasi
+          - generic [ref=f21e336]:
+            - generic [ref=f21e337]: Match score
+            - generic [ref=f21e340]: 98.4%
+        - paragraph [ref=f21e343]: Bukti kehadiran tersimpan otomatis
+        - button "Kembali ke Beranda" [ref=f21e347] [cursor=pointer]
+        - paragraph [ref=f21e348]: Lihat riwayat hari ini
+    - generic [ref=f21e349]:
+      - generic [ref=f21e350]:
+        - generic [ref=f21e351]: "06"
+        - text: Absen pulang berhasil (nama auto-dikenali)
+      - generic [ref=f21e353]:
+        - generic [ref=f21e354]:
+          - generic [ref=f21e355]: 17:04
+          - generic [ref=f21e356]: 5G
+        - generic [ref=f21e361]:
+          - heading "Absen Pulang Berhasil" [level=2] [ref=f21e365]
+          - paragraph [ref=f21e366]: Absensi pulang tercatat pukul 17:03:44 WIB
+        - generic [ref=f21e367]:
+          - generic [ref=f21e368]:
+            - img "Selfie bukti kehadiran" [ref=f21e370]
+            - generic [ref=f21e371]:
+              - strong [ref=f21e372]: Budi Santoso
+              - generic [ref=f21e373]: NIP 19881102 · Operasional
+              - generic [ref=f21e374]: Wajah cocok
+          - generic [ref=f21e379]:
+            - generic [ref=f21e380]: Waktu server
+            - paragraph [ref=f21e381]: 17:03:44 WIB · Senin, 15 Des 2026
+          - generic [ref=f21e385]:
+            - generic [ref=f21e386]: Lokasi
+            - paragraph [ref=f21e387]: Kantor Pusat · Jl. Sudirman 45, Jakarta
+          - generic [ref=f21e391]:
+            - generic [ref=f21e392]: Durasi kerja
+            - paragraph [ref=f21e393]: 8 jam 59 menit · masuk 07:54
+        - paragraph [ref=f21e394]: Bukti kehadiran tersimpan otomatis
+        - button "Kembali ke Beranda" [ref=f21e398] [cursor=pointer]
+        - paragraph [ref=f21e399]: Lihat rekap hari ini
+    - generic [ref=f21e400]:
+      - generic [ref=f21e401]:
+        - generic [ref=f21e402]: "07"
+        - text: History & leave request
+      - generic [ref=f21e404]:
+        - generic [ref=f21e405]:
+          - generic [ref=f21e406]: 9:41
+          - generic [ref=f21e407]: 5G
+        - heading "Aktivitas" [level=2] [ref=f21e413]
+        - generic [ref=f21e417]:
+          - button "Riwayat Kehadiran" [ref=f21e418] [cursor=pointer]
+          - button "Pengajuan Izin/Cuti" [ref=f21e419] [cursor=pointer]
+        - generic [ref=f21e420]:
+          - generic [ref=f21e421]:
+            - generic [ref=f21e422]:
+              - generic [ref=f21e423]: "18"
+              - generic [ref=f21e424]: Hadir
+            - generic [ref=f21e426]:
+              - generic [ref=f21e427]: "2"
+              - generic [ref=f21e428]: Terlambat
+            - generic [ref=f21e430]:
+              - generic [ref=f21e431]: "3"
+              - generic [ref=f21e432]: Izin/Cuti
+          - generic [ref=f21e435]:
+            - generic [ref=f21e436]: Target 21 hari kerja
+            - generic [ref=f21e437]: 86% tercapai
+        - generic [ref=f21e438]:
+          - generic [ref=f21e439]: Desember 2026
+          - generic [ref=f21e440]: Lihat semua
+        - generic [ref=f21e441]:
+          - generic [ref=f21e442]:
+            - generic [ref=f21e443]:
+              - generic [ref=f21e444]: "12"
+              - generic [ref=f21e445]: Des
+            - generic [ref=f21e446]:
+              - generic [ref=f21e447]: 07:54 masuk · 17:03 keluar
+              - generic [ref=f21e448]: Kantor Pusat
+            - generic [ref=f21e449]: Tepat waktu
+          - generic [ref=f21e450]:
+            - generic [ref=f21e451]:
+              - generic [ref=f21e452]: "11"
+              - generic [ref=f21e453]: Des
+            - generic [ref=f21e454]:
+              - generic [ref=f21e455]: 08:12 masuk · 17:20 keluar
+              - generic [ref=f21e456]: Kantor Pusat
+            - generic [ref=f21e457]: Terlambat
+          - generic [ref=f21e458]:
+            - generic [ref=f21e459]:
+              - generic [ref=f21e460]: "9"
+              - generic [ref=f21e461]: Des
+            - generic [ref=f21e462]:
+              - generic [ref=f21e463]: 07:48 masuk · 17:01 keluar
+              - generic [ref=f21e464]: Kantor Pusat
+            - generic [ref=f21e465]: Tepat waktu
+          - generic [ref=f21e466]:
+            - generic [ref=f21e467]:
+              - generic [ref=f21e468]: "8"
+              - generic [ref=f21e469]: Des
+            - generic [ref=f21e470]:
+              - generic [ref=f21e471]: Izin · Cuti tahunan
+              - generic [ref=f21e472]: Disetujui HR
+            - generic [ref=f21e473]: Izin
+        - navigation [ref=f21e475]:
+          - generic [ref=f21e476]: Beranda
+          - generic [ref=f21e480]: Riwayat
+          - generic [ref=f21e484]: Server
+          - generic [ref=f21e488]: Profil
+    - generic [ref=f21e492]:
+      - generic [ref=f21e493]:
+        - generic [ref=f21e494]: "08"
+        - text: Profil & keamanan perangkat
+      - generic [ref=f21e496]:
+        - generic [ref=f21e497]:
+          - generic [ref=f21e498]: 9:41
+          - generic [ref=f21e499]: 5G
+        - heading "Profil" [level=2] [ref=f21e505]
+        - generic [ref=f21e509]:
+          - img "Foto profil Arya Rahman" [ref=f21e511]
+          - strong [ref=f21e512]: Arya Rahman
+          - generic [ref=f21e513]: Petugas Absen · Operasional
+          - generic [ref=f21e514]: NIP 19870213
+        - generic [ref=f21e519]:
+          - strong [ref=f21e520]: Perangkat terverifikasi
+          - generic [ref=f21e521]: SN-8F2A-1140 · Android 14
+        - generic [ref=f21e524]:
+          - generic [ref=f21e525]: Data pribadi
+          - generic [ref=f21e530] [cursor=pointer]:
+            - text: Wajah terdaftar
+            - generic [ref=f21e533]: Kelola
+          - generic [ref=f21e536]:
+            - text: Notifikasi
+            - generic [ref=f21e539]: Aktif
+          - generic [ref=f21e542]:
+            - text: Bahasa
+            - generic [ref=f21e545]: Indonesia
+          - generic [ref=f21e548]:
+            - text: Tentang aplikasi
+            - generic [ref=f21e551]: v2.4.0
+        - button "Keluar" [ref=f21e555] [cursor=pointer]
+        - navigation [ref=f21e558]:
+          - generic [ref=f21e559]: Beranda
+          - generic [ref=f21e563]: Riwayat
+          - generic [ref=f21e567]: Server
+          - generic [ref=f21e571]: Profil
+  - status:
+    - generic:
+      - generic:
+        - strong: Mode guest (lihat saja)
+        - paragraph
+      - button "Tutup"
+    - button "Masuk sebagai Petugas"

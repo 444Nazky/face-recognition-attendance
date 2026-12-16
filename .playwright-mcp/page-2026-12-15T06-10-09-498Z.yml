@@ -1,0 +1,1000 @@
+- generic [active] [ref=f47e1]:
+  - banner [ref=f47e2]:
+    - generic [ref=f47e3]:
+      - generic [ref=f47e4]: A
+      - generic [ref=f47e5]:
+        - heading "Admin Dashboard · UI Mockup" [level=1] [ref=f47e6]
+        - paragraph [ref=f47e7]: Layout planning · 6 halaman desktop
+    - generic [ref=f47e8]:
+      - link "← Mobile Mockup" [ref=f47e9] [cursor=pointer]:
+        - /url: absensi-mockup.html
+      - button "Ganti tema" [ref=f47e10] [cursor=pointer]:
+        - generic [ref=f47e13]: Mode terang
+  - main [ref=f47e14]:
+    - generic [ref=f47e15]:
+      - generic [ref=f47e16]:
+        - generic [ref=f47e17]: "01"
+        - text: Ringkasan
+      - generic [ref=f47e19]:
+        - complementary [ref=f47e20]:
+          - generic [ref=f47e21]:
+            - generic [ref=f47e22]: A
+            - generic [ref=f47e23]:
+              - strong [ref=f47e24]: Absensi HR
+              - generic [ref=f47e25]: Admin Dashboard
+          - navigation [ref=f47e26]:
+            - generic [ref=f47e27]: Utama
+            - button "Ringkasan" [ref=f47e28] [cursor=pointer]
+            - button "Kehadiran 210" [ref=f47e31] [cursor=pointer]:
+              - text: Kehadiran
+              - generic [ref=f47e34]: "210"
+            - generic [ref=f47e35]: Manajemen
+            - button "Karyawan" [ref=f47e36] [cursor=pointer]
+            - button "Shift & Lokasi" [ref=f47e39] [cursor=pointer]
+            - generic [ref=f47e42]: Laporan
+            - button "Rekap & Ekspor" [ref=f47e43] [cursor=pointer]
+            - generic [ref=f47e46]: Sistem
+            - button "Pengaturan" [ref=f47e47] [cursor=pointer]
+          - generic [ref=f47e50]:
+            - generic [ref=f47e53]:
+              - strong [ref=f47e54]: Server intranet
+              - generic [ref=f47e55]: 192.168.1.123:3000
+            - generic [ref=f47e56]:
+              - generic [ref=f47e57]: AD
+              - generic [ref=f47e58]:
+                - strong [ref=f47e59]: Admin HR
+                - generic [ref=f47e60]: admin@karyamas.co.id
+              - img [ref=f47e61] [cursor=pointer]
+        - generic [ref=f47e63]:
+          - generic [ref=f47e64]:
+            - generic [ref=f47e65]:
+              - heading "Ringkasan" [level=1] [ref=f47e66]
+              - paragraph [ref=f47e67]: Pantauan kehadiran dan aktivitas HR hari ini
+            - generic [ref=f47e68]:
+              - searchbox "Cari" [ref=f47e72]
+              - generic [ref=f47e73]: Sen, 15 Des 2026
+              - button "Notifikasi" [ref=f47e76] [cursor=pointer]
+              - generic [ref=f47e80]:
+                - generic [ref=f47e81]: AD
+                - generic [ref=f47e82]:
+                  - strong [ref=f47e83]: Admin HR
+                  - generic [ref=f47e84]: Super Admin
+          - main [ref=f47e85]:
+            - generic [ref=f47e86]:
+              - generic [ref=f47e87]:
+                - generic [ref=f47e88]:
+                  - generic [ref=f47e89]: "12"
+                  - generic [ref=f47e96]: "148"
+                  - generic [ref=f47e97]: Hadir hari ini
+                  - emphasis [ref=f47e101]: 70,5% dari 210
+                - generic [ref=f47e102]:
+                  - generic [ref=f47e103]: "3"
+                  - generic [ref=f47e110]: "14"
+                  - generic [ref=f47e111]: Terlambat
+                  - emphasis [ref=f47e115]: 6,7% dari 210
+              - generic [ref=f47e116]:
+                - generic [ref=f47e117]:
+                  - generic [ref=f47e118]:
+                    - generic [ref=f47e119]:
+                      - heading "Kehadiran 7 hari terakhir" [level=3] [ref=f47e120]
+                      - paragraph [ref=f47e121]: Persentase karyawan hadir per hari
+                    - generic [ref=f47e122]: Rata-rata 91%
+                  - generic [ref=f47e123]:
+                    - generic "Selasa · 89%" [ref=f47e124]:
+                      - generic [ref=f47e125]: 89%
+                      - generic [ref=f47e127]: Sel
+                    - generic "Rabu · 92%" [ref=f47e128]:
+                      - generic [ref=f47e129]: 92%
+                      - generic [ref=f47e131]: Rab
+                    - generic "Kamis · 90%" [ref=f47e132]:
+                      - generic [ref=f47e133]: 90%
+                      - generic [ref=f47e135]: Kam
+                    - generic "Jumat · 94%" [ref=f47e136]:
+                      - generic [ref=f47e137]: 94%
+                      - generic [ref=f47e139]: Jum
+                    - generic "Sabtu · 71%" [ref=f47e140]:
+                      - generic [ref=f47e141]: 71%
+                      - generic [ref=f47e143]: Sab
+                    - generic "Minggu · 0%" [ref=f47e144]:
+                      - generic [ref=f47e145]: —
+                      - generic [ref=f47e147]: Min
+                    - generic "Senin ini · 70,5%" [ref=f47e148]:
+                      - generic [ref=f47e149]: 70,5%
+                      - generic [ref=f47e151]: Sen
+                - generic [ref=f47e152]:
+                  - generic [ref=f47e154]:
+                    - heading "Komposisi hari ini" [level=3] [ref=f47e155]
+                    - paragraph [ref=f47e156]: 210 karyawan
+                  - generic [ref=f47e157]:
+                    - generic [ref=f47e159]:
+                      - generic [ref=f47e160]: 70,5%
+                      - generic [ref=f47e161]: hadir
+                    - list [ref=f47e162]:
+                      - listitem [ref=f47e163]:
+                        - text: Tepat waktu
+                        - generic [ref=f47e165]: "134"
+                      - listitem [ref=f47e166]:
+                        - text: Terlambat
+                        - generic [ref=f47e168]: "14"
+                      - listitem [ref=f47e169]:
+                        - text: Belum absen
+                        - generic [ref=f47e171]: "62"
+              - generic [ref=f47e172]:
+                - generic [ref=f47e173]:
+                  - generic [ref=f47e174]:
+                    - generic [ref=f47e175]:
+                      - heading "Aktivitas absensi terbaru" [level=3] [ref=f47e176]
+                      - paragraph [ref=f47e177]: Live monitor · 5 menit terakhir
+                    - generic [ref=f47e178] [cursor=pointer]: Lihat semua
+                  - table [ref=f47e180]:
+                    - rowgroup [ref=f47e181]:
+                      - row [ref=f47e182]:
+                        - columnheader "Karyawan" [ref=f47e183]
+                        - columnheader "Waktu" [ref=f47e184]
+                        - columnheader "Lokasi" [ref=f47e185]
+                        - columnheader "Status" [ref=f47e186]
+                    - rowgroup [ref=f47e187]:
+                      - row [ref=f47e188]:
+                        - cell "Arya Rahman NIP 19870213" [ref=f47e189]:
+                          - generic [ref=f47e192]:
+                            - strong [ref=f47e193]: Arya Rahman
+                            - generic [ref=f47e194]: NIP 19870213
+                        - cell "07:54" [ref=f47e195]
+                        - cell "Kantor Pusat" [ref=f47e196]
+                        - cell "Tepat waktu" [ref=f47e197]
+                      - row [ref=f47e199]:
+                        - cell "SN Siti Nurhaliza NIP 19900321" [ref=f47e200]:
+                          - generic [ref=f47e201]:
+                            - generic [ref=f47e202]: SN
+                            - generic [ref=f47e203]:
+                              - strong [ref=f47e204]: Siti Nurhaliza
+                              - generic [ref=f47e205]: NIP 19900321
+                        - cell "08:12" [ref=f47e206]
+                        - cell "Kantor Pusat" [ref=f47e207]
+                        - cell "Terlambat" [ref=f47e208]
+                      - row [ref=f47e210]:
+                        - cell "BS Budi Santoso NIP 19881102" [ref=f47e211]:
+                          - generic [ref=f47e212]:
+                            - generic [ref=f47e213]: BS
+                            - generic [ref=f47e214]:
+                              - strong [ref=f47e215]: Budi Santoso
+                              - generic [ref=f47e216]: NIP 19881102
+                        - cell "06:02" [ref=f47e217]
+                        - cell "Cabang Bandung" [ref=f47e218]
+                        - cell "Tepat waktu" [ref=f47e219]
+                      - row [ref=f47e221]:
+                        - cell "RP Rizky Pratama NIP 19921005" [ref=f47e222]:
+                          - generic [ref=f47e223]:
+                            - generic [ref=f47e224]: RP
+                            - generic [ref=f47e225]:
+                              - strong [ref=f47e226]: Rizky Pratama
+                              - generic [ref=f47e227]: NIP 19921005
+                        - cell "14:01" [ref=f47e228]
+                        - cell "Proyek Surabaya" [ref=f47e229]
+                        - cell "Tepat waktu" [ref=f47e230]
+                - generic [ref=f47e232]:
+                  - generic [ref=f47e234]:
+                    - heading "Perlu perhatian" [level=3] [ref=f47e235]
+                    - paragraph [ref=f47e236]: Aksi cepat untuk HR
+                  - generic [ref=f47e237]:
+                    - generic [ref=f47e242]:
+                      - strong [ref=f47e243]: 2 antrean offline
+                      - generic [ref=f47e244]: Absensi belum tersinkron
+                    - generic [ref=f47e251]:
+                      - strong [ref=f47e252]: 1 perangkat tidak dikenal
+                      - generic [ref=f47e253]: Percobaan login ditolak
+                    - generic [ref=f47e260]:
+                      - strong [ref=f47e261]: Server sehat
+                      - generic [ref=f47e262]: Latensi 24 ms · sinkron 10:52
+    - generic [ref=f47e265]:
+      - generic [ref=f47e266]:
+        - generic [ref=f47e267]: "02"
+        - text: Kehadiran
+      - generic [ref=f47e269]:
+        - complementary [ref=f47e270]:
+          - generic [ref=f47e271]:
+            - generic [ref=f47e272]: A
+            - generic [ref=f47e273]:
+              - strong [ref=f47e274]: Absensi HR
+              - generic [ref=f47e275]: Admin Dashboard
+          - navigation [ref=f47e276]:
+            - generic [ref=f47e277]: Utama
+            - button "Ringkasan" [ref=f47e278] [cursor=pointer]
+            - button "Kehadiran 210" [ref=f47e281] [cursor=pointer]:
+              - text: Kehadiran
+              - generic [ref=f47e284]: "210"
+            - generic [ref=f47e285]: Manajemen
+            - button "Karyawan" [ref=f47e286] [cursor=pointer]
+            - button "Shift & Lokasi" [ref=f47e289] [cursor=pointer]
+            - generic [ref=f47e292]: Laporan
+            - button "Rekap & Ekspor" [ref=f47e293] [cursor=pointer]
+            - generic [ref=f47e296]: Sistem
+            - button "Pengaturan" [ref=f47e297] [cursor=pointer]
+          - generic [ref=f47e300]:
+            - generic [ref=f47e303]:
+              - strong [ref=f47e304]: Server intranet
+              - generic [ref=f47e305]: 192.168.1.123:3000
+            - generic [ref=f47e306]:
+              - generic [ref=f47e307]: AD
+              - generic [ref=f47e308]:
+                - strong [ref=f47e309]: Admin HR
+                - generic [ref=f47e310]: admin@karyamas.co.id
+              - img [ref=f47e311] [cursor=pointer]
+        - generic [ref=f47e313]:
+          - generic [ref=f47e314]:
+            - generic [ref=f47e315]:
+              - heading "Kehadiran" [level=1] [ref=f47e316]
+              - paragraph [ref=f47e317]: Log absensi masuk/pulang seluruh karyawan
+            - generic [ref=f47e318]:
+              - searchbox "Cari" [ref=f47e322]
+              - generic [ref=f47e323]: Sen, 15 Des 2026
+              - button "Notifikasi" [ref=f47e326] [cursor=pointer]
+              - generic [ref=f47e330]:
+                - generic [ref=f47e331]: AD
+                - generic [ref=f47e332]:
+                  - strong [ref=f47e333]: Admin HR
+                  - generic [ref=f47e334]: Super Admin
+          - main [ref=f47e335]:
+            - generic [ref=f47e336]:
+              - generic [ref=f47e337]:
+                - textbox "Tanggal" [ref=f47e341]: 15 Des 2026
+                - generic [ref=f47e342]:
+                  - generic [ref=f47e343]: Departemen
+                  - generic [ref=f47e344]: Semua
+                - generic [ref=f47e347]:
+                  - generic [ref=f47e348]: Cabang
+                  - generic [ref=f47e349]: Semua
+                - button "Muat ulang" [ref=f47e352] [cursor=pointer]
+              - generic [ref=f47e355]:
+                - button "Semua" [ref=f47e356] [cursor=pointer]
+                - button "Tepat waktu" [ref=f47e357] [cursor=pointer]
+                - button "Terlambat" [ref=f47e358] [cursor=pointer]
+                - button "Alpha" [ref=f47e359] [cursor=pointer]
+              - generic [ref=f47e360]:
+                - generic [ref=f47e361]:
+                  - generic [ref=f47e362]:
+                    - heading "Log kehadiran" [level=3] [ref=f47e363]
+                    - paragraph [ref=f47e364]: 8 record ditampilkan · 15 Des 2026
+                  - button "Ekspor" [ref=f47e365] [cursor=pointer]
+                - table [ref=f47e369]:
+                  - rowgroup [ref=f47e370]:
+                    - row [ref=f47e371]:
+                      - columnheader "Karyawan" [ref=f47e372]
+                      - columnheader "Shift" [ref=f47e373]
+                      - columnheader "Masuk" [ref=f47e374]
+                      - columnheader "Pulang" [ref=f47e375]
+                      - columnheader "Lokasi" [ref=f47e376]
+                      - columnheader "Skor" [ref=f47e377]
+                      - columnheader "Status" [ref=f47e378]
+                      - columnheader [ref=f47e379]
+                  - rowgroup [ref=f47e380]:
+                    - row [ref=f47e381]:
+                      - cell "Arya Rahman Desainer Produk" [ref=f47e382]:
+                        - generic [ref=f47e385]:
+                          - strong [ref=f47e386]: Arya Rahman
+                          - generic [ref=f47e387]: Desainer Produk
+                      - cell "Reguler" [ref=f47e388]
+                      - cell "07:54" [ref=f47e389]
+                      - cell "17:03" [ref=f47e390]
+                      - cell "Kantor Pusat" [ref=f47e391]
+                      - cell "98.4%" [ref=f47e392]
+                      - cell "Tepat waktu" [ref=f47e393]
+                      - cell [ref=f47e395]:
+                        - button "Detail" [ref=f47e396] [cursor=pointer]
+                    - row [ref=f47e399]:
+                      - cell "SN Siti Nurhaliza HR Manager" [ref=f47e400]:
+                        - generic [ref=f47e401]:
+                          - generic [ref=f47e402]: SN
+                          - generic [ref=f47e403]:
+                            - strong [ref=f47e404]: Siti Nurhaliza
+                            - generic [ref=f47e405]: HR Manager
+                      - cell "Reguler" [ref=f47e406]
+                      - cell "08:12" [ref=f47e407]
+                      - cell "17:20" [ref=f47e408]
+                      - cell "Kantor Pusat" [ref=f47e409]
+                      - cell "96.1%" [ref=f47e410]
+                      - cell "Terlambat" [ref=f47e411]
+                      - cell [ref=f47e413]:
+                        - button "Detail" [ref=f47e414] [cursor=pointer]
+                    - row [ref=f47e417]:
+                      - cell "BS Budi Santoso Backend Engineer" [ref=f47e418]:
+                        - generic [ref=f47e419]:
+                          - generic [ref=f47e420]: BS
+                          - generic [ref=f47e421]:
+                            - strong [ref=f47e422]: Budi Santoso
+                            - generic [ref=f47e423]: Backend Engineer
+                      - cell "Pagi" [ref=f47e424]
+                      - cell "06:02" [ref=f47e425]
+                      - cell "14:05" [ref=f47e426]
+                      - cell "Cabang Bandung" [ref=f47e427]
+                      - cell "97.8%" [ref=f47e428]
+                      - cell "Tepat waktu" [ref=f47e429]
+                      - cell [ref=f47e431]:
+                        - button "Detail" [ref=f47e432] [cursor=pointer]
+                    - row [ref=f47e435]:
+                      - cell "RP Rizky Pratama Field Officer" [ref=f47e436]:
+                        - generic [ref=f47e437]:
+                          - generic [ref=f47e438]: RP
+                          - generic [ref=f47e439]:
+                            - strong [ref=f47e440]: Rizky Pratama
+                            - generic [ref=f47e441]: Field Officer
+                      - cell "Siang" [ref=f47e442]
+                      - cell "14:01" [ref=f47e443]
+                      - cell "—" [ref=f47e444]
+                      - cell "Proyek Surabaya" [ref=f47e445]
+                      - cell "94.7%" [ref=f47e446]
+                      - cell "Tepat waktu" [ref=f47e447]
+                      - cell [ref=f47e449]:
+                        - button "Detail" [ref=f47e450] [cursor=pointer]
+                    - row [ref=f47e453]:
+                      - cell "AS Agus Setiawan Security" [ref=f47e454]:
+                        - generic [ref=f47e455]:
+                          - generic [ref=f47e456]: AS
+                          - generic [ref=f47e457]:
+                            - strong [ref=f47e458]: Agus Setiawan
+                            - generic [ref=f47e459]: Security
+                      - cell "Malam" [ref=f47e460]
+                      - cell "—" [ref=f47e461]
+                      - cell "—" [ref=f47e462]
+                      - cell "Kantor Pusat" [ref=f47e463]
+                      - cell "—" [ref=f47e464]
+                      - cell "Alpha" [ref=f47e465]
+                      - cell [ref=f47e467]:
+                        - button "Detail" [ref=f47e468] [cursor=pointer]
+                    - row [ref=f47e471]:
+                      - cell "PM Putri Maharani Marketing Lead" [ref=f47e472]:
+                        - generic [ref=f47e473]:
+                          - generic [ref=f47e474]: PM
+                          - generic [ref=f47e475]:
+                            - strong [ref=f47e476]: Putri Maharani
+                            - generic [ref=f47e477]: Marketing Lead
+                      - cell "Reguler" [ref=f47e478]
+                      - cell "08:08" [ref=f47e479]
+                      - cell "17:10" [ref=f47e480]
+                      - cell "Kantor Pusat" [ref=f47e481]
+                      - cell "96.9%" [ref=f47e482]
+                      - cell "Terlambat" [ref=f47e483]
+                      - cell [ref=f47e485]:
+                        - button "Detail" [ref=f47e486] [cursor=pointer]
+    - generic [ref=f47e489]:
+      - generic [ref=f47e490]:
+        - generic [ref=f47e491]: "03"
+        - text: Karyawan
+      - generic [ref=f47e493]:
+        - complementary [ref=f47e494]:
+          - generic [ref=f47e495]:
+            - generic [ref=f47e496]: A
+            - generic [ref=f47e497]:
+              - strong [ref=f47e498]: Absensi HR
+              - generic [ref=f47e499]: Admin Dashboard
+          - navigation [ref=f47e500]:
+            - generic [ref=f47e501]: Utama
+            - button "Ringkasan" [ref=f47e502] [cursor=pointer]
+            - button "Kehadiran 210" [ref=f47e505] [cursor=pointer]:
+              - text: Kehadiran
+              - generic [ref=f47e508]: "210"
+            - generic [ref=f47e509]: Manajemen
+            - button "Karyawan" [ref=f47e510] [cursor=pointer]
+            - button "Shift & Lokasi" [ref=f47e513] [cursor=pointer]
+            - generic [ref=f47e516]: Laporan
+            - button "Rekap & Ekspor" [ref=f47e517] [cursor=pointer]
+            - generic [ref=f47e520]: Sistem
+            - button "Pengaturan" [ref=f47e521] [cursor=pointer]
+          - generic [ref=f47e524]:
+            - generic [ref=f47e527]:
+              - strong [ref=f47e528]: Server intranet
+              - generic [ref=f47e529]: 192.168.1.123:3000
+            - generic [ref=f47e530]:
+              - generic [ref=f47e531]: AD
+              - generic [ref=f47e532]:
+                - strong [ref=f47e533]: Admin HR
+                - generic [ref=f47e534]: admin@karyamas.co.id
+              - img [ref=f47e535] [cursor=pointer]
+        - generic [ref=f47e537]:
+          - generic [ref=f47e538]:
+            - generic [ref=f47e539]:
+              - heading "Karyawan" [level=1] [ref=f47e540]
+              - paragraph [ref=f47e541]: Master data karyawan, perangkat, dan enrollment wajah
+            - generic [ref=f47e542]:
+              - searchbox "Cari" [ref=f47e546]
+              - generic [ref=f47e547]: Sen, 15 Des 2026
+              - button "Notifikasi" [ref=f47e550] [cursor=pointer]
+              - generic [ref=f47e554]:
+                - generic [ref=f47e555]: AD
+                - generic [ref=f47e556]:
+                  - strong [ref=f47e557]: Admin HR
+                  - generic [ref=f47e558]: Super Admin
+          - main [ref=f47e559]:
+            - generic [ref=f47e560]:
+              - generic [ref=f47e561]:
+                - generic [ref=f47e562]:
+                  - generic [ref=f47e563]: "210"
+                  - generic [ref=f47e564]: Total karyawan
+                - generic [ref=f47e565]:
+                  - generic [ref=f47e566]: "198"
+                  - generic [ref=f47e567]: Akun aktif
+                - generic [ref=f47e568]:
+                  - generic [ref=f47e569]: "186"
+                  - generic [ref=f47e570]: Perangkat terikat
+                - generic [ref=f47e571]:
+                  - generic [ref=f47e572]: "192"
+                  - generic [ref=f47e573]: Wajah terdaftar
+              - generic [ref=f47e574]:
+                - searchbox "Cari karyawan" [ref=f47e578]
+                - generic [ref=f47e579]:
+                  - generic [ref=f47e580]: Departemen
+                  - generic [ref=f47e581]: Semua
+                - generic [ref=f47e584]:
+                  - generic [ref=f47e585]: Status
+                  - generic [ref=f47e586]: Aktif
+                - button "Tambah Karyawan" [ref=f47e589] [cursor=pointer]
+              - generic [ref=f47e592]:
+                - generic [ref=f47e593]:
+                  - generic [ref=f47e594]:
+                    - heading "Master data karyawan" [level=3] [ref=f47e595]
+                    - paragraph [ref=f47e596]: Perangkat & status enrollment wajah
+                  - generic [ref=f47e597]: 198 aktif
+                - table [ref=f47e599]:
+                  - rowgroup [ref=f47e600]:
+                    - row [ref=f47e601]:
+                      - columnheader "Karyawan" [ref=f47e602]
+                      - columnheader "NIP" [ref=f47e603]
+                      - columnheader "Jabatan" [ref=f47e604]
+                      - columnheader "Departemen" [ref=f47e605]
+                      - columnheader "Cabang" [ref=f47e606]
+                      - columnheader "Perangkat" [ref=f47e607]
+                      - columnheader "Wajah" [ref=f47e608]
+                      - columnheader [ref=f47e609]
+                  - rowgroup [ref=f47e610]:
+                    - row [ref=f47e611]:
+                      - cell "Arya Rahman Arya Rahman" [ref=f47e612]:
+                        - generic [ref=f47e615]:
+                          - strong [ref=f47e616]: Arya Rahman
+                          - generic [ref=f47e617]: Arya Rahman
+                      - cell "19870213" [ref=f47e618]
+                      - cell "Desainer Produk" [ref=f47e619]
+                      - cell "Kreatif" [ref=f47e620]
+                      - cell "Kantor Pusat" [ref=f47e621]
+                      - cell "Terikat" [ref=f47e622]
+                      - cell "Terdaftar" [ref=f47e624]
+                      - cell [ref=f47e626]:
+                        - button [ref=f47e627] [cursor=pointer]
+                    - row [ref=f47e630]:
+                      - cell "SN Siti Nurhaliza siti.nurhaliza" [ref=f47e631]:
+                        - generic [ref=f47e632]:
+                          - generic [ref=f47e633]: SN
+                          - generic [ref=f47e634]:
+                            - strong [ref=f47e635]: Siti Nurhaliza
+                            - generic [ref=f47e636]: siti.nurhaliza
+                      - cell "19900321" [ref=f47e637]
+                      - cell "HR Manager" [ref=f47e638]
+                      - cell "Human Capital" [ref=f47e639]
+                      - cell "Kantor Pusat" [ref=f47e640]
+                      - cell "Terikat" [ref=f47e641]
+                      - cell "Terdaftar" [ref=f47e643]
+                      - cell [ref=f47e645]:
+                        - button [ref=f47e646] [cursor=pointer]
+                    - row [ref=f47e649]:
+                      - cell "BS Budi Santoso budi.santoso" [ref=f47e650]:
+                        - generic [ref=f47e651]:
+                          - generic [ref=f47e652]: BS
+                          - generic [ref=f47e653]:
+                            - strong [ref=f47e654]: Budi Santoso
+                            - generic [ref=f47e655]: budi.santoso
+                      - cell "19881102" [ref=f47e656]
+                      - cell "Backend Engineer" [ref=f47e657]
+                      - cell "Teknologi" [ref=f47e658]
+                      - cell "Cabang Bandung" [ref=f47e659]
+                      - cell "Terikat" [ref=f47e660]
+                      - cell "Terdaftar" [ref=f47e662]
+                      - cell [ref=f47e664]:
+                        - button [ref=f47e665] [cursor=pointer]
+                    - row [ref=f47e668]:
+                      - cell "DL Dewi Lestari dewi.lestari" [ref=f47e669]:
+                        - generic [ref=f47e670]:
+                          - generic [ref=f47e671]: DL
+                          - generic [ref=f47e672]:
+                            - strong [ref=f47e673]: Dewi Lestari
+                            - generic [ref=f47e674]: dewi.lestari
+                      - cell "19950714" [ref=f47e675]
+                      - cell "Finance Analyst" [ref=f47e676]
+                      - cell "Keuangan" [ref=f47e677]
+                      - cell "Kantor Pusat" [ref=f47e678]
+                      - cell "Terikat" [ref=f47e679]
+                      - cell "Terdaftar" [ref=f47e681]
+                      - cell [ref=f47e683]:
+                        - button [ref=f47e684] [cursor=pointer]
+                    - row [ref=f47e687]:
+                      - cell "RP Rizky Pratama rizky.pratama" [ref=f47e688]:
+                        - generic [ref=f47e689]:
+                          - generic [ref=f47e690]: RP
+                          - generic [ref=f47e691]:
+                            - strong [ref=f47e692]: Rizky Pratama
+                            - generic [ref=f47e693]: rizky.pratama
+                      - cell "19921005" [ref=f47e694]
+                      - cell "Field Officer" [ref=f47e695]
+                      - cell "Operasional" [ref=f47e696]
+                      - cell "Proyek Surabaya" [ref=f47e697]
+                      - cell "Menunggu" [ref=f47e698]
+                      - cell "Terdaftar" [ref=f47e700]
+                      - cell [ref=f47e702]:
+                        - button [ref=f47e703] [cursor=pointer]
+                    - row [ref=f47e706]:
+                      - cell "MA Maya Anggraini maya.anggraini" [ref=f47e707]:
+                        - generic [ref=f47e708]:
+                          - generic [ref=f47e709]: MA
+                          - generic [ref=f47e710]:
+                            - strong [ref=f47e711]: Maya Anggraini
+                            - generic [ref=f47e712]: maya.anggraini
+                      - cell "19961123" [ref=f47e713]
+                      - cell "QA Engineer" [ref=f47e714]
+                      - cell "Teknologi" [ref=f47e715]
+                      - cell "Cabang Bandung" [ref=f47e716]
+                      - cell "Terikat" [ref=f47e717]
+                      - cell "Belum" [ref=f47e719]
+                      - cell [ref=f47e721]:
+                        - button [ref=f47e722] [cursor=pointer]
+                    - row [ref=f47e725]:
+                      - cell "AS Agus Setiawan agus.setiawan" [ref=f47e726]:
+                        - generic [ref=f47e727]:
+                          - generic [ref=f47e728]: AS
+                          - generic [ref=f47e729]:
+                            - strong [ref=f47e730]: Agus Setiawan
+                            - generic [ref=f47e731]: agus.setiawan
+                      - cell "19850518" [ref=f47e732]
+                      - cell "Security" [ref=f47e733]
+                      - cell "Umum" [ref=f47e734]
+                      - cell "Kantor Pusat" [ref=f47e735]
+                      - cell "Terikat" [ref=f47e736]
+                      - cell "Terdaftar" [ref=f47e738]
+                      - cell [ref=f47e740]:
+                        - button [ref=f47e741] [cursor=pointer]
+                    - row [ref=f47e744]:
+                      - cell "PM Putri Maharani putri.maharani" [ref=f47e745]:
+                        - generic [ref=f47e746]:
+                          - generic [ref=f47e747]: PM
+                          - generic [ref=f47e748]:
+                            - strong [ref=f47e749]: Putri Maharani
+                            - generic [ref=f47e750]: putri.maharani
+                      - cell "19940402" [ref=f47e751]
+                      - cell "Marketing Lead" [ref=f47e752]
+                      - cell "Pemasaran" [ref=f47e753]
+                      - cell "Kantor Pusat" [ref=f47e754]
+                      - cell "Belum" [ref=f47e755]
+                      - cell "Terdaftar" [ref=f47e757]
+                      - cell [ref=f47e759]:
+                        - button [ref=f47e760] [cursor=pointer]
+    - generic [ref=f47e763]:
+      - generic [ref=f47e764]:
+        - generic [ref=f47e765]: "04"
+        - text: Shift & Lokasi
+      - generic [ref=f47e767]:
+        - complementary [ref=f47e768]:
+          - generic [ref=f47e769]:
+            - generic [ref=f47e770]: A
+            - generic [ref=f47e771]:
+              - strong [ref=f47e772]: Absensi HR
+              - generic [ref=f47e773]: Admin Dashboard
+          - navigation [ref=f47e774]:
+            - generic [ref=f47e775]: Utama
+            - button "Ringkasan" [ref=f47e776] [cursor=pointer]
+            - button "Kehadiran 210" [ref=f47e779] [cursor=pointer]:
+              - text: Kehadiran
+              - generic [ref=f47e782]: "210"
+            - generic [ref=f47e783]: Manajemen
+            - button "Karyawan" [ref=f47e784] [cursor=pointer]
+            - button "Shift & Lokasi" [ref=f47e787] [cursor=pointer]
+            - generic [ref=f47e790]: Laporan
+            - button "Rekap & Ekspor" [ref=f47e791] [cursor=pointer]
+            - generic [ref=f47e794]: Sistem
+            - button "Pengaturan" [ref=f47e795] [cursor=pointer]
+          - generic [ref=f47e798]:
+            - generic [ref=f47e801]:
+              - strong [ref=f47e802]: Server intranet
+              - generic [ref=f47e803]: 192.168.1.123:3000
+            - generic [ref=f47e804]:
+              - generic [ref=f47e805]: AD
+              - generic [ref=f47e806]:
+                - strong [ref=f47e807]: Admin HR
+                - generic [ref=f47e808]: admin@karyamas.co.id
+              - img [ref=f47e809] [cursor=pointer]
+        - generic [ref=f47e811]:
+          - generic [ref=f47e812]:
+            - generic [ref=f47e813]:
+              - heading "Shift & Lokasi" [level=1] [ref=f47e814]
+              - paragraph [ref=f47e815]: Kelola titik kantor, radius geofence, dan jadwal shift
+            - generic [ref=f47e816]:
+              - searchbox "Cari" [ref=f47e820]
+              - generic [ref=f47e821]: Sen, 15 Des 2026
+              - button "Notifikasi" [ref=f47e824] [cursor=pointer]
+              - generic [ref=f47e828]:
+                - generic [ref=f47e829]: AD
+                - generic [ref=f47e830]:
+                  - strong [ref=f47e831]: Admin HR
+                  - generic [ref=f47e832]: Super Admin
+          - main [ref=f47e833]:
+            - generic [ref=f47e835]:
+              - generic [ref=f47e836]:
+                - generic [ref=f47e837]:
+                  - generic [ref=f47e838]:
+                    - heading "Lokasi & geofence" [level=3] [ref=f47e839]
+                    - paragraph [ref=f47e840]: Radius toleransi absensi per cabang
+                  - button "Tambah" [ref=f47e841] [cursor=pointer]
+                - generic [ref=f47e844]:
+                  - generic [ref=f47e853]: Kantor Pusat · aktif
+                  - generic [ref=f47e855]: 100 m
+                - generic [ref=f47e856]:
+                  - generic [ref=f47e857]: Radius absensi
+                  - generic [ref=f47e858]: 50 m
+                - slider "Radius absensi" [ref=f47e859]: "50"
+                - generic [ref=f47e860]:
+                  - generic [ref=f47e861]:
+                    - generic [ref=f47e865]:
+                      - strong [ref=f47e866]: Kantor Pusat
+                      - generic [ref=f47e867]: Jl. Sudirman 45, Jakarta · 142 karyawan
+                    - generic [ref=f47e868]: Aktif
+                  - generic [ref=f47e869]:
+                    - generic [ref=f47e873]:
+                      - strong [ref=f47e874]: Cabang Bandung
+                      - generic [ref=f47e875]: Jl. Asia Afrika · 38 karyawan
+                    - generic [ref=f47e876]: 75 m
+                  - generic [ref=f47e877]:
+                    - generic [ref=f47e881]:
+                      - strong [ref=f47e882]: Proyek Surabaya
+                      - generic [ref=f47e883]: Jl. Raya Darmo · 30 karyawan
+                    - generic [ref=f47e884]: 100 m
+              - generic [ref=f47e885]:
+                - generic [ref=f47e886]:
+                  - generic [ref=f47e887]:
+                    - heading "Shift kerja" [level=3] [ref=f47e888]
+                    - paragraph [ref=f47e889]: Jam masuk, pulang & toleransi
+                  - button "Tambah" [ref=f47e890] [cursor=pointer]
+                - table [ref=f47e894]:
+                  - rowgroup [ref=f47e895]:
+                    - row [ref=f47e896]:
+                      - columnheader "Shift" [ref=f47e897]
+                      - columnheader "Masuk" [ref=f47e898]
+                      - columnheader "Pulang" [ref=f47e899]
+                      - columnheader "Toleransi" [ref=f47e900]
+                      - columnheader "Karyawan" [ref=f47e901]
+                  - rowgroup [ref=f47e902]:
+                    - row [ref=f47e903]:
+                      - cell "Reguler" [ref=f47e904]
+                      - cell "08:00" [ref=f47e906]
+                      - cell "17:00" [ref=f47e907]
+                      - cell "15 mnt" [ref=f47e908]
+                      - cell "142" [ref=f47e909]
+                    - row [ref=f47e910]:
+                      - cell "Pagi" [ref=f47e911]
+                      - cell "06:00" [ref=f47e913]
+                      - cell "14:00" [ref=f47e914]
+                      - cell "10 mnt" [ref=f47e915]
+                      - cell "38" [ref=f47e916]
+                    - row [ref=f47e917]:
+                      - cell "Siang" [ref=f47e918]
+                      - cell "14:00" [ref=f47e920]
+                      - cell "22:00" [ref=f47e921]
+                      - cell "10 mnt" [ref=f47e922]
+                      - cell "20" [ref=f47e923]
+                    - row [ref=f47e924]:
+                      - cell "Malam" [ref=f47e925]
+                      - cell "22:00" [ref=f47e927]
+                      - cell "06:00" [ref=f47e928]
+                      - cell "10 mnt" [ref=f47e929]
+                      - cell "10" [ref=f47e930]
+                - generic [ref=f47e936]:
+                  - strong [ref=f47e937]: Toleransi keterlambatan 15 menit
+                  - generic [ref=f47e938]: Berlaku untuk shift Reguler
+    - generic [ref=f47e939]:
+      - generic [ref=f47e940]:
+        - generic [ref=f47e941]: "05"
+        - text: Rekap & Ekspor
+      - generic [ref=f47e943]:
+        - complementary [ref=f47e944]:
+          - generic [ref=f47e945]:
+            - generic [ref=f47e946]: A
+            - generic [ref=f47e947]:
+              - strong [ref=f47e948]: Absensi HR
+              - generic [ref=f47e949]: Admin Dashboard
+          - navigation [ref=f47e950]:
+            - generic [ref=f47e951]: Utama
+            - button "Ringkasan" [ref=f47e952] [cursor=pointer]
+            - button "Kehadiran 210" [ref=f47e955] [cursor=pointer]:
+              - text: Kehadiran
+              - generic [ref=f47e958]: "210"
+            - generic [ref=f47e959]: Manajemen
+            - button "Karyawan" [ref=f47e960] [cursor=pointer]
+            - button "Shift & Lokasi" [ref=f47e963] [cursor=pointer]
+            - generic [ref=f47e966]: Laporan
+            - button "Rekap & Ekspor" [ref=f47e967] [cursor=pointer]
+            - generic [ref=f47e970]: Sistem
+            - button "Pengaturan" [ref=f47e971] [cursor=pointer]
+          - generic [ref=f47e974]:
+            - generic [ref=f47e977]:
+              - strong [ref=f47e978]: Server intranet
+              - generic [ref=f47e979]: 192.168.1.123:3000
+            - generic [ref=f47e980]:
+              - generic [ref=f47e981]: AD
+              - generic [ref=f47e982]:
+                - strong [ref=f47e983]: Admin HR
+                - generic [ref=f47e984]: admin@karyamas.co.id
+              - img [ref=f47e985] [cursor=pointer]
+        - generic [ref=f47e987]:
+          - generic [ref=f47e988]:
+            - generic [ref=f47e989]:
+              - heading "Rekap & Ekspor" [level=1] [ref=f47e990]
+              - paragraph [ref=f47e991]: Rekap bulanan dan ekspor Excel untuk payroll
+            - generic [ref=f47e992]:
+              - searchbox "Cari" [ref=f47e996]
+              - generic [ref=f47e997]: Sen, 15 Des 2026
+              - button "Notifikasi" [ref=f47e1000] [cursor=pointer]
+              - generic [ref=f47e1004]:
+                - generic [ref=f47e1005]: AD
+                - generic [ref=f47e1006]:
+                  - strong [ref=f47e1007]: Admin HR
+                  - generic [ref=f47e1008]: Super Admin
+          - main [ref=f47e1009]:
+            - generic [ref=f47e1010]:
+              - generic [ref=f47e1011]:
+                - generic [ref=f47e1012]:
+                  - generic [ref=f47e1013]: Periode
+                  - textbox "Periode" [ref=f47e1017]: Desember 2026
+                - generic [ref=f47e1018]:
+                  - generic [ref=f47e1019]: Departemen
+                  - textbox "Departemen" [ref=f47e1021]: Semua
+                - generic [ref=f47e1024]:
+                  - generic [ref=f47e1025]: Cabang
+                  - textbox "Cabang" [ref=f47e1027]: Semua
+                - generic [ref=f47e1030]:
+                  - generic [ref=f47e1031]: Karyawan
+                  - textbox "Karyawan" [ref=f47e1033]: Semua
+                - generic [ref=f47e1036]:
+                  - button "Tampilkan" [ref=f47e1037] [cursor=pointer]
+                  - button "Ekspor .xlsx" [ref=f47e1038] [cursor=pointer]
+              - generic [ref=f47e1041]:
+                - generic [ref=f47e1042]:
+                  - generic [ref=f47e1043]: "157"
+                  - generic [ref=f47e1044]: Total hari hadir
+                - generic [ref=f47e1045]:
+                  - generic [ref=f47e1046]: "13"
+                  - generic [ref=f47e1047]: Terlambat · 150 mnt
+                - generic [ref=f47e1048]:
+                  - generic [ref=f47e1049]: "1.320"
+                  - generic [ref=f47e1050]: Jam kerja efektif
+                - generic [ref=f47e1051]:
+                  - generic [ref=f47e1052]: 56 jam
+                  - generic [ref=f47e1053]: Lembur
+              - generic [ref=f47e1054]:
+                - generic [ref=f47e1055]:
+                  - generic [ref=f47e1056]:
+                    - heading "Rekap kehadiran Desember 2026" [level=3] [ref=f47e1057]
+                    - paragraph [ref=f47e1058]: 8 karyawan · siap dipakai untuk payroll
+                  - button "Ekspor .xlsx" [ref=f47e1059] [cursor=pointer]
+                - table [ref=f47e1063]:
+                  - rowgroup [ref=f47e1064]:
+                    - row [ref=f47e1065]:
+                      - columnheader "Karyawan" [ref=f47e1066]
+                      - columnheader "Hadir" [ref=f47e1067]
+                      - columnheader "Terlambat" [ref=f47e1068]
+                      - columnheader "Menit terlambat" [ref=f47e1069]
+                      - columnheader "Jam efektif" [ref=f47e1070]
+                      - columnheader "Lembur" [ref=f47e1071]
+                      - columnheader "Alpha" [ref=f47e1072]
+                  - rowgroup [ref=f47e1073]:
+                    - row [ref=f47e1074]:
+                      - cell "Arya Rahman Kreatif" [ref=f47e1075]:
+                        - generic [ref=f47e1078]:
+                          - strong [ref=f47e1079]: Arya Rahman
+                          - generic [ref=f47e1080]: Kreatif
+                      - cell "21" [ref=f47e1081]
+                      - cell "1" [ref=f47e1082]
+                      - cell "12" [ref=f47e1083]
+                      - cell "176" [ref=f47e1084]
+                      - cell "6" [ref=f47e1085]
+                      - cell "0" [ref=f47e1086]
+                    - row [ref=f47e1087]:
+                      - cell "SN Siti Nurhaliza Human Capital" [ref=f47e1088]:
+                        - generic [ref=f47e1089]:
+                          - generic [ref=f47e1090]: SN
+                          - generic [ref=f47e1091]:
+                            - strong [ref=f47e1092]: Siti Nurhaliza
+                            - generic [ref=f47e1093]: Human Capital
+                      - cell "20" [ref=f47e1094]
+                      - cell "3" [ref=f47e1095]
+                      - cell "38" [ref=f47e1096]
+                      - cell "168" [ref=f47e1097]
+                      - cell "4" [ref=f47e1098]
+                      - cell "0" [ref=f47e1099]
+                    - row [ref=f47e1100]:
+                      - cell "BS Budi Santoso Teknologi" [ref=f47e1101]:
+                        - generic [ref=f47e1102]:
+                          - generic [ref=f47e1103]: BS
+                          - generic [ref=f47e1104]:
+                            - strong [ref=f47e1105]: Budi Santoso
+                            - generic [ref=f47e1106]: Teknologi
+                      - cell "21" [ref=f47e1107]
+                      - cell "0" [ref=f47e1108]
+                      - cell "0" [ref=f47e1109]
+                      - cell "180" [ref=f47e1110]
+                      - cell "9" [ref=f47e1111]
+                      - cell "0" [ref=f47e1112]
+                    - row [ref=f47e1113]:
+                      - cell "DL Dewi Lestari Keuangan" [ref=f47e1114]:
+                        - generic [ref=f47e1115]:
+                          - generic [ref=f47e1116]: DL
+                          - generic [ref=f47e1117]:
+                            - strong [ref=f47e1118]: Dewi Lestari
+                            - generic [ref=f47e1119]: Keuangan
+                      - cell "19" [ref=f47e1120]
+                      - cell "2" [ref=f47e1121]
+                      - cell "22" [ref=f47e1122]
+                      - cell "160" [ref=f47e1123]
+                      - cell "3" [ref=f47e1124]
+                      - cell "0" [ref=f47e1125]
+                    - row [ref=f47e1126]:
+                      - cell "RP Rizky Pratama Operasional" [ref=f47e1127]:
+                        - generic [ref=f47e1128]:
+                          - generic [ref=f47e1129]: RP
+                          - generic [ref=f47e1130]:
+                            - strong [ref=f47e1131]: Rizky Pratama
+                            - generic [ref=f47e1132]: Operasional
+                      - cell "18" [ref=f47e1133]
+                      - cell "4" [ref=f47e1134]
+                      - cell "51" [ref=f47e1135]
+                      - cell "150" [ref=f47e1136]
+                      - cell "12" [ref=f47e1137]
+                      - cell "1" [ref=f47e1138]
+                    - row [ref=f47e1139]:
+                      - cell "MA Maya Anggraini Teknologi" [ref=f47e1140]:
+                        - generic [ref=f47e1141]:
+                          - generic [ref=f47e1142]: MA
+                          - generic [ref=f47e1143]:
+                            - strong [ref=f47e1144]: Maya Anggraini
+                            - generic [ref=f47e1145]: Teknologi
+                      - cell "17" [ref=f47e1146]
+                      - cell "1" [ref=f47e1147]
+                      - cell "9" [ref=f47e1148]
+                      - cell "140" [ref=f47e1149]
+                      - cell "2" [ref=f47e1150]
+                      - cell "0" [ref=f47e1151]
+                    - row [ref=f47e1152]:
+                      - cell "AS Agus Setiawan Umum" [ref=f47e1153]:
+                        - generic [ref=f47e1154]:
+                          - generic [ref=f47e1155]: AS
+                          - generic [ref=f47e1156]:
+                            - strong [ref=f47e1157]: Agus Setiawan
+                            - generic [ref=f47e1158]: Umum
+                      - cell "20" [ref=f47e1159]
+                      - cell "0" [ref=f47e1160]
+                      - cell "0" [ref=f47e1161]
+                      - cell "172" [ref=f47e1162]
+                      - cell "15" [ref=f47e1163]
+                      - cell "0" [ref=f47e1164]
+                    - row [ref=f47e1165]:
+                      - cell "PM Putri Maharani Pemasaran" [ref=f47e1166]:
+                        - generic [ref=f47e1167]:
+                          - generic [ref=f47e1168]: PM
+                          - generic [ref=f47e1169]:
+                            - strong [ref=f47e1170]: Putri Maharani
+                            - generic [ref=f47e1171]: Pemasaran
+                      - cell "21" [ref=f47e1172]
+                      - cell "2" [ref=f47e1173]
+                      - cell "18" [ref=f47e1174]
+                      - cell "174" [ref=f47e1175]
+                      - cell "5" [ref=f47e1176]
+                      - cell "0" [ref=f47e1177]
+                  - rowgroup [ref=f47e1178]:
+                    - row [ref=f47e1179]:
+                      - cell "Total" [ref=f47e1180]
+                      - cell "157" [ref=f47e1181]
+                      - cell "13" [ref=f47e1182]
+                      - cell "150" [ref=f47e1183]
+                      - cell "1.320" [ref=f47e1184]
+                      - cell "56" [ref=f47e1185]
+                      - cell "1" [ref=f47e1186]
+    - generic [ref=f47e1187]:
+      - generic [ref=f47e1188]:
+        - generic [ref=f47e1189]: "06"
+        - text: Pengaturan
+      - generic [ref=f47e1191]:
+        - complementary [ref=f47e1192]:
+          - generic [ref=f47e1193]:
+            - generic [ref=f47e1194]: A
+            - generic [ref=f47e1195]:
+              - strong [ref=f47e1196]: Absensi HR
+              - generic [ref=f47e1197]: Admin Dashboard
+          - navigation [ref=f47e1198]:
+            - generic [ref=f47e1199]: Utama
+            - button "Ringkasan" [ref=f47e1200] [cursor=pointer]
+            - button "Kehadiran 210" [ref=f47e1203] [cursor=pointer]:
+              - text: Kehadiran
+              - generic [ref=f47e1206]: "210"
+            - generic [ref=f47e1207]: Manajemen
+            - button "Karyawan" [ref=f47e1208] [cursor=pointer]
+            - button "Shift & Lokasi" [ref=f47e1211] [cursor=pointer]
+            - generic [ref=f47e1214]: Laporan
+            - button "Rekap & Ekspor" [ref=f47e1215] [cursor=pointer]
+            - generic [ref=f47e1218]: Sistem
+            - button "Pengaturan" [ref=f47e1219] [cursor=pointer]
+          - generic [ref=f47e1222]:
+            - generic [ref=f47e1225]:
+              - strong [ref=f47e1226]: Server intranet
+              - generic [ref=f47e1227]: 192.168.1.123:3000
+            - generic [ref=f47e1228]:
+              - generic [ref=f47e1229]: AD
+              - generic [ref=f47e1230]:
+                - strong [ref=f47e1231]: Admin HR
+                - generic [ref=f47e1232]: admin@karyamas.co.id
+              - img [ref=f47e1233] [cursor=pointer]
+        - generic [ref=f47e1235]:
+          - generic [ref=f47e1236]:
+            - generic [ref=f47e1237]:
+              - heading "Pengaturan" [level=1] [ref=f47e1238]
+              - paragraph [ref=f47e1239]: Konfigurasi server, keamanan, dan kebijakan waktu
+            - generic [ref=f47e1240]:
+              - searchbox "Cari" [ref=f47e1244]
+              - generic [ref=f47e1245]: Sen, 15 Des 2026
+              - button "Notifikasi" [ref=f47e1248] [cursor=pointer]
+              - generic [ref=f47e1252]:
+                - generic [ref=f47e1253]: AD
+                - generic [ref=f47e1254]:
+                  - strong [ref=f47e1255]: Admin HR
+                  - generic [ref=f47e1256]: Super Admin
+          - main [ref=f47e1257]:
+            - generic [ref=f47e1258]:
+              - generic [ref=f47e1259]:
+                - generic [ref=f47e1260]:
+                  - generic [ref=f47e1261]:
+                    - generic [ref=f47e1262]:
+                      - heading "Server & sinkronisasi" [level=3] [ref=f47e1263]
+                      - paragraph [ref=f47e1264]: Endpoint API intranet
+                    - generic [ref=f47e1265]: Terhubung
+                  - generic [ref=f47e1267]:
+                    - generic [ref=f47e1268]: Endpoint server
+                    - textbox "Endpoint server" [ref=f47e1272]: http://192.168.1.123:3000/api
+                  - generic [ref=f47e1273]:
+                    - button "Tes Koneksi" [ref=f47e1274] [cursor=pointer]
+                    - button "Simpan" [ref=f47e1275] [cursor=pointer]
+                - generic [ref=f47e1276]:
+                  - generic [ref=f47e1278]:
+                    - heading "Keamanan absensi" [level=3] [ref=f47e1279]
+                    - paragraph [ref=f47e1280]: Kontrol anti-kecurangan
+                  - generic [ref=f47e1281]:
+                    - generic [ref=f47e1282]:
+                      - strong [ref=f47e1283]: Device binding
+                      - generic [ref=f47e1284]: Satu akun, satu perangkat terverifikasi
+                    - button "Device binding" [ref=f47e1285] [cursor=pointer]
+                  - generic [ref=f47e1286]:
+                    - generic [ref=f47e1287]:
+                      - strong [ref=f47e1288]: Deteksi fake GPS
+                      - generic [ref=f47e1289]: Blokir mock location & developer mode
+                    - button "Deteksi fake GPS" [ref=f47e1290] [cursor=pointer]
+                  - generic [ref=f47e1291]:
+                    - generic [ref=f47e1292]:
+                      - strong [ref=f47e1293]: Liveness detection
+                      - generic [ref=f47e1294]: Kedip & senyum saat pendaftaran wajah
+                    - button "Liveness" [ref=f47e1295] [cursor=pointer]
+                  - generic [ref=f47e1296]:
+                    - generic [ref=f47e1297]:
+                      - strong [ref=f47e1298]: Selfie bukti kehadiran
+                      - generic [ref=f47e1299]: Simpan foto saat absen masuk/pulang
+                    - button "Selfie bukti" [ref=f47e1300] [cursor=pointer]
+              - generic [ref=f47e1301]:
+                - generic [ref=f47e1302]:
+                  - generic [ref=f47e1303]:
+                    - heading "Kebijakan waktu" [level=3] [ref=f47e1304]
+                    - paragraph [ref=f47e1305]: Berlaku untuk seluruh cabang
+                  - button "Simpan" [ref=f47e1306] [cursor=pointer]
+                - generic [ref=f47e1307]:
+                  - generic [ref=f47e1308]:
+                    - generic [ref=f47e1309]: Toleransi keterlambatan (menit)
+                    - textbox "Toleransi terlambat" [ref=f47e1311]: "15"
+                  - generic [ref=f47e1312]:
+                    - generic [ref=f47e1313]: Batas waktu scan wajah (detik)
+                    - textbox "Batas scan" [ref=f47e1315]: "30"
+                  - generic [ref=f47e1316]:
+                    - generic [ref=f47e1317]: Radius default (meter)
+                    - textbox "Radius default" [ref=f47e1319]: "50"
+                  - generic [ref=f47e1320]:
+                    - generic [ref=f47e1321]: Zona waktu
+                    - textbox "Zona waktu" [ref=f47e1323]: Asia/Jakarta (WIB)

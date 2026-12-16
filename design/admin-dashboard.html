@@ -1,0 +1,1246 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Absensi HR · Admin Dashboard</title>
+<style>
+  :root{
+    --bg:#F8FAFC; --surface:#FFFFFF; --primary:#2563EB; --primary-soft:#EFF4FF; --primary-text:#2563EB;
+    --success:#10B981; --success-soft:#E9F9F1; --success-ink:#047857;
+    --warning:#F59E0B; --warning-soft:#FEF6E7; --warning-ink:#B45309;
+    --danger:#DC2626; --danger-soft:#FDECEC;
+    --purple-soft:#F3EEFF; --purple-ink:#7C3AED;
+    --pink-soft:#FDEEF4; --pink-ink:#DB2777;
+    --teal-soft:#E6F7F6; --teal-ink:#0F766E;
+    --ink:#0F172A; --sec:#475569; --mut:#64748B; --line:#E2E8F0; --slate:#F1F5F9; --track:#E2E8F0;
+    --canvas:#EDF1F6;
+    --map:#EDF2F6; --road:#FFFFFF; --road2:#F8FAFC; --bld:#DDE8F0; --park:#DCEFE4; --thumb:#E8EEF5;
+    --brand-navy:#0F294A; --brand-yellow:#FBC02D;
+    --shadow:0 24px 48px -28px rgba(15,23,42,.32),0 3px 10px -4px rgba(15,23,42,.08),0 0 0 1px rgba(15,23,42,.04);
+  }
+  :root[data-theme="dark"]{
+    --bg:#0B1424; --surface:#111C30; --ink:#F1F5F9; --sec:#A9B6CB; --mut:#7C8CA5;
+    --line:#24324D; --slate:#16233A; --primary-text:#60A5FA; --primary-soft:#14274A;
+    --success-soft:#0E2A22; --success-ink:#6EE7B7;
+    --warning-soft:#2B2110; --warning-ink:#FCD34D;
+    --danger:#F87171; --danger-soft:#301317;
+    --purple-soft:#251A3D; --purple-ink:#C4B5FD;
+    --pink-soft:#331A27; --pink-ink:#F9A8D4;
+    --teal-soft:#0F2B29; --teal-ink:#5EEAD4;
+    --track:#24324D; --canvas:#060B14;
+    --map:#101D31; --road:#1A2A42; --road2:#142238; --bld:#1D2F49; --park:#123025; --thumb:#1B2A41;
+    --shadow:0 24px 48px -28px rgba(0,0,0,.75),0 3px 10px -4px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Inter","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    font-size:14px; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    transition:background-color .2s ease,color .2s ease;
+  }
+  .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* ---------- Shell ---------- */
+  .app{display:flex;min-height:100vh}
+  .sidebar{
+    position:sticky;top:0;height:100vh;width:248px;flex:none;display:flex;flex-direction:column;gap:8px;
+    padding:20px 14px;background:var(--surface);border-right:1px solid var(--line);
+  }
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .content{padding:26px 30px 44px;width:100%;max-width:1280px;margin:0 auto}
+
+  .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 14px}
+  .brandmark{width:36px;height:36px;border-radius:11px;background:var(--brand-navy);color:var(--brand-yellow);display:grid;place-items:center;font-size:17px;font-weight:700;flex:none}
+  .brand strong{display:block;font-size:13.5px;font-weight:600;letter-spacing:-.01em}
+  .brand span{display:block;font-size:9.5px;color:var(--mut);margin-top:2px}
+
+  .nav{display:flex;flex-direction:column;gap:2px}
+  .nav-label{font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);padding:14px 10px 6px}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border:0;border-radius:10px;
+    background:transparent;color:var(--sec);font-size:12.5px;font-weight:500;text-align:left;cursor:pointer;
+    width:100%;transition:background .15s ease,color .15s ease;
+  }
+  .nav-item:hover{background:var(--slate);color:var(--ink)}
+  .nav-item.active{background:var(--primary-soft);color:var(--primary-text);font-weight:600}
+  .nav-item .ic{width:17px;height:17px}
+  .nav-item .count{margin-left:auto;font-size:9px;font-weight:600;padding:2px 6px;border-radius:6px;background:var(--slate);color:var(--sec)}
+  .nav-item.active .count{background:var(--primary);color:#fff}
+
+  .sidebar-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding-top:14px}
+  .server-mini{display:flex;align-items:center;gap:9px;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+  .server-mini .dot{width:7px;height:7px;border-radius:50%;background:var(--success);flex:none;box-shadow:0 0 0 3px var(--success-soft)}
+  .server-mini strong{display:block;font-size:10.5px;font-weight:600}
+  .server-mini div span{display:block;font-size:9px;color:var(--mut);margin-top:1px}
+  .admin-row{display:flex;align-items:center;gap:9px;padding:4px}
+  .admin-row div{flex:1;min-width:0}
+  .admin-row div strong{display:block;font-size:11.5px}
+  .admin-row div span{display:block;font-size:9.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .admin-row > .ic{width:15px;height:15px;color:var(--mut);cursor:pointer}
+
+  /* ---------- Topbar ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:18px;
+    padding:13px 30px;background:var(--surface);border-bottom:1px solid var(--line);
+  }
+  .crumb h1{margin:0;font-size:17px;font-weight:600;letter-spacing:-.02em}
+  .crumb p{margin:2px 0 0;font-size:10.5px;color:var(--mut)}
+  .top-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .search{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:230px;color:var(--mut)}
+  .search .ic{width:15px;height:15px}
+  .search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:11.5px;color:var(--ink)}
+  .search input::placeholder{color:var(--mut)}
+  .date-chip{display:flex;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-size:11px;font-weight:500;color:var(--sec);white-space:nowrap}
+  .date-chip .ic{width:14px;height:14px}
+  .icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--sec);display:grid;place-items:center;cursor:pointer;position:relative;transition:color .15s}
+  .icon-btn:hover{color:var(--ink)}
+  .icon-btn .ic{width:16px;height:16px}
+  .icon-btn .dot-badge{position:absolute;top:8px;right:9px;width:6px;height:6px;border-radius:50%;background:var(--danger);border:1.5px solid var(--surface)}
+  html[data-theme="dark"] .theme-ic.sun{display:none}
+  html:not([data-theme="dark"]) .theme-ic.moon{display:none}
+  .admin-chip{display:flex;align-items:center;gap:8px;padding-left:4px}
+  .admin-chip div strong{display:block;font-size:11.5px}
+  .admin-chip div span{display:block;font-size:9px;color:var(--mut)}
+
+  /* ---------- Common ---------- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+  .card-pad{padding:18px}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .card-head h3{margin:0;font-size:13px;font-weight:600;letter-spacing:-.01em}
+  .card-head p{margin:2px 0 0;font-size:10.5px;color:var(--mut)}
+  .card-pad-b{padding:16px 18px}
+  .av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:600;flex:none;background:var(--primary-soft);color:var(--primary-text);overflow:hidden}
+  .av.lg{width:38px;height:38px;font-size:12px}
+  .av img{width:100%;height:100%;object-fit:cover;display:block}
+  .av.green{background:var(--success-soft);color:var(--success-ink)}
+  .av.amber{background:var(--warning-soft);color:var(--warning-ink)}
+  .av.purple{background:var(--purple-soft);color:var(--purple-ink)}
+  .av.pink{background:var(--pink-soft);color:var(--pink-ink)}
+  .av.teal{background:var(--teal-soft);color:var(--teal-ink)}
+  .badge{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:3px 7px;font-size:9px;font-weight:600;white-space:nowrap}
+  .badge.ok{background:var(--success-soft);color:var(--success-ink)}
+  .badge.late{background:var(--warning-soft);color:var(--warning-ink)}
+  .badge.wfa{background:var(--primary-soft);color:var(--primary-text)}
+  .badge.leave{background:var(--slate);color:var(--sec)}
+  .badge.no{background:var(--danger-soft);color:var(--danger)}
+  .badge .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 13px;
+    border-radius:10px;border:0;font-family:inherit;font-size:11.5px;font-weight:600;cursor:pointer;
+    transition:background .15s ease,transform .1s ease,color .15s ease;
+  }
+  .btn:active{transform:scale(.985)}
+  .btn .ic{width:14px;height:14px}
+  .btn.primary{background:var(--primary);color:#fff}
+  .btn.primary:hover{background:#1D4ED8}
+  .btn.ghost{background:var(--surface);border:1px solid var(--line);color:var(--sec);font-weight:500}
+  .btn.ghost:hover{color:var(--ink)}
+  .btn.sm{height:30px;padding:0 10px;font-size:10.5px;border-radius:8px}
+  .btn.ok{background:var(--success);color:#fff}
+  .btn.danger{background:var(--danger-soft);color:var(--danger)}
+  .link{font-size:10.5px;font-weight:500;color:var(--primary-text);text-decoration:none;cursor:pointer}
+  .track{height:5px;background:var(--track);border-radius:3px;overflow:hidden;flex:1}
+  .track i{display:block;height:100%;border-radius:3px;background:var(--success);transition:width .3s ease}
+  .track i.primary{background:var(--primary)}
+  .track i.warning{background:var(--warning)}
+  .track i.purple{background:#8B5CF6}
+
+  /* ---------- Tables ---------- */
+  .table-wrap{overflow:visible}
+  .table{width:100%;border-collapse:collapse}
+  .table th{
+    text-align:left;font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);
+    font-weight:600;padding:10px 16px;border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  .table td{padding:11px 16px;border-bottom:1px solid var(--line);font-size:11.5px;vertical-align:middle;white-space:nowrap}
+  .table tbody tr:last-child td{border-bottom:0}
+  .table tbody tr:hover{background:var(--slate)}
+  .table tfoot td{font-weight:600;background:var(--bg);border-bottom:0}
+  .table .num{font-variant-numeric:tabular-nums}
+  .emp{display:flex;align-items:center;gap:9px;min-width:0}
+  .emp div{min-width:0}
+  .emp strong{display:block;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .emp div span{display:block;font-size:9.5px;color:var(--mut)}
+  .row-link{width:26px;height:26px;border:0;border-radius:7px;background:transparent;color:var(--mut);display:grid;place-items:center;cursor:pointer}
+  .row-link:hover{background:var(--slate);color:var(--ink)}
+  .row-link .ic{width:14px;height:14px}
+
+  /* ---------- Pages ---------- */
+  .page[hidden]{display:none}
+  .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+  .stat{padding:16px;display:flex;flex-direction:column;gap:6px}
+  .stat-top{display:flex;justify-content:space-between;align-items:center}
+  .stat-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center}
+  .stat-ic .ic{width:16px;height:16px}
+  .stat-ic.blue{background:var(--primary-soft);color:var(--primary-text)}
+  .stat-ic.green{background:var(--success-soft);color:var(--success-ink)}
+  .stat-ic.amber{background:var(--warning-soft);color:var(--warning-ink)}
+  .stat-ic.purple{background:var(--purple-soft);color:var(--purple-ink)}
+  .stat b{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+  .stat > span{font-size:10.5px;color:var(--mut)}
+  .trend{display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:600;padding:3px 6px;border-radius:6px}
+  .trend.up{background:var(--success-soft);color:var(--success-ink)}
+  .trend.down{background:var(--danger-soft);color:var(--danger)}
+  .trend .ic{width:10px;height:10px}
+  .stat-foot{display:flex;align-items:center;gap:8px;margin-top:2px}
+  .stat-foot em{font-style:normal;font-size:9px;color:var(--mut);white-space:nowrap}
+
+  .grid-2-1{display:grid;grid-template-columns:1.9fr 1fr;gap:14px;margin-bottom:14px}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+  .chart{display:flex;align-items:flex-end;gap:14px;height:172px;padding:12px 4px 0}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+  .bar{width:100%;max-width:34px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,var(--primary) 0%,#60A5FA 100%);opacity:.82;transition:opacity .15s}
+  .bar-col:hover .bar{opacity:1}
+  .bar.today{background:linear-gradient(180deg,#1D4ED8,var(--primary));opacity:1}
+  .bar-col span{font-size:9.5px;color:var(--mut)}
+  .bar-col b{font-size:9px;font-weight:600;color:var(--sec);font-variant-numeric:tabular-nums}
+
+  .donut-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:14px}
+  .donut{
+    width:132px;height:132px;border-radius:50%;position:relative;display:grid;place-items:center;flex:none;
+    background:conic-gradient(
+      var(--success) 0 var(--a,64%),
+      var(--warning) var(--a,64%) var(--b,71%),
+      var(--primary) var(--b,71%) var(--c,75%),
+      #8B5CF6 var(--c,75%) var(--d,78%),
+      var(--track) var(--d,78%) 100%
+    );
+  }
+  .donut::before{content:"";position:absolute;inset:17px;border-radius:50%;background:var(--surface)}
+  .donut-txt{position:relative;text-align:center;display:flex;flex-direction:column;gap:1px}
+  .donut-txt b{font-size:19px;font-weight:600;letter-spacing:-.02em}
+  .donut-txt span{font-size:9px;color:var(--mut)}
+  .legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;width:100%}
+  .legend li{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--sec)}
+  .legend i{width:7px;height:7px;border-radius:50%;flex:none}
+  .legend b{margin-left:auto;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+
+  .attention{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .attn{display:flex;align-items:center;gap:10px;padding:10px;border-radius:11px;background:var(--bg);border:1px solid var(--line)}
+  .attn-ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
+  .attn-ic .ic{width:14px;height:14px}
+  .attn div{flex:1;min-width:0}
+  .attn strong{display:block;font-size:10.5px;font-weight:600}
+  .attn div span{display:block;font-size:9px;color:var(--mut);margin-top:1px}
+  .attn > .ic{width:13px;height:13px;color:var(--mut)}
+
+  /* ---------- Filters / chips / tabs ---------- */
+  .filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .control{display:flex;align-items:center;gap:7px;height:34px;padding:0 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:11px;color:var(--sec);white-space:nowrap}
+  .control b{font-weight:600;color:var(--ink)}
+  .control .ic{width:14px;height:14px;color:var(--mut)}
+  .control input{border:0;outline:0;background:transparent;font:inherit;font-size:11px;color:var(--ink);width:104px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-family:inherit;font-size:10.5px;font-weight:500;color:var(--sec);cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+  .chip:hover{color:var(--ink)}
+  .chip.active{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+  .tabs{display:flex;gap:4px;background:var(--slate);border-radius:11px;padding:4px;width:max-content;max-width:100%}
+  .tab{height:34px;padding:0 14px;border:0;border-radius:8px;background:transparent;font-family:inherit;font-size:11px;font-weight:500;color:var(--sec);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .tab.active{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+  .tab b{font-size:9px;font-weight:600;background:var(--slate);border-radius:5px;padding:1px 5px}
+  .tab.active b{background:var(--primary-soft);color:var(--primary-text)}
+
+  /* ---------- Map ---------- */
+  .map{position:relative;height:190px;border-radius:12px;background:var(--map);overflow:hidden;border:1px solid var(--line)}
+  .road-h{position:absolute;left:0;right:0;top:82px;height:18px;background:var(--road)}
+  .road-v{position:absolute;top:0;bottom:0;left:150px;width:16px;background:var(--road)}
+  .road-v2{position:absolute;top:0;bottom:0;left:360px;width:12px;background:var(--road2)}
+  .bld{position:absolute;background:var(--bld);border-radius:5px}
+  .park{position:absolute;left:400px;top:120px;width:70px;height:40px;border-radius:6px;background:var(--park)}
+  .geofence{position:absolute;left:180px;top:26px;width:150px;height:150px;border-radius:50%;background:rgba(16,185,129,.12);border:1.5px solid var(--success)}
+  .pin-dot{position:absolute;left:249px;top:95px;width:14px;height:14px;border-radius:50%;background:var(--primary);border:2.5px solid #fff;box-shadow:0 1px 5px rgba(15,23,42,.25)}
+  .map-badge{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:5px;background:var(--surface);border-radius:8px;padding:5px 8px;font-size:9px;font-weight:600;color:var(--success-ink)}
+  .map-badge .dot{width:5px;height:5px;border-radius:50%;background:var(--success)}
+  .map-scale{position:absolute;right:10px;bottom:10px;background:var(--surface);border-radius:5px;padding:2px 6px;font-size:8px;color:var(--mut)}
+
+  /* ---------- Forms ---------- */
+  .field-group{display:flex;flex-direction:column;gap:6px}
+  .field-group > label{font-size:10px;font-weight:500;color:var(--sec)}
+  .input{height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--surface);border:1px solid var(--line);border-radius:9px;font-size:11.5px;color:var(--ink)}
+  .input .ic{width:14px;height:14px;color:var(--mut)}
+  .input input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;color:var(--ink)}
+  .input input::placeholder{color:var(--mut)}
+  .range{width:100%;accent-color:var(--primary)}
+  .range-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sec);margin-top:14px}
+  .range-row b{color:var(--ink);font-size:12px}
+  .loc-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .loc-item:last-child{border-bottom:0}
+  .loc-item .pin-ic{width:30px;height:30px;border-radius:9px;background:var(--primary-soft);color:var(--primary-text);display:grid;place-items:center;flex:none}
+  .loc-item .pin-ic .ic{width:14px;height:14px}
+  .loc-item div{flex:1;min-width:0}
+  .loc-item strong{display:block;font-size:11px;font-weight:600}
+  .loc-item div span{display:block;font-size:9.5px;color:var(--mut)}
+  .switch{width:36px;height:20px;border-radius:999px;background:var(--track);position:relative;cursor:pointer;transition:background .15s;flex:none;border:0}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+  .switch.on{background:var(--primary)}
+  .switch.on::after{left:18px}
+  .setting-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .setting-row:last-child{border-bottom:0}
+  .setting-row > div{flex:1;min-width:0}
+  .setting-row strong{display:block;font-size:11.5px}
+  .setting-row span{display:block;font-size:9.5px;color:var(--mut);margin-top:1px}
+
+  /* ---------- Approvals ---------- */
+  .approval-list{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+  .approval{padding:16px;display:flex;flex-direction:column;gap:10px}
+  .approval-head{display:flex;align-items:center;gap:10px}
+  .approval-head > div{flex:1;min-width:0}
+  .approval-head strong{display:block;font-size:12px}
+  .approval-head div span{display:block;font-size:9.5px;color:var(--mut);margin-top:1px}
+  .approval-reason{margin:0;font-size:11px;line-height:1.5;color:var(--sec)}
+  .approval-meta{display:flex;align-items:center;gap:10px;font-size:9.5px;color:var(--mut);flex-wrap:wrap}
+  .file-chip{display:inline-flex;align-items:center;gap:5px;background:var(--slate);border-radius:6px;padding:4px 8px;font-size:9px;font-weight:500;color:var(--sec)}
+  .file-chip .ic{width:11px;height:11px}
+  .approval-actions{display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px}
+  .approval.done{opacity:.72}
+  .approval.done .approval-actions{display:none}
+
+  /* ---------- Report ---------- */
+  .report-filters{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:10px;align-items:end;padding:16px;margin-bottom:14px}
+  .report-actions{display:flex;gap:8px}
+  .stat-strip{display:flex;align-items:center;padding:14px 18px;gap:0;margin-bottom:14px}
+  .strip{flex:1;display:flex;flex-direction:column;gap:2px;padding:0 18px;border-right:1px solid var(--line)}
+  .strip:first-child{padding-left:0}
+  .strip:last-child{border-right:0;padding-right:0}
+  .strip b{font-size:18px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .strip span{font-size:9.5px;color:var(--mut)}
+  .strip b.warn{color:var(--warning-ink)}
+  .strip b.blue{color:var(--primary-text)}
+  .strip b.green{color:var(--success-ink)}
+
+  
+  
+
+  /* ---------- Mockup board ---------- */
+  body{background:var(--canvas)}
+  .boardbar{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding:32px 48px 8px;max-width:1560px;margin:0 auto}
+  .boardbar .brandline{display:flex;align-items:center;gap:12px}
+  .boardbar .brandmark{width:36px;height:36px;border-radius:11px;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:17px;font-weight:600;flex:none}
+  .pagenav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pagenav a{font-size:11px;font-weight:600;color:var(--sec);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 11px;text-decoration:none;white-space:nowrap}
+  .pagenav a:hover{color:var(--ink);border-color:var(--primary)}
+  .pagenav a.on{color:var(--primary-text);border-color:var(--primary);background:var(--primary-soft)}
+  .boardbar h1{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}
+  .boardbar p{margin:3px 0 0;font-size:12px;color:var(--mut)}
+  .theme-toggle{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--sec);font-family:inherit;font-size:11.5px;font-weight:500;cursor:pointer;transition:color .15s}
+  .theme-toggle:hover{color:var(--ink)}
+  .theme-toggle .ic{width:15px;height:15px}
+  html[data-theme="dark"] .theme-toggle .moon{display:none}
+  html:not([data-theme="dark"]) .theme-toggle .sun{display:none}
+  .board{display:grid;grid-template-columns:1440px;gap:26px;justify-content:center;padding:22px 48px 64px;max-width:1560px;margin:0 auto}
+  .desk-wrap{flex:none;width:1440px}
+  .desk-label{display:flex;align-items:center;gap:8px;margin:0 0 10px 4px;font-size:12px;font-weight:500;color:var(--sec);white-space:nowrap}
+  .desk-label .idx{font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut)}
+  .desk-frame{width:1440px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow)}
+  .desk-frame .app{min-height:900px}
+  .desk-frame .sidebar{position:static;height:auto}
+  .desk-frame .topbar{position:static}
+  
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-check-square" viewBox="0 0 24 24"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="6" rx=".5"/><rect x="12" y="7" width="3" height="10" rx=".5"/><rect x="17" y="13" width="3" height="4" rx=".5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15M15 6v15"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/></symbol>
+</svg>
+
+<header class="boardbar">
+  <div class="brandline">
+    <div class="brandmark">A</div>
+    <div>
+      <h1>Admin Dashboard · UI Mockup</h1>
+      <p>Layout planning · 6 halaman desktop</p>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Ganti tema">
+    <svg class="ic moon"><use href="#i-moon"/></svg>
+    <svg class="ic sun"><use href="#i-sun"/></svg>
+    <span id="themeLabel">Mode gelap</span>
+  </button>
+  </div>
+</header>
+
+<main class="board">
+  <section class="desk-wrap">
+    <div class="desk-label"><span class="idx">01</span> Ringkasan</div>
+    <div class="desk-frame">
+      <div class="app">
+          <aside class="sidebar">
+            <div class="brand">
+              <div class="brandmark">A</div>
+              <div><strong>Absensi HR</strong><span>Admin Dashboard</span></div>
+            </div>
+
+            <nav class="nav">
+              <span class="nav-label">Utama</span>
+              <button class="nav-item active" data-page="ringkasan" data-title="Ringkasan" data-sub="Pantauan kehadiran dan aktivitas HR hari ini">
+                <svg class="ic"><use href="#i-grid"/></svg>Ringkasan
+              </button>
+              <button class="nav-item" data-page="kehadiran" data-title="Kehadiran" data-sub="Log absensi masuk/pulang seluruh karyawan">
+                <svg class="ic"><use href="#i-clock"/></svg>Kehadiran<span class="count">210</span>
+              </button>
+
+              <span class="nav-label">Manajemen</span>
+              <button class="nav-item" data-page="karyawan" data-title="Karyawan" data-sub="Master data karyawan, perangkat, dan enrollment wajah">
+                <svg class="ic"><use href="#i-users"/></svg>Karyawan
+              </button>
+              <button class="nav-item" data-page="shift" data-title="Shift &amp; Lokasi" data-sub="Kelola titik kantor, radius geofence, dan jadwal shift">
+                <svg class="ic"><use href="#i-sliders"/></svg>Shift &amp; Lokasi
+              </button>
+
+              <span class="nav-label">Laporan</span>
+              <button class="nav-item" data-page="laporan" data-title="Rekap &amp; Ekspor" data-sub="Rekap bulanan dan ekspor Excel untuk payroll">
+                <svg class="ic"><use href="#i-chart"/></svg>Rekap &amp; Ekspor
+              </button>
+
+              <span class="nav-label">Sistem</span>
+              <button class="nav-item" data-page="pengaturan" data-title="Pengaturan" data-sub="Konfigurasi server, keamanan, dan kebijakan waktu">
+                <svg class="ic"><use href="#i-settings"/></svg>Pengaturan
+              </button>
+            </nav>
+
+            <div class="sidebar-foot">
+              <div class="server-mini">
+                <span class="dot"></span>
+                <div><strong>Server intranet</strong><span>192.168.1.123:3000</span></div>
+              </div>
+              <div class="admin-row">
+                <span class="av">AD</span>
+                <div><strong>Admin HR</strong><span>admin@karyamas.co.id</span></div>
+                <svg class="ic"><use href="#i-logout"/></svg>
+              </div>
+            </div>
+          </aside>
+        <div class="main">
+              <header class="topbar">
+                <div class="crumb">
+                  <h1>Ringkasan</h1>
+                  <p>Pantauan kehadiran dan aktivitas HR hari ini</p>
+                </div>
+                <div class="top-right">
+                  <label class="search">
+                    <svg class="ic"><use href="#i-search"/></svg>
+                    <input type="search" placeholder="Cari karyawan, NIP..." aria-label="Cari">
+                  </label>
+                  <span class="date-chip"><svg class="ic"><use href="#i-calendar"/></svg>Sen, 15 Des 2026</span>
+                  <button class="icon-btn" type="button" aria-label="Notifikasi">
+                    <svg class="ic"><use href="#i-bell"/></svg>
+                    <i class="dot-badge"></i>
+                  </button>
+                  <div class="admin-chip">
+                    <span class="av">AD</span>
+                    <div><strong>Admin HR</strong><span>Super Admin</span></div>
+                  </div>
+                </div>
+              </header>
+          <main class="content">
+                  <!-- ============ RINGKASAN ============ -->
+                  <section class="page">
+                    <div class="stat-grid">
+                      <div class="card stat">
+                        <div class="stat-top">
+                          <span class="stat-ic blue"><svg class="ic"><use href="#i-users"/></svg></span>
+                          <span class="trend up"><svg class="ic"><use href="#i-arrow-up"/></svg>12</span>
+                        </div>
+                        <b>148</b><span>Hadir hari ini</span>
+                        <div class="stat-foot"><div class="track"><i style="width:88.6%"></i></div><em>70,5% dari 210</em></div>
+                      </div>
+                      <div class="card stat">
+                        <div class="stat-top">
+                          <span class="stat-ic amber"><svg class="ic"><use href="#i-clock"/></svg></span>
+                          <span class="trend down"><svg class="ic"><use href="#i-arrow-down"/></svg>3</span>
+                        </div>
+                        <b>14</b><span>Terlambat</span>
+                        <div class="stat-foot"><div class="track"><i class="warning" style="width:6.7%"></i></div><em>6,7% dari 210</em></div>
+                      </div>
+                    </div>
+
+                    <div class="grid-2-1">
+                      <div class="card card-pad">
+                        <div class="card-head">
+                          <div><h3>Kehadiran 7 hari terakhir</h3><p>Persentase karyawan hadir per hari</p></div>
+                          <span class="badge ok">Rata-rata 91%</span>
+                        </div>
+                        <div class="chart">
+                          <div class="bar-col" title="Selasa · 89%"><b>89%</b><div class="bar" style="height:74%"></div><span>Sel</span></div>
+                          <div class="bar-col" title="Rabu · 92%"><b>92%</b><div class="bar" style="height:82%"></div><span>Rab</span></div>
+                          <div class="bar-col" title="Kamis · 90%"><b>90%</b><div class="bar" style="height:78%"></div><span>Kam</span></div>
+                          <div class="bar-col" title="Jumat · 94%"><b>94%</b><div class="bar" style="height:88%"></div><span>Jum</span></div>
+                          <div class="bar-col" title="Sabtu · 71%"><b>71%</b><div class="bar" style="height:42%"></div><span>Sab</span></div>
+                          <div class="bar-col" title="Minggu · 0%"><b>—</b><div class="bar" style="height:4%"></div><span>Min</span></div>
+                          <div class="bar-col" title="Senin ini · 70,5%"><b>70,5%</b><div class="bar today" style="height:79%"></div><span>Sen</span></div>
+                        </div>
+                      </div>
+
+                      <div class="card card-pad">
+                        <div class="card-head"><div><h3>Komposisi hari ini</h3><p>210 karyawan</p></div></div>
+                        <div class="donut-wrap">
+                          <div class="donut" style="--a:64%;--b:71%;--c:71%;--d:71%">
+                            <div class="donut-txt"><b>70,5%</b><span>hadir</span></div>
+                          </div>
+                          <ul class="legend">
+                            <li><i style="background:var(--success)"></i>Tepat waktu<b>134</b></li>
+                            <li><i style="background:var(--warning)"></i>Terlambat<b>14</b></li>
+                            <li><i style="background:var(--track)"></i>Belum absen<b>62</b></li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="grid-2-1">
+                      <div class="card">
+                        <div class="card-head card-pad-b">
+                          <div><h3>Aktivitas absensi terbaru</h3><p>Live monitor · 5 menit terakhir</p></div>
+                          <a class="link">Lihat semua</a>
+                        </div>
+                        <div class="table-wrap">
+                          <table class="table">
+                            <thead><tr><th>Karyawan</th><th>Waktu</th><th>Lokasi</th><th>Status</th></tr></thead>
+                            <tbody>
+                              <tr>
+                                <td><div class="emp"><span class="av"><img src="data:image/jpeg;base64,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PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPONDHHGMPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPNLPPPPPLPNPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPPPCPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPLFPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPLPPPPPPPPPPPPPLPPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPNPPPPPPPPPPPPNPPPPPPPPPPPPPPPPPPPPPPPPNPPPPPPPPPPPPNPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPKPPPPPPPPPPPPPPPPPPPPPPPPPPEPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPLOPPPPPPPPDPPPPPPPPPPPPPPPPPPPPPPPPPPPPLCONPPMKDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLHDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLPLPPPLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPLPPPPPPPPPPPPPPPPPPPPPPPPPMPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPMHPPPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPMPPPPPPPPPPPPPPPPPPPHNPPPPPPPPPPPPPPPONPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPIPPPPPPPPPPPPPPPPPPPPPLNPPPPPPPPPPPPPONPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPP/EABQRAQAAAAAAAAAAAAAAAAAAAKD/2gAIAQMBAT8QNJ//xAAUEQEAAAAAAAAAAAAAAAAAAACg/9oACAECAQE/EDSf/8QALBABAAECBAUEAgMAAwAAAAAAAREAITFBUFFAYXGBoZGxwfDR4SAwYHCg8f/aAAgBAQABPxD/AK/16Ub4PWi/onKaUYrlNWM2kHE8xr64nWKvQjfB6/4KKKM4W9aJdV2aUIZnF/X+iUmnOL+tIlRbPzUUUZQt666YXtlDF7tw70CEGAH9kARWIlS8TzjZ6Uy5HdaHFmZo4LC6z4BsLkMSu1i4OsTeQ3U6UaQMAy4I0iYjnUnl2R11YLcXNqh5CgDhFohQjSdS+kaoNktAUIxMV58MpsOJsaGyGhNTkCldkz+8uIiCs7pl956liBKF2KEuAgOIEOUQlElix3MtRJTXL3l+OKMzbvZnzqIE8w5t+KCNFuDmX1DbkzzxmzbnnT+lT4cZ0qPDTxKOS9zjBCGY93T/ADXucZ4r3dPi2kPJxkhmR7un3lmodx4y0skHsGntnJehoRJM+KUCXKmzlvU6hmUHhxUjLIhG79dRkcQZ6j9e3FSOIMur+vfUcZtkpjpCTiGOsy1jNsupElo3nvnxEY1i/XlqaEiBkSjFmF1cNgJhDnSMiplXVMjCyblPRdiTnwmDAYG9J1jYNjVpoS/RoCo5jZ4KGYPPapoQfR1gbcZjgnOihJHdvtwDUkyi+9LbjIMA5a0woyXEyrFHY4ldL9f2db5VNEjfi9KZUZbq566JOs1FNwDuWfxVseUMecKA5oD/ACkRbixVuOUM+cKlsyiJfxSl6zX+CdljcYrEB1fKhFx2K5lCiw7FYAOr4U7LG6z/AMuikinJV/6OkSUTmv8ACQic7IPVprIjYTXvYY9qD8mXvXjwI/h5cCaD8GHtQczeUvepRO2EVKJxsk9TXCL2ypdBO5KfFACQc1/umEE6lEoDuQ/imLyy1cSa8grD7692uXSjguTSkrF7y9mmRXkmqQ823m1BUIu78NFKkY5+tTU2xk1EbNX29YQb6YdOKKYo8Qx60tij7bTkLht3n0qD0GfPjLELlUtx8D86YwSZBUQQBAHHAUWCNMsuYfeGlIoTEKgBAAaAAQglPIjuGkGEYaQTH+KACDQkEhpkO5lIx6MkuKu36UZAAQBoisRRcaQ5JrjLromZldeVEXAW0a72FZGVx5aECgCVsBRXwx3pBLAxnSKRISyOg24ZbXN/WlW4ZbTJ/egZlbHYzo/IKDSiYkoSsytjuZcfykJ00zlBeb69+OxClC7G9BnAIDTBDkISsQpQO5vxuXN73+NOOw+1vnjAVAutAHE3OufmdOFSJgOuXmKRFGycXGUuz7fuNQhpix7/ALni7xNi+X41C0Ju2O588Xlabnd/EahasTY7P4niz2m9BqAsZ3qOKyDgedSzDgef7f/Z" alt=""></span><div><strong>Arya Rahman</strong><span>NIP 19870213</span></div></div></td>
+                                <td class="num">07:54</td><td>Kantor Pusat</td><td><span class="badge ok">Tepat waktu</span></td>
+                              </tr>
+                              <tr>
+                                <td><div class="emp"><span class="av green">SN</span><div><strong>Siti Nurhaliza</strong><span>NIP 19900321</span></div></div></td>
+                                <td class="num">08:12</td><td>Kantor Pusat</td><td><span class="badge late">Terlambat</span></td>
+                              </tr>
+                              <tr>
+                                <td><div class="emp"><span class="av amber">BS</span><div><strong>Budi Santoso</strong><span>NIP 19881102</span></div></div></td>
+                                <td class="num">06:02</td><td>Cabang Bandung</td><td><span class="badge ok">Tepat waktu</span></td>
+                              </tr>
+                              <tr>
+                                <td><div class="emp"><span class="av teal">RP</span><div><strong>Rizky Pratama</strong><span>NIP 19921005</span></div></div></td>
+                                <td class="num">14:01</td><td>Proyek Surabaya</td><td><span class="badge ok">Tepat waktu</span></td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      <div class="card card-pad">
+                        <div class="card-head"><div><h3>Perlu perhatian</h3><p>Aksi cepat untuk HR</p></div></div>
+                        <div class="attention">
+                          <div class="attn">
+                            <span class="attn-ic" style="background:var(--warning-soft);color:var(--warning-ink)"><svg class="ic"><use href="#i-refresh"/></svg></span>
+                            <div><strong>2 antrean offline</strong><span>Absensi belum tersinkron</span></div>
+                            <svg class="ic"><use href="#i-chev"/></svg>
+                          </div>
+                          <div class="attn">
+                            <span class="attn-ic" style="background:var(--danger-soft);color:var(--danger)"><svg class="ic"><use href="#i-alert"/></svg></span>
+                            <div><strong>1 perangkat tidak dikenal</strong><span>Percobaan login ditolak</span></div>
+                            <svg class="ic"><use href="#i-chev"/></svg>
+                          </div>
+                          <div class="attn">
+                            <span class="attn-ic" style="background:var(--success-soft);color:var(--success-ink)"><svg class="ic"><use href="#i-server"/></svg></span>
+                            <div><strong>Server sehat</strong><span>Latensi 24 ms · sinkron 10:52</span></div>
+                            <svg class="ic"><use href="#i-check"/></svg>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="desk-wrap">
+    <div class="desk-label"><span class="idx">02</span> Kehadiran</div>
+    <div class="desk-frame">
+      <div class="app">
+          <aside class="sidebar">
+            <div class="brand">
+              <div class="brandmark">A</div>
+              <div><strong>Absensi HR</strong><span>Admin Dashboard</span></div>
+            </div>
+
+            <nav class="nav">
+              <span class="nav-label">Utama</span>
+              <button class="nav-item" data-page="ringkasan" data-title="Ringkasan" data-sub="Pantauan kehadiran dan aktivitas HR hari ini">
+                <svg class="ic"><use href="#i-grid"/></svg>Ringkasan
+              </button>
+              <button class="nav-item active" data-page="kehadiran" data-title="Kehadiran" data-sub="Log absensi masuk/pulang seluruh karyawan">
+                <svg class="ic"><use href="#i-clock"/></svg>Kehadiran<span class="count">210</span>
+              </button>
+
+              <span class="nav-label">Manajemen</span>
+              <button class="nav-item" data-page="karyawan" data-title="Karyawan" data-sub="Master data karyawan, perangkat, dan enrollment wajah">
+                <svg class="ic"><use href="#i-users"/></svg>Karyawan
+              </button>
+              <button class="nav-item" data-page="shift" data-title="Shift &amp; Lokasi" data-sub="Kelola titik kantor, radius geofence, dan jadwal shift">
+                <svg class="ic"><use href="#i-sliders"/></svg>Shift &amp; Lokasi
+              </button>
+
+              <span class="nav-label">Laporan</span>
+              <button class="nav-item" data-page="laporan" data-title="Rekap &amp; Ekspor" data-sub="Rekap bulanan dan ekspor Excel untuk payroll">
+                <svg class="ic"><use href="#i-chart"/></svg>Rekap &amp; Ekspor
+              </button>
+
+              <span class="nav-label">Sistem</span>
+              <button class="nav-item" data-page="pengaturan" data-title="Pengaturan" data-sub="Konfigurasi server, keamanan, dan kebijakan waktu">
+                <svg class="ic"><use href="#i-settings"/></svg>Pengaturan
+              </button>
+            </nav>
+
+            <div class="sidebar-foot">
+              <div class="server-mini">
+                <span class="dot"></span>
+                <div><strong>Server intranet</strong><span>192.168.1.123:3000</span></div>
+              </div>
+              <div class="admin-row">
+                <span class="av">AD</span>
+                <div><strong>Admin HR</strong><span>admin@karyamas.co.id</span></div>
+                <svg class="ic"><use href="#i-logout"/></svg>
+              </div>
+            </div>
+          </aside>
+        <div class="main">
+              <header class="topbar">
+                <div class="crumb">
+                  <h1>Kehadiran</h1>
+                  <p>Log absensi masuk/pulang seluruh karyawan</p>
+                </div>
+                <div class="top-right">
+                  <label class="search">
+                    <svg class="ic"><use href="#i-search"/></svg>
+                    <input type="search" placeholder="Cari karyawan, NIP..." aria-label="Cari">
+                  </label>
+                  <span class="date-chip"><svg class="ic"><use href="#i-calendar"/></svg>Sen, 15 Des 2026</span>
+                  <button class="icon-btn" type="button" aria-label="Notifikasi">
+                    <svg class="ic"><use href="#i-bell"/></svg>
+                    <i class="dot-badge"></i>
+                  </button>
+                  <div class="admin-chip">
+                    <span class="av">AD</span>
+                    <div><strong>Admin HR</strong><span>Super Admin</span></div>
+                  </div>
+                </div>
+              </header>
+          <main class="content">
+                  <!-- ============ KEHADIRAN ============ -->
+                  <section class="page">
+                    <div class="card card-pad filters">
+                      <div class="control"><svg class="ic"><use href="#i-calendar"/></svg><input type="text" value="15 Des 2026" aria-label="Tanggal"></div>
+                      <div class="control"><span>Departemen</span><b>Semua</b><svg class="ic"><use href="#i-chev-down"/></svg></div>
+                      <div class="control"><span>Cabang</span><b>Semua</b><svg class="ic"><use href="#i-chev-down"/></svg></div>
+                      <button class="btn ghost sm"><svg class="ic"><use href="#i-refresh"/></svg>Muat ulang</button>
+                    </div>
+
+                    <div class="chips" style="margin-bottom:14px">
+                      <button class="chip active" data-status="all">Semua</button>
+                      <button class="chip" data-status="ok">Tepat waktu</button>
+                      <button class="chip" data-status="late">Terlambat</button>
+                      <button class="chip" data-status="no">Alpha</button>
+                    </div>
+
+                    <div class="card">
+                      <div class="card-head card-pad-b">
+                        <div><h3>Log kehadiran</h3><p><b>8</b> record ditampilkan · 15 Des 2026</p></div>
+                        <button class="btn ghost sm"><svg class="ic"><use href="#i-download"/></svg>Ekspor</button>
+                      </div>
+                      <div class="table-wrap">
+                        <table class="table">
+                          <thead><tr><th>Karyawan</th><th>Shift</th><th>Masuk</th><th>Pulang</th><th>Lokasi</th><th>Skor</th><th>Status</th><th></th></tr></thead>
+                          <tbody>
+                            <tr data-status="ok" data-name="Arya Rahman" data-nip="19870213" data-dept="Divisi Kreatif" data-in="07:54" data-out="17:03" data-loc="Kantor Pusat" data-score="98.4" data-photo="1">
+                              <td><div class="emp"><span class="av"><img src="data:image/jpeg;base64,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PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPONDHHGMPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPNLPPPPPLPNPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPPPCPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPLFPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPLPPPPPPPPPPPPPLPPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPNPPPPPPPPPPPPNPPPPPPPPPPPPPPPPPPPPPPPPNPPPPPPPPPPPPNPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPKPPPPPPPPPPPPPPPPPPPPPPPPPPEPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPLOPPPPPPPPDPPPPPPPPPPPPPPPPPPPPPPPPPPPPLCONPPMKDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLHDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLPLPPPLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPLPPPPPPPPPPPPPPPPPPPPPPPPPMPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPMHPPPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPMPPPPPPPPPPPPPPPPPPPHNPPPPPPPPPPPPPPPONPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPIPPPPPPPPPPPPPPPPPPPPPLNPPPPPPPPPPPPPONPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPP/EABQRAQAAAAAAAAAAAAAAAAAAAKD/2gAIAQMBAT8QNJ//xAAUEQEAAAAAAAAAAAAAAAAAAACg/9oACAECAQE/EDSf/8QALBABAAECBAUEAgMAAwAAAAAAAREAITFBUFFAYXGBoZGxwfDR4SAwYHCg8f/aAAgBAQABPxD/AK/16Ub4PWi/onKaUYrlNWM2kHE8xr64nWKvQjfB6/4KKKM4W9aJdV2aUIZnF/X+iUmnOL+tIlRbPzUUUZQt666YXtlDF7tw70CEGAH9kARWIlS8TzjZ6Uy5HdaHFmZo4LC6z4BsLkMSu1i4OsTeQ3U6UaQMAy4I0iYjnUnl2R11YLcXNqh5CgDhFohQjSdS+kaoNktAUIxMV58MpsOJsaGyGhNTkCldkz+8uIiCs7pl956liBKF2KEuAgOIEOUQlElix3MtRJTXL3l+OKMzbvZnzqIE8w5t+KCNFuDmX1DbkzzxmzbnnT+lT4cZ0qPDTxKOS9zjBCGY93T/ADXucZ4r3dPi2kPJxkhmR7un3lmodx4y0skHsGntnJehoRJM+KUCXKmzlvU6hmUHhxUjLIhG79dRkcQZ6j9e3FSOIMur+vfUcZtkpjpCTiGOsy1jNsupElo3nvnxEY1i/XlqaEiBkSjFmF1cNgJhDnSMiplXVMjCyblPRdiTnwmDAYG9J1jYNjVpoS/RoCo5jZ4KGYPPapoQfR1gbcZjgnOihJHdvtwDUkyi+9LbjIMA5a0woyXEyrFHY4ldL9f2db5VNEjfi9KZUZbq566JOs1FNwDuWfxVseUMecKA5oD/ACkRbixVuOUM+cKlsyiJfxSl6zX+CdljcYrEB1fKhFx2K5lCiw7FYAOr4U7LG6z/AMuikinJV/6OkSUTmv8ACQic7IPVprIjYTXvYY9qD8mXvXjwI/h5cCaD8GHtQczeUvepRO2EVKJxsk9TXCL2ypdBO5KfFACQc1/umEE6lEoDuQ/imLyy1cSa8grD7692uXSjguTSkrF7y9mmRXkmqQ823m1BUIu78NFKkY5+tTU2xk1EbNX29YQb6YdOKKYo8Qx60tij7bTkLht3n0qD0GfPjLELlUtx8D86YwSZBUQQBAHHAUWCNMsuYfeGlIoTEKgBAAaAAQglPIjuGkGEYaQTH+KACDQkEhpkO5lIx6MkuKu36UZAAQBoisRRcaQ5JrjLromZldeVEXAW0a72FZGVx5aECgCVsBRXwx3pBLAxnSKRISyOg24ZbXN/WlW4ZbTJ/egZlbHYzo/IKDSiYkoSsytjuZcfykJ00zlBeb69+OxClC7G9BnAIDTBDkISsQpQO5vxuXN73+NOOw+1vnjAVAutAHE3OufmdOFSJgOuXmKRFGycXGUuz7fuNQhpix7/ALni7xNi+X41C0Ju2O588Xlabnd/EahasTY7P4niz2m9BqAsZ3qOKyDgedSzDgef7f/Z" alt=""></span><div><strong>Arya Rahman</strong><span>Desainer Produk</span></div></div></td>
+                              <td>Reguler</td><td class="num">07:54</td><td class="num">17:03</td><td>Kantor Pusat</td><td class="num">98.4%</td>
+                              <td><span class="badge ok">Tepat waktu</span></td>
+                              <td><button class="row-link" data-detail aria-label="Detail"><svg class="ic"><use href="#i-eye"/></svg></button></td>
+                            </tr>
+                            <tr data-status="late" data-name="Siti Nurhaliza" data-nip="19900321" data-dept="Human Capital" data-in="08:12" data-out="17:20" data-loc="Kantor Pusat" data-score="96.1">
+                              <td><div class="emp"><span class="av green">SN</span><div><strong>Siti Nurhaliza</strong><span>HR Manager</span></div></div></td>
+                              <td>Reguler</td><td class="num">08:12</td><td class="num">17:20</td><td>Kantor Pusat</td><td class="num">96.1%</td>
+                              <td><span class="badge late">Terlambat</span></td>
+                              <td><button class="row-link" data-detail aria-label="Detail"><svg class="ic"><use href="#i-eye"/></svg></button></td>
+                            </tr>
+                            <tr data-status="ok" data-name="Budi Santoso" data-nip="19881102" data-dept="Teknologi" data-in="06:02" data-out="14:05" data-loc="Cabang Bandung" data-score="97.8">
+                              <td><div class="emp"><span class="av amber">BS</span><div><strong>Budi Santoso</strong><span>Backend Engineer</span></div></div></td>
+                              <td>Pagi</td><td class="num">06:02</td><td class="num">14:05</td><td>Cabang Bandung</td><td class="num">97.8%</td>
+                              <td><span class="badge ok">Tepat waktu</span></td>
+                              <td><button class="row-link" data-detail aria-label="Detail"><svg class="ic"><use href="#i-eye"/></svg></button></td>
+                            </tr>
+                            <tr data-status="ok" data-name="Rizky Pratama" data-nip="19921005" data-dept="Operasional" data-in="14:01" data-out="—" data-loc="Proyek Surabaya" data-score="94.7">
+                              <td><div class="emp"><span class="av teal">RP</span><div><strong>Rizky Pratama</strong><span>Field Officer</span></div></div></td>
+                              <td>Siang</td><td class="num">14:01</td><td class="num">—</td><td>Proyek Surabaya</td><td class="num">94.7%</td>
+                              <td><span class="badge ok">Tepat waktu</span></td>
+                              <td><button class="row-link" data-detail aria-label="Detail"><svg class="ic"><use href="#i-eye"/></svg></button></td>
+                            </tr>
+                            <tr data-status="no" data-name="Agus Setiawan" data-nip="19850518" data-dept="Umum" data-in="—" data-out="—" data-loc="Kantor Pusat" data-score="0">
+                              <td><div class="emp"><span class="av">AS</span><div><strong>Agus Setiawan</strong><span>Security</span></div></div></td>
+                              <td>Malam</td><td class="num">—</td><td class="num">—</td><td>Kantor Pusat</td><td class="num">—</td>
+                              <td><span class="badge no">Alpha</span></td>
+                              <td><button class="row-link" data-detail aria-label="Detail"><svg class="ic"><use href="#i-eye"/></svg></button></td>
+                            </tr>
+                            <tr data-status="late" data-name="Putri Maharani" data-nip="19940402" data-dept="Pemasaran" data-in="08:08" data-out="17:10" data-loc="Kantor Pusat" data-score="96.9">
+                              <td><div class="emp"><span class="av green">PM</span><div><strong>Putri Maharani</strong><span>Marketing Lead</span></div></div></td>
+                              <td>Reguler</td><td class="num">08:08</td><td class="num">17:10</td><td>Kantor Pusat</td><td class="num">96.9%</td>
+                              <td><span class="badge late">Terlambat</span></td>
+                              <td><button class="row-link" data-detail aria-label="Detail"><svg class="ic"><use href="#i-eye"/></svg></button></td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="desk-wrap">
+    <div class="desk-label"><span class="idx">03</span> Karyawan</div>
+    <div class="desk-frame">
+      <div class="app">
+          <aside class="sidebar">
+            <div class="brand">
+              <div class="brandmark">A</div>
+              <div><strong>Absensi HR</strong><span>Admin Dashboard</span></div>
+            </div>
+
+            <nav class="nav">
+              <span class="nav-label">Utama</span>
+              <button class="nav-item" data-page="ringkasan" data-title="Ringkasan" data-sub="Pantauan kehadiran dan aktivitas HR hari ini">
+                <svg class="ic"><use href="#i-grid"/></svg>Ringkasan
+              </button>
+              <button class="nav-item" data-page="kehadiran" data-title="Kehadiran" data-sub="Log absensi masuk/pulang seluruh karyawan">
+                <svg class="ic"><use href="#i-clock"/></svg>Kehadiran<span class="count">210</span>
+              </button>
+
+              <span class="nav-label">Manajemen</span>
+              <button class="nav-item active" data-page="karyawan" data-title="Karyawan" data-sub="Master data karyawan, perangkat, dan enrollment wajah">
+                <svg class="ic"><use href="#i-users"/></svg>Karyawan
+              </button>
+              <button class="nav-item" data-page="shift" data-title="Shift &amp; Lokasi" data-sub="Kelola titik kantor, radius geofence, dan jadwal shift">
+                <svg class="ic"><use href="#i-sliders"/></svg>Shift &amp; Lokasi
+              </button>
+
+              <span class="nav-label">Laporan</span>
+              <button class="nav-item" data-page="laporan" data-title="Rekap &amp; Ekspor" data-sub="Rekap bulanan dan ekspor Excel untuk payroll">
+                <svg class="ic"><use href="#i-chart"/></svg>Rekap &amp; Ekspor
+              </button>
+
+              <span class="nav-label">Sistem</span>
+              <button class="nav-item" data-page="pengaturan" data-title="Pengaturan" data-sub="Konfigurasi server, keamanan, dan kebijakan waktu">
+                <svg class="ic"><use href="#i-settings"/></svg>Pengaturan
+              </button>
+            </nav>
+
+            <div class="sidebar-foot">
+              <div class="server-mini">
+                <span class="dot"></span>
+                <div><strong>Server intranet</strong><span>192.168.1.123:3000</span></div>
+              </div>
+              <div class="admin-row">
+                <span class="av">AD</span>
+                <div><strong>Admin HR</strong><span>admin@karyamas.co.id</span></div>
+                <svg class="ic"><use href="#i-logout"/></svg>
+              </div>
+            </div>
+          </aside>
+        <div class="main">
+              <header class="topbar">
+                <div class="crumb">
+                  <h1>Karyawan</h1>
+                  <p>Master data karyawan, perangkat, dan enrollment wajah</p>
+                </div>
+                <div class="top-right">
+                  <label class="search">
+                    <svg class="ic"><use href="#i-search"/></svg>
+                    <input type="search" placeholder="Cari karyawan, NIP..." aria-label="Cari">
+                  </label>
+                  <span class="date-chip"><svg class="ic"><use href="#i-calendar"/></svg>Sen, 15 Des 2026</span>
+                  <button class="icon-btn" type="button" aria-label="Notifikasi">
+                    <svg class="ic"><use href="#i-bell"/></svg>
+                    <i class="dot-badge"></i>
+                  </button>
+                  <div class="admin-chip">
+                    <span class="av">AD</span>
+                    <div><strong>Admin HR</strong><span>Super Admin</span></div>
+                  </div>
+                </div>
+              </header>
+          <main class="content">
+                  <!-- ============ KARYAWAN ============ -->
+                  <section class="page">
+                    <div class="stat-grid">
+                      <div class="card stat"><b>210</b><span>Total karyawan</span></div>
+                      <div class="card stat"><b>198</b><span>Akun aktif</span></div>
+                      <div class="card stat"><b>186</b><span>Perangkat terikat</span></div>
+                      <div class="card stat"><b>192</b><span>Wajah terdaftar</span></div>
+                    </div>
+
+                    <div class="card card-pad filters">
+                      <label class="control" style="flex:1;min-width:200px">
+                        <svg class="ic"><use href="#i-search"/></svg>
+                        <input type="search" placeholder="Cari nama atau NIP..." aria-label="Cari karyawan">
+                      </label>
+                      <div class="control"><span>Departemen</span><b>Semua</b><svg class="ic"><use href="#i-chev-down"/></svg></div>
+                      <div class="control"><span>Status</span><b>Aktif</b><svg class="ic"><use href="#i-chev-down"/></svg></div>
+                      <button class="btn primary sm"><svg class="ic"><use href="#i-plus"/></svg>Tambah Karyawan</button>
+                    </div>
+
+                    <div class="card">
+                      <div class="card-head card-pad-b"><div><h3>Master data karyawan</h3><p>Perangkat &amp; status enrollment wajah</p></div><span class="badge ok">198 aktif</span></div>
+                      <div class="table-wrap">
+                        <table class="table">
+                          <thead><tr><th>Karyawan</th><th>NIP</th><th>Jabatan</th><th>Departemen</th><th>Cabang</th><th>Perangkat</th><th>Wajah</th><th></th></tr></thead>
+                          <tbody>
+                            <tr><td><div class="emp"><span class="av"><img src="data:image/jpeg;base64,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PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPONDHHGMPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPNLPPPPPLPNPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPPPCPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPLFPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPLPPPPPPPPPPPPPLPPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPNPPPPPPPPPPPPNPPPPPPPPPPPPPPPPPPPPPPPPNPPPPPPPPPPPPNPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPKPPPPPPPPPPPPPPPPPPPPPPPPPPEPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPLOPPPPPPPPDPPPPPPPPPPPPPPPPPPPPPPPPPPPPLCONPPMKDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLHDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLPLPPPLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPLPPPPPPPPPPPPPPPPPPPPPPPPPMPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPMHPPPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPMPPPPPPPPPPPPPPPPPPPHNPPPPPPPPPPPPPPPONPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPIPPPPPPPPPPPPPPPPPPPPPLNPPPPPPPPPPPPPONPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPP/EABQRAQAAAAAAAAAAAAAAAAAAAKD/2gAIAQMBAT8QNJ//xAAUEQEAAAAAAAAAAAAAAAAAAACg/9oACAECAQE/EDSf/8QALBABAAECBAUEAgMAAwAAAAAAAREAITFBUFFAYXGBoZGxwfDR4SAwYHCg8f/aAAgBAQABPxD/AK/16Ub4PWi/onKaUYrlNWM2kHE8xr64nWKvQjfB6/4KKKM4W9aJdV2aUIZnF/X+iUmnOL+tIlRbPzUUUZQt666YXtlDF7tw70CEGAH9kARWIlS8TzjZ6Uy5HdaHFmZo4LC6z4BsLkMSu1i4OsTeQ3U6UaQMAy4I0iYjnUnl2R11YLcXNqh5CgDhFohQjSdS+kaoNktAUIxMV58MpsOJsaGyGhNTkCldkz+8uIiCs7pl956liBKF2KEuAgOIEOUQlElix3MtRJTXL3l+OKMzbvZnzqIE8w5t+KCNFuDmX1DbkzzxmzbnnT+lT4cZ0qPDTxKOS9zjBCGY93T/ADXucZ4r3dPi2kPJxkhmR7un3lmodx4y0skHsGntnJehoRJM+KUCXKmzlvU6hmUHhxUjLIhG79dRkcQZ6j9e3FSOIMur+vfUcZtkpjpCTiGOsy1jNsupElo3nvnxEY1i/XlqaEiBkSjFmF1cNgJhDnSMiplXVMjCyblPRdiTnwmDAYG9J1jYNjVpoS/RoCo5jZ4KGYPPapoQfR1gbcZjgnOihJHdvtwDUkyi+9LbjIMA5a0woyXEyrFHY4ldL9f2db5VNEjfi9KZUZbq566JOs1FNwDuWfxVseUMecKA5oD/ACkRbixVuOUM+cKlsyiJfxSl6zX+CdljcYrEB1fKhFx2K5lCiw7FYAOr4U7LG6z/AMuikinJV/6OkSUTmv8ACQic7IPVprIjYTXvYY9qD8mXvXjwI/h5cCaD8GHtQczeUvepRO2EVKJxsk9TXCL2ypdBO5KfFACQc1/umEE6lEoDuQ/imLyy1cSa8grD7692uXSjguTSkrF7y9mmRXkmqQ823m1BUIu78NFKkY5+tTU2xk1EbNX29YQb6YdOKKYo8Qx60tij7bTkLht3n0qD0GfPjLELlUtx8D86YwSZBUQQBAHHAUWCNMsuYfeGlIoTEKgBAAaAAQglPIjuGkGEYaQTH+KACDQkEhpkO5lIx6MkuKu36UZAAQBoisRRcaQ5JrjLromZldeVEXAW0a72FZGVx5aECgCVsBRXwx3pBLAxnSKRISyOg24ZbXN/WlW4ZbTJ/egZlbHYzo/IKDSiYkoSsytjuZcfykJ00zlBeb69+OxClC7G9BnAIDTBDkISsQpQO5vxuXN73+NOOw+1vnjAVAutAHE3OufmdOFSJgOuXmKRFGycXGUuz7fuNQhpix7/ALni7xNi+X41C0Ju2O588Xlabnd/EahasTY7P4niz2m9BqAsZ3qOKyDgedSzDgef7f/Z" alt=""></span><div><strong>Arya Rahman</strong><span>Arya Rahman</span></div></div></td><td class="num">19870213</td><td>Desainer Produk</td><td>Kreatif</td><td>Kantor Pusat</td><td><span class="badge ok">Terikat</span></td><td><span class="badge ok">Terdaftar</span></td><td><button class="row-link"><svg class="ic"><use href="#i-more"/></svg></button></td></tr>
+                            <tr><td><div class="emp"><span class="av green">SN</span><div><strong>Siti Nurhaliza</strong><span>siti.nurhaliza</span></div></div></td><td class="num">19900321</td><td>HR Manager</td><td>Human Capital</td><td>Kantor Pusat</td><td><span class="badge ok">Terikat</span></td><td><span class="badge ok">Terdaftar</span></td><td><button class="row-link"><svg class="ic"><use href="#i-more"/></svg></button></td></tr>
+                            <tr><td><div class="emp"><span class="av amber">BS</span><div><strong>Budi Santoso</strong><span>budi.santoso</span></div></div></td><td class="num">19881102</td><td>Backend Engineer</td><td>Teknologi</td><td>Cabang Bandung</td><td><span class="badge ok">Terikat</span></td><td><span class="badge ok">Terdaftar</span></td><td><button class="row-link"><svg class="ic"><use href="#i-more"/></svg></button></td></tr>
+                            <tr><td><div class="emp"><span class="av purple">DL</span><div><strong>Dewi Lestari</strong><span>dewi.lestari</span></div></div></td><td class="num">19950714</td><td>Finance Analyst</td><td>Keuangan</td><td>Kantor Pusat</td><td><span class="badge ok">Terikat</span></td><td><span class="badge ok">Terdaftar</span></td><td><button class="row-link"><svg class="ic"><use href="#i-more"/></svg></button></td></tr>
+                            <tr><td><div class="emp"><span class="av teal">RP</span><div><strong>Rizky Pratama</strong><span>rizky.pratama</span></div></div></td><td class="num">19921005</td><td>Field Officer</td><td>Operasional</td><td>Proyek Surabaya</td><td><span class="badge late">Menunggu</span></td><td><span class="badge ok">Terdaftar</span></td><td><button class="row-link"><svg class="ic"><use href="#i-more"/></svg></button></td></tr>
+                            <tr><td><div class="emp"><span class="av pink">MA</span><div><strong>Maya Anggraini</strong><span>maya.anggraini</span></div></div></td><td class="num">19961123</td><td>QA Engineer</td><td>Teknologi</td><td>Cabang Bandung</td><td><span class="badge ok">Terikat</span></td><td><span class="badge leave">Belum</span></td><td><button class="row-link"><svg class="ic"><use href="#i-more"/></svg></button></td></tr>
+                            <tr><td><div class="emp"><span class="av">AS</span><div><strong>Agus Setiawan</strong><span>agus.setiawan</span></div></div></td><td class="num">19850518</td><td>Security</td><td>Umum</td><td>Kantor Pusat</td><td><span class="badge ok">Terikat</span></td><td><span class="badge ok">Terdaftar</span></td><td><button class="row-link"><svg class="ic"><use href="#i-more"/></svg></button></td></tr>
+                            <tr><td><div class="emp"><span class="av green">PM</span><div><strong>Putri Maharani</strong><span>putri.maharani</span></div></div></td><td class="num">19940402</td><td>Marketing Lead</td><td>Pemasaran</td><td>Kantor Pusat</td><td><span class="badge no">Belum</span></td><td><span class="badge ok">Terdaftar</span></td><td><button class="row-link"><svg class="ic"><use href="#i-more"/></svg></button></td></tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="desk-wrap">
+    <div class="desk-label"><span class="idx">04</span> Shift & Lokasi</div>
+    <div class="desk-frame">
+      <div class="app">
+          <aside class="sidebar">
+            <div class="brand">
+              <div class="brandmark">A</div>
+              <div><strong>Absensi HR</strong><span>Admin Dashboard</span></div>
+            </div>
+
+            <nav class="nav">
+              <span class="nav-label">Utama</span>
+              <button class="nav-item" data-page="ringkasan" data-title="Ringkasan" data-sub="Pantauan kehadiran dan aktivitas HR hari ini">
+                <svg class="ic"><use href="#i-grid"/></svg>Ringkasan
+              </button>
+              <button class="nav-item" data-page="kehadiran" data-title="Kehadiran" data-sub="Log absensi masuk/pulang seluruh karyawan">
+                <svg class="ic"><use href="#i-clock"/></svg>Kehadiran<span class="count">210</span>
+              </button>
+
+              <span class="nav-label">Manajemen</span>
+              <button class="nav-item" data-page="karyawan" data-title="Karyawan" data-sub="Master data karyawan, perangkat, dan enrollment wajah">
+                <svg class="ic"><use href="#i-users"/></svg>Karyawan
+              </button>
+              <button class="nav-item active" data-page="shift" data-title="Shift &amp; Lokasi" data-sub="Kelola titik kantor, radius geofence, dan jadwal shift">
+                <svg class="ic"><use href="#i-sliders"/></svg>Shift &amp; Lokasi
+              </button>
+
+              <span class="nav-label">Laporan</span>
+              <button class="nav-item" data-page="laporan" data-title="Rekap &amp; Ekspor" data-sub="Rekap bulanan dan ekspor Excel untuk payroll">
+                <svg class="ic"><use href="#i-chart"/></svg>Rekap &amp; Ekspor
+              </button>
+
+              <span class="nav-label">Sistem</span>
+              <button class="nav-item" data-page="pengaturan" data-title="Pengaturan" data-sub="Konfigurasi server, keamanan, dan kebijakan waktu">
+                <svg class="ic"><use href="#i-settings"/></svg>Pengaturan
+              </button>
+            </nav>
+
+            <div class="sidebar-foot">
+              <div class="server-mini">
+                <span class="dot"></span>
+                <div><strong>Server intranet</strong><span>192.168.1.123:3000</span></div>
+              </div>
+              <div class="admin-row">
+                <span class="av">AD</span>
+                <div><strong>Admin HR</strong><span>admin@karyamas.co.id</span></div>
+                <svg class="ic"><use href="#i-logout"/></svg>
+              </div>
+            </div>
+          </aside>
+        <div class="main">
+              <header class="topbar">
+                <div class="crumb">
+                  <h1>Shift &amp; Lokasi</h1>
+                  <p>Kelola titik kantor, radius geofence, dan jadwal shift</p>
+                </div>
+                <div class="top-right">
+                  <label class="search">
+                    <svg class="ic"><use href="#i-search"/></svg>
+                    <input type="search" placeholder="Cari karyawan, NIP..." aria-label="Cari">
+                  </label>
+                  <span class="date-chip"><svg class="ic"><use href="#i-calendar"/></svg>Sen, 15 Des 2026</span>
+                  <button class="icon-btn" type="button" aria-label="Notifikasi">
+                    <svg class="ic"><use href="#i-bell"/></svg>
+                    <i class="dot-badge"></i>
+                  </button>
+                  <div class="admin-chip">
+                    <span class="av">AD</span>
+                    <div><strong>Admin HR</strong><span>Super Admin</span></div>
+                  </div>
+                </div>
+              </header>
+          <main class="content">
+                  <!-- ============ SHIFT & LOKASI ============ -->
+                  <section class="page">
+                    <div class="grid-2">
+                      <div class="card card-pad">
+                        <div class="card-head">
+                          <div><h3>Lokasi &amp; geofence</h3><p>Radius toleransi absensi per cabang</p></div>
+                          <button class="btn ghost sm"><svg class="ic"><use href="#i-plus"/></svg>Tambah</button>
+                        </div>
+                        <div class="map" style="margin-top:14px">
+                          <div class="road-h"></div><div class="road-v"></div><div class="road-v2"></div>
+                          <div class="bld" style="left:250px;top:22px;width:60px;height:38px"></div>
+                          <div class="bld" style="left:60px;top:128px;width:70px;height:30px"></div>
+                          <div class="park"></div>
+                          <div class="geofence"></div>
+                          <div class="pin-dot"></div>
+                          <div class="map-badge"><i class="dot"></i>Kantor Pusat · aktif</div>
+                          <div class="map-scale">100 m</div>
+                        </div>
+                        <div class="range-row"><span>Radius absensi</span><b>50 m</b></div>
+                        <input class="range" type="range" min="20" max="150" value="50" step="5" aria-label="Radius absensi">
+                        <div style="margin-top:10px">
+                          <div class="loc-item"><span class="pin-ic"><svg class="ic"><use href="#i-pin"/></svg></span><div><strong>Kantor Pusat</strong><span>Jl. Sudirman 45, Jakarta · 142 karyawan</span></div><span class="badge ok">Aktif</span></div>
+                          <div class="loc-item"><span class="pin-ic"><svg class="ic"><use href="#i-pin"/></svg></span><div><strong>Cabang Bandung</strong><span>Jl. Asia Afrika · 38 karyawan</span></div><span class="badge wfa">75 m</span></div>
+                          <div class="loc-item"><span class="pin-ic"><svg class="ic"><use href="#i-pin"/></svg></span><div><strong>Proyek Surabaya</strong><span>Jl. Raya Darmo · 30 karyawan</span></div><span class="badge wfa">100 m</span></div>
+                        </div>
+                      </div>
+
+                      <div class="card">
+                        <div class="card-head card-pad-b">
+                          <div><h3>Shift kerja</h3><p>Jam masuk, pulang &amp; toleransi</p></div>
+                          <button class="btn ghost sm"><svg class="ic"><use href="#i-plus"/></svg>Tambah</button>
+                        </div>
+                        <div class="table-wrap">
+                          <table class="table">
+                            <thead><tr><th>Shift</th><th>Masuk</th><th>Pulang</th><th>Toleransi</th><th>Karyawan</th></tr></thead>
+                            <tbody>
+                              <tr><td><span class="badge wfa">Reguler</span></td><td class="num">08:00</td><td class="num">17:00</td><td class="num">15 mnt</td><td class="num">142</td></tr>
+                              <tr><td><span class="badge ok">Pagi</span></td><td class="num">06:00</td><td class="num">14:00</td><td class="num">10 mnt</td><td class="num">38</td></tr>
+                              <tr><td><span class="badge late">Siang</span></td><td class="num">14:00</td><td class="num">22:00</td><td class="num">10 mnt</td><td class="num">20</td></tr>
+                              <tr><td><span class="badge leave">Malam</span></td><td class="num">22:00</td><td class="num">06:00</td><td class="num">10 mnt</td><td class="num">10</td></tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        <div class="card-pad" style="padding-top:6px">
+                          <div class="attn">
+                            <span class="attn-ic" style="background:var(--primary-soft);color:var(--primary-text)"><svg class="ic"><use href="#i-clock"/></svg></span>
+                            <div><strong>Toleransi keterlambatan 15 menit</strong><span>Berlaku untuk shift Reguler</span></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="desk-wrap">
+    <div class="desk-label"><span class="idx">05</span> Rekap & Ekspor</div>
+    <div class="desk-frame">
+      <div class="app">
+          <aside class="sidebar">
+            <div class="brand">
+              <div class="brandmark">A</div>
+              <div><strong>Absensi HR</strong><span>Admin Dashboard</span></div>
+            </div>
+
+            <nav class="nav">
+              <span class="nav-label">Utama</span>
+              <button class="nav-item" data-page="ringkasan" data-title="Ringkasan" data-sub="Pantauan kehadiran dan aktivitas HR hari ini">
+                <svg class="ic"><use href="#i-grid"/></svg>Ringkasan
+              </button>
+              <button class="nav-item" data-page="kehadiran" data-title="Kehadiran" data-sub="Log absensi masuk/pulang seluruh karyawan">
+                <svg class="ic"><use href="#i-clock"/></svg>Kehadiran<span class="count">210</span>
+              </button>
+
+              <span class="nav-label">Manajemen</span>
+              <button class="nav-item" data-page="karyawan" data-title="Karyawan" data-sub="Master data karyawan, perangkat, dan enrollment wajah">
+                <svg class="ic"><use href="#i-users"/></svg>Karyawan
+              </button>
+              <button class="nav-item" data-page="shift" data-title="Shift &amp; Lokasi" data-sub="Kelola titik kantor, radius geofence, dan jadwal shift">
+                <svg class="ic"><use href="#i-sliders"/></svg>Shift &amp; Lokasi
+              </button>
+
+              <span class="nav-label">Laporan</span>
+              <button class="nav-item active" data-page="laporan" data-title="Rekap &amp; Ekspor" data-sub="Rekap bulanan dan ekspor Excel untuk payroll">
+                <svg class="ic"><use href="#i-chart"/></svg>Rekap &amp; Ekspor
+              </button>
+
+              <span class="nav-label">Sistem</span>
+              <button class="nav-item" data-page="pengaturan" data-title="Pengaturan" data-sub="Konfigurasi server, keamanan, dan kebijakan waktu">
+                <svg class="ic"><use href="#i-settings"/></svg>Pengaturan
+              </button>
+            </nav>
+
+            <div class="sidebar-foot">
+              <div class="server-mini">
+                <span class="dot"></span>
+                <div><strong>Server intranet</strong><span>192.168.1.123:3000</span></div>
+              </div>
+              <div class="admin-row">
+                <span class="av">AD</span>
+                <div><strong>Admin HR</strong><span>admin@karyamas.co.id</span></div>
+                <svg class="ic"><use href="#i-logout"/></svg>
+              </div>
+            </div>
+          </aside>
+        <div class="main">
+              <header class="topbar">
+                <div class="crumb">
+                  <h1>Rekap &amp; Ekspor</h1>
+                  <p>Rekap bulanan dan ekspor Excel untuk payroll</p>
+                </div>
+                <div class="top-right">
+                  <label class="search">
+                    <svg class="ic"><use href="#i-search"/></svg>
+                    <input type="search" placeholder="Cari karyawan, NIP..." aria-label="Cari">
+                  </label>
+                  <span class="date-chip"><svg class="ic"><use href="#i-calendar"/></svg>Sen, 15 Des 2026</span>
+                  <button class="icon-btn" type="button" aria-label="Notifikasi">
+                    <svg class="ic"><use href="#i-bell"/></svg>
+                    <i class="dot-badge"></i>
+                  </button>
+                  <div class="admin-chip">
+                    <span class="av">AD</span>
+                    <div><strong>Admin HR</strong><span>Super Admin</span></div>
+                  </div>
+                </div>
+              </header>
+          <main class="content">
+                  <!-- ============ LAPORAN ============ -->
+                  <section class="page">
+                    <div class="card report-filters">
+                      <div class="field-group"><label>Periode</label><div class="input"><svg class="ic"><use href="#i-calendar"/></svg><input type="text" value="Desember 2026" aria-label="Periode"></div></div>
+                      <div class="field-group"><label>Departemen</label><div class="input"><input type="text" value="Semua" aria-label="Departemen"><svg class="ic"><use href="#i-chev-down"/></svg></div></div>
+                      <div class="field-group"><label>Cabang</label><div class="input"><input type="text" value="Semua" aria-label="Cabang"><svg class="ic"><use href="#i-chev-down"/></svg></div></div>
+                      <div class="field-group"><label>Karyawan</label><div class="input"><input type="text" value="Semua" aria-label="Karyawan"><svg class="ic"><use href="#i-chev-down"/></svg></div></div>
+                      <div class="report-actions">
+                        <button class="btn ghost">Tampilkan</button>
+                        <button class="btn primary"><svg class="ic"><use href="#i-download"/></svg>Ekspor .xlsx</button>
+                      </div>
+                    </div>
+
+                    <div class="card stat-strip">
+                      <div class="strip"><b>157</b><span>Total hari hadir</span></div>
+                      <div class="strip"><b class="warn">13</b><span>Terlambat · 150 mnt</span></div>
+                      <div class="strip"><b class="blue">1.320</b><span>Jam kerja efektif</span></div>
+                      <div class="strip"><b class="green">56 jam</b><span>Lembur</span></div>
+                    </div>
+
+                    <div class="card">
+                      <div class="card-head card-pad-b">
+                        <div><h3>Rekap kehadiran Desember 2026</h3><p>8 karyawan · siap dipakai untuk payroll</p></div>
+                        <button class="btn primary sm" data-export><svg class="ic"><use href="#i-download"/></svg>Ekspor .xlsx</button>
+                      </div>
+                      <div class="table-wrap">
+                        <table class="table">
+                          <thead><tr><th>Karyawan</th><th>Hadir</th><th>Terlambat</th><th>Menit terlambat</th><th>Jam efektif</th><th>Lembur</th><th>Alpha</th></tr></thead>
+                          <tbody>
+                            <tr><td><div class="emp"><span class="av"><img src="data:image/jpeg;base64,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PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPONDHHGMPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPNLPPPPPLPNPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPPPCPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPLFPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPLPPPPPPPPPPPPPLPPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPNPPPPPPPPPPPPNPPPPPPPPPPPPPPPPPPPPPPPPNPPPPPPPPPPPPNPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPKPPPPPPPPPPPPPPPPPPPPPPPPPPEPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPLOPPPPPPPPDPPPPPPPPPPPPPPPPPPPPPPPPPPPPLCONPPMKDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLHDPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLPLPPPLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPLPPPPPPPPPPPPPPPPPPPPPPPPPMPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPLHPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPMHPPPPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPMPPPPPPPPPPPPPPPPPPPHNPPPPPPPPPPPPPPPONPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPIPPPPPPPPPPPPPPPPPPPPPLNPPPPPPPPPPPPPONPPPPPPPPPPPPPPPPPPPPPPOPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPPPPPPPPPPPPPKPPPPPPPPPPPPPHPPPPPPPPPPPPPPPPPPPPPPPPHPPPPPPP/EABQRAQAAAAAAAAAAAAAAAAAAAKD/2gAIAQMBAT8QNJ//xAAUEQEAAAAAAAAAAAAAAAAAAACg/9oACAECAQE/EDSf/8QALBABAAECBAUEAgMAAwAAAAAAAREAITFBUFFAYXGBoZGxwfDR4SAwYHCg8f/aAAgBAQABPxD/AK/16Ub4PWi/onKaUYrlNWM2kHE8xr64nWKvQjfB6/4KKKM4W9aJdV2aUIZnF/X+iUmnOL+tIlRbPzUUUZQt666YXtlDF7tw70CEGAH9kARWIlS8TzjZ6Uy5HdaHFmZo4LC6z4BsLkMSu1i4OsTeQ3U6UaQMAy4I0iYjnUnl2R11YLcXNqh5CgDhFohQjSdS+kaoNktAUIxMV58MpsOJsaGyGhNTkCldkz+8uIiCs7pl956liBKF2KEuAgOIEOUQlElix3MtRJTXL3l+OKMzbvZnzqIE8w5t+KCNFuDmX1DbkzzxmzbnnT+lT4cZ0qPDTxKOS9zjBCGY93T/ADXucZ4r3dPi2kPJxkhmR7un3lmodx4y0skHsGntnJehoRJM+KUCXKmzlvU6hmUHhxUjLIhG79dRkcQZ6j9e3FSOIMur+vfUcZtkpjpCTiGOsy1jNsupElo3nvnxEY1i/XlqaEiBkSjFmF1cNgJhDnSMiplXVMjCyblPRdiTnwmDAYG9J1jYNjVpoS/RoCo5jZ4KGYPPapoQfR1gbcZjgnOihJHdvtwDUkyi+9LbjIMA5a0woyXEyrFHY4ldL9f2db5VNEjfi9KZUZbq566JOs1FNwDuWfxVseUMecKA5oD/ACkRbixVuOUM+cKlsyiJfxSl6zX+CdljcYrEB1fKhFx2K5lCiw7FYAOr4U7LG6z/AMuikinJV/6OkSUTmv8ACQic7IPVprIjYTXvYY9qD8mXvXjwI/h5cCaD8GHtQczeUvepRO2EVKJxsk9TXCL2ypdBO5KfFACQc1/umEE6lEoDuQ/imLyy1cSa8grD7692uXSjguTSkrF7y9mmRXkmqQ823m1BUIu78NFKkY5+tTU2xk1EbNX29YQb6YdOKKYo8Qx60tij7bTkLht3n0qD0GfPjLELlUtx8D86YwSZBUQQBAHHAUWCNMsuYfeGlIoTEKgBAAaAAQglPIjuGkGEYaQTH+KACDQkEhpkO5lIx6MkuKu36UZAAQBoisRRcaQ5JrjLromZldeVEXAW0a72FZGVx5aECgCVsBRXwx3pBLAxnSKRISyOg24ZbXN/WlW4ZbTJ/egZlbHYzo/IKDSiYkoSsytjuZcfykJ00zlBeb69+OxClC7G9BnAIDTBDkISsQpQO5vxuXN73+NOOw+1vnjAVAutAHE3OufmdOFSJgOuXmKRFGycXGUuz7fuNQhpix7/ALni7xNi+X41C0Ju2O588Xlabnd/EahasTY7P4niz2m9BqAsZ3qOKyDgedSzDgef7f/Z" alt=""></span><div><strong>Arya Rahman</strong><span>Kreatif</span></div></div></td><td class="num">21</td><td class="num">1</td><td class="num">12</td><td class="num">176</td><td class="num">6</td><td class="num">0</td></tr>
+                            <tr><td><div class="emp"><span class="av green">SN</span><div><strong>Siti Nurhaliza</strong><span>Human Capital</span></div></div></td><td class="num">20</td><td class="num">3</td><td class="num">38</td><td class="num">168</td><td class="num">4</td><td class="num">0</td></tr>
+                            <tr><td><div class="emp"><span class="av amber">BS</span><div><strong>Budi Santoso</strong><span>Teknologi</span></div></div></td><td class="num">21</td><td class="num">0</td><td class="num">0</td><td class="num">180</td><td class="num">9</td><td class="num">0</td></tr>
+                            <tr><td><div class="emp"><span class="av purple">DL</span><div><strong>Dewi Lestari</strong><span>Keuangan</span></div></div></td><td class="num">19</td><td class="num">2</td><td class="num">22</td><td class="num">160</td><td class="num">3</td><td class="num">0</td></tr>
+                            <tr><td><div class="emp"><span class="av teal">RP</span><div><strong>Rizky Pratama</strong><span>Operasional</span></div></div></td><td class="num">18</td><td class="num">4</td><td class="num">51</td><td class="num">150</td><td class="num">12</td><td class="num">1</td></tr>
+                            <tr><td><div class="emp"><span class="av pink">MA</span><div><strong>Maya Anggraini</strong><span>Teknologi</span></div></div></td><td class="num">17</td><td class="num">1</td><td class="num">9</td><td class="num">140</td><td class="num">2</td><td class="num">0</td></tr>
+                            <tr><td><div class="emp"><span class="av">AS</span><div><strong>Agus Setiawan</strong><span>Umum</span></div></div></td><td class="num">20</td><td class="num">0</td><td class="num">0</td><td class="num">172</td><td class="num">15</td><td class="num">0</td></tr>
+                            <tr><td><div class="emp"><span class="av green">PM</span><div><strong>Putri Maharani</strong><span>Pemasaran</span></div></div></td><td class="num">21</td><td class="num">2</td><td class="num">18</td><td class="num">174</td><td class="num">5</td><td class="num">0</td></tr>
+                          </tbody>
+                          <tfoot><tr><td>Total</td><td class="num">157</td><td class="num">13</td><td class="num">150</td><td class="num">1.320</td><td class="num">56</td><td class="num">1</td></tr></tfoot>
+                        </table>
+                      </div>
+                    </div>
+                  </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="desk-wrap">
+    <div class="desk-label"><span class="idx">06</span> Pengaturan</div>
+    <div class="desk-frame">
+      <div class="app">
+          <aside class="sidebar">
+            <div class="brand">
+              <div class="brandmark">A</div>
+              <div><strong>Absensi HR</strong><span>Admin Dashboard</span></div>
+            </div>
+
+            <nav class="nav">
+              <span class="nav-label">Utama</span>
+              <button class="nav-item" data-page="ringkasan" data-title="Ringkasan" data-sub="Pantauan kehadiran dan aktivitas HR hari ini">
+                <svg class="ic"><use href="#i-grid"/></svg>Ringkasan
+              </button>
+              <button class="nav-item" data-page="kehadiran" data-title="Kehadiran" data-sub="Log absensi masuk/pulang seluruh karyawan">
+                <svg class="ic"><use href="#i-clock"/></svg>Kehadiran<span class="count">210</span>
+              </button>
+
+              <span class="nav-label">Manajemen</span>
+              <button class="nav-item" data-page="karyawan" data-title="Karyawan" data-sub="Master data karyawan, perangkat, dan enrollment wajah">
+                <svg class="ic"><use href="#i-users"/></svg>Karyawan
+              </button>
+              <button class="nav-item" data-page="shift" data-title="Shift &amp; Lokasi" data-sub="Kelola titik kantor, radius geofence, dan jadwal shift">
+                <svg class="ic"><use href="#i-sliders"/></svg>Shift &amp; Lokasi
+              </button>
+
+              <span class="nav-label">Laporan</span>
+              <button class="nav-item" data-page="laporan" data-title="Rekap &amp; Ekspor" data-sub="Rekap bulanan dan ekspor Excel untuk payroll">
+                <svg class="ic"><use href="#i-chart"/></svg>Rekap &amp; Ekspor
+              </button>
+
+              <span class="nav-label">Sistem</span>
+              <button class="nav-item active" data-page="pengaturan" data-title="Pengaturan" data-sub="Konfigurasi server, keamanan, dan kebijakan waktu">
+                <svg class="ic"><use href="#i-settings"/></svg>Pengaturan
+              </button>
+            </nav>
+
+            <div class="sidebar-foot">
+              <div class="server-mini">
+                <span class="dot"></span>
+                <div><strong>Server intranet</strong><span>192.168.1.123:3000</span></div>
+              </div>
+              <div class="admin-row">
+                <span class="av">AD</span>
+                <div><strong>Admin HR</strong><span>admin@karyamas.co.id</span></div>
+                <svg class="ic"><use href="#i-logout"/></svg>
+              </div>
+            </div>
+          </aside>
+        <div class="main">
+              <header class="topbar">
+                <div class="crumb">
+                  <h1>Pengaturan</h1>
+                  <p>Konfigurasi server, keamanan, dan kebijakan waktu</p>
+                </div>
+                <div class="top-right">
+                  <label class="search">
+                    <svg class="ic"><use href="#i-search"/></svg>
+                    <input type="search" placeholder="Cari karyawan, NIP..." aria-label="Cari">
+                  </label>
+                  <span class="date-chip"><svg class="ic"><use href="#i-calendar"/></svg>Sen, 15 Des 2026</span>
+                  <button class="icon-btn" type="button" aria-label="Notifikasi">
+                    <svg class="ic"><use href="#i-bell"/></svg>
+                    <i class="dot-badge"></i>
+                  </button>
+                  <div class="admin-chip">
+                    <span class="av">AD</span>
+                    <div><strong>Admin HR</strong><span>Super Admin</span></div>
+                  </div>
+                </div>
+              </header>
+          <main class="content">
+                  <!-- ============ PENGATURAN ============ -->
+                  <section class="page">
+                    <div class="grid-2">
+                      <div class="card card-pad">
+                        <div class="card-head"><div><h3>Server &amp; sinkronisasi</h3><p>Endpoint API intranet</p></div><span class="badge ok"><i class="dot"></i>Terhubung</span></div>
+                        <div class="field-group" style="margin-top:14px">
+                          <label>Endpoint server</label>
+                          <div class="input"><svg class="ic"><use href="#i-server"/></svg><input type="text" value="http://192.168.1.123:3000/api" aria-label="Endpoint server"></div>
+                        </div>
+                        <div class="approval-actions" style="border-top:0;padding-top:14px">
+                          <button class="btn ghost sm" data-toast="Koneksi server OK · 24 ms">Tes Koneksi</button>
+                          <button class="btn primary sm" data-toast="Endpoint tersimpan">Simpan</button>
+                        </div>
+                      </div>
+
+                      <div class="card card-pad">
+                        <div class="card-head"><div><h3>Keamanan absensi</h3><p>Kontrol anti-kecurangan</p></div></div>
+                        <div class="setting-row"><div><strong>Device binding</strong><span>Satu akun, satu perangkat terverifikasi</span></div><button class="switch on" aria-checked="true" aria-label="Device binding"></button></div>
+                        <div class="setting-row"><div><strong>Deteksi fake GPS</strong><span>Blokir mock location &amp; developer mode</span></div><button class="switch on" aria-checked="true" aria-label="Deteksi fake GPS"></button></div>
+                        <div class="setting-row"><div><strong>Liveness detection</strong><span>Kedip &amp; senyum saat pendaftaran wajah</span></div><button class="switch on" aria-checked="true" aria-label="Liveness"></button></div>
+                        <div class="setting-row"><div><strong>Selfie bukti kehadiran</strong><span>Simpan foto saat absen masuk/pulang</span></div><button class="switch on" aria-checked="true" aria-label="Selfie bukti"></button></div>
+                      </div>
+                    </div>
+
+                    <div class="card card-pad" style="margin-top:14px">
+                      <div class="card-head"><div><h3>Tampilan</h3><p>Mode gelap dan terang</p></div></div>
+                      <div class="setting-row"><div><strong>Mode gelap</strong><span>Aktifkan tampilan gelap di seluruh dashboard</span></div><button class="switch" aria-checked="false" aria-label="Mode gelap"></button></div>
+                    </div>
+
+                    <div class="card card-pad" style="margin-top:14px">
+                      <div class="card-head"><div><h3>Kebijakan waktu</h3><p>Berlaku untuk seluruh cabang</p></div><button class="btn primary sm" data-toast="Kebijakan waktu tersimpan">Simpan</button></div>
+                      <div class="grid-2" style="margin-top:12px">
+                        <div class="field-group"><label>Toleransi keterlambatan (menit)</label><div class="input"><input type="text" value="15" aria-label="Toleransi terlambat"></div></div>
+                        <div class="field-group"><label>Batas waktu scan wajah (detik)</label><div class="input"><input type="text" value="30" aria-label="Batas scan"></div></div>
+                        <div class="field-group"><label>Radius default (meter)</label><div class="input"><input type="text" value="50" aria-label="Radius default"></div></div>
+                        <div class="field-group"><label>Zona waktu</label><div class="input"><input type="text" value="Asia/Jakarta (WIB)" aria-label="Zona waktu"></div></div>
+                      </div>
+                    </div>
+                  </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  (function(){
+    const root = document.documentElement;
+    const btn = document.getElementById('themeToggle');
+    const label = document.getElementById('themeLabel');
+    const store = {
+      get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+      set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+    };
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    function apply(theme){
+      if (theme === 'dark') root.setAttribute('data-theme','dark');
+      else root.removeAttribute('data-theme');
+      label.textContent = theme === 'dark' ? 'Mode terang' : 'Mode gelap';
+    }
+    apply(store.get('admin-theme') || (prefersDark ? 'dark' : 'light'));
+    btn.addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      store.set('admin-theme', next);
+      apply(next);
+    });
+  })();
+</script>
+</body>
+</html>

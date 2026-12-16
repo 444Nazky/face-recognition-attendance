@@ -1,0 +1,244 @@
+- generic [active] [ref=f20e1]:
+  - generic [ref=f20e2]:
+    - complementary [ref=f20e3]:
+      - generic [ref=f20e4]:
+        - generic [ref=f20e5]: A
+        - generic [ref=f20e6]:
+          - strong [ref=f20e7]: Absensi HR
+          - generic [ref=f20e8]: Admin Dashboard
+      - navigation [ref=f20e9]:
+        - generic [ref=f20e10]: Utama
+        - button "Ringkasan" [ref=f20e11] [cursor=pointer]
+        - button "Kehadiran 210" [ref=f20e14] [cursor=pointer]:
+          - text: Kehadiran
+          - generic [ref=f20e17]: "210"
+        - generic [ref=f20e18]: Manajemen
+        - button "Karyawan" [ref=f20e19] [cursor=pointer]
+        - button "Shift & Lokasi" [ref=f20e22] [cursor=pointer]
+        - button "Persetujuan 5" [ref=f20e25] [cursor=pointer]:
+          - text: Persetujuan
+          - generic [ref=f20e28]: "5"
+        - generic [ref=f20e29]: Laporan
+        - button "Rekap & Ekspor" [ref=f20e30] [cursor=pointer]
+        - generic [ref=f20e33]: Sistem
+        - button "Pengaturan" [ref=f20e34] [cursor=pointer]
+      - generic [ref=f20e37]:
+        - generic [ref=f20e40]:
+          - strong [ref=f20e41]: Server intranet
+          - generic [ref=f20e42]: 192.168.1.123:3000
+        - generic [ref=f20e43]:
+          - generic [ref=f20e44]: AD
+          - generic [ref=f20e45]:
+            - strong [ref=f20e46]: Admin HR
+            - generic [ref=f20e47]: admin@karyamas.co.id
+          - img [ref=f20e48] [cursor=pointer]
+    - generic [ref=f20e50]:
+      - banner [ref=f20e51]:
+        - generic [ref=f20e52]:
+          - heading "Ringkasan" [level=1] [ref=f20e53]
+          - paragraph [ref=f20e54]: Pantauan kehadiran dan aktivitas HR hari ini
+        - generic [ref=f20e55]:
+          - searchbox "Cari" [ref=f20e59]
+          - generic [ref=f20e60]: Sen, 15 Des 2026
+          - button "Ganti tema" [ref=f20e63] [cursor=pointer]
+          - button "Notifikasi" [ref=f20e66] [cursor=pointer]
+          - generic [ref=f20e70]:
+            - generic [ref=f20e71]: AD
+            - generic [ref=f20e72]:
+              - strong [ref=f20e73]: Admin HR
+              - generic [ref=f20e74]: Super Admin
+      - main [ref=f20e75]:
+        - generic [ref=f20e76]:
+          - generic [ref=f20e77]:
+            - generic [ref=f20e78]:
+              - generic [ref=f20e79]: "12"
+              - generic [ref=f20e86]: "186"
+              - generic [ref=f20e87]: Hadir hari ini
+              - emphasis [ref=f20e91]: 88,6% dari 210
+            - generic [ref=f20e92]:
+              - generic [ref=f20e93]: "3"
+              - generic [ref=f20e100]: "14"
+              - generic [ref=f20e101]: Terlambat
+              - emphasis [ref=f20e105]: 6,7% dari 210
+            - generic [ref=f20e106]:
+              - generic [ref=f20e107]: "2"
+              - generic [ref=f20e114]: "8"
+              - generic [ref=f20e115]: Izin / Cuti
+              - emphasis [ref=f20e119]: 3,8% dari 210
+            - generic [ref=f20e120]:
+              - generic [ref=f20e121]: "1"
+              - generic [ref=f20e128]: "6"
+              - generic [ref=f20e129]: WFA / Dinas Luar
+              - emphasis [ref=f20e133]: 2,9% dari 210
+          - generic [ref=f20e134]:
+            - generic [ref=f20e135]:
+              - generic [ref=f20e136]:
+                - generic [ref=f20e137]:
+                  - heading "Kehadiran 7 hari terakhir" [level=3] [ref=f20e138]
+                  - paragraph [ref=f20e139]: Persentase karyawan hadir per hari
+                - generic [ref=f20e140]: Rata-rata 91%
+              - generic [ref=f20e141]:
+                - generic "Selasa · 89%" [ref=f20e142]:
+                  - generic [ref=f20e143]: 89%
+                  - generic [ref=f20e145]: Sel
+                - generic "Rabu · 92%" [ref=f20e146]:
+                  - generic [ref=f20e147]: 92%
+                  - generic [ref=f20e149]: Rab
+                - generic "Kamis · 90%" [ref=f20e150]:
+                  - generic [ref=f20e151]: 90%
+                  - generic [ref=f20e153]: Kam
+                - generic "Jumat · 94%" [ref=f20e154]:
+                  - generic [ref=f20e155]: 94%
+                  - generic [ref=f20e157]: Jum
+                - generic "Sabtu · 71%" [ref=f20e158]:
+                  - generic [ref=f20e159]: 71%
+                  - generic [ref=f20e161]: Sab
+                - generic "Minggu · 0%" [ref=f20e162]:
+                  - generic [ref=f20e163]: —
+                  - generic [ref=f20e165]: Min
+                - generic "Senin ini · 88,6%" [ref=f20e166]:
+                  - generic [ref=f20e167]: 88,6%
+                  - generic [ref=f20e169]: Sen
+            - generic [ref=f20e170]:
+              - generic [ref=f20e172]:
+                - heading "Komposisi hari ini" [level=3] [ref=f20e173]
+                - paragraph [ref=f20e174]: 210 karyawan
+              - generic [ref=f20e175]:
+                - generic [ref=f20e177]:
+                  - generic [ref=f20e178]: 88,6%
+                  - generic [ref=f20e179]: hadir
+                - list [ref=f20e180]:
+                  - listitem [ref=f20e181]:
+                    - text: Tepat waktu
+                    - generic [ref=f20e183]: "134"
+                  - listitem [ref=f20e184]:
+                    - text: Terlambat
+                    - generic [ref=f20e186]: "14"
+                  - listitem [ref=f20e187]:
+                    - text: WFA
+                    - generic [ref=f20e189]: "6"
+                  - listitem [ref=f20e190]:
+                    - text: Izin/Cuti
+                    - generic [ref=f20e192]: "8"
+                  - listitem [ref=f20e193]:
+                    - text: Belum absen
+                    - generic [ref=f20e195]: "48"
+          - generic [ref=f20e196]:
+            - generic [ref=f20e197]:
+              - generic [ref=f20e198]:
+                - generic [ref=f20e199]:
+                  - heading "Aktivitas absensi terbaru" [level=3] [ref=f20e200]
+                  - paragraph [ref=f20e201]: Live monitor · 5 menit terakhir
+                - generic [ref=f20e202] [cursor=pointer]: Lihat semua
+              - table [ref=f20e204]:
+                - rowgroup [ref=f20e205]:
+                  - row [ref=f20e206]:
+                    - columnheader "Karyawan" [ref=f20e207]
+                    - columnheader "Waktu" [ref=f20e208]
+                    - columnheader "Lokasi" [ref=f20e209]
+                    - columnheader "Status" [ref=f20e210]
+                - rowgroup [ref=f20e211]:
+                  - row [ref=f20e212]:
+                    - cell "Arya Rahman NIP 19870213" [ref=f20e213]:
+                      - generic [ref=f20e216]:
+                        - strong [ref=f20e217]: Arya Rahman
+                        - generic [ref=f20e218]: NIP 19870213
+                    - cell "07:54" [ref=f20e219]
+                    - cell "Kantor Pusat" [ref=f20e220]
+                    - cell "Tepat waktu" [ref=f20e221]
+                  - row [ref=f20e223]:
+                    - cell "SN Siti Nurhaliza NIP 19900321" [ref=f20e224]:
+                      - generic [ref=f20e225]:
+                        - generic [ref=f20e226]: SN
+                        - generic [ref=f20e227]:
+                          - strong [ref=f20e228]: Siti Nurhaliza
+                          - generic [ref=f20e229]: NIP 19900321
+                    - cell "08:12" [ref=f20e230]
+                    - cell "Kantor Pusat" [ref=f20e231]
+                    - cell "Terlambat" [ref=f20e232]
+                  - row [ref=f20e234]:
+                    - cell "BS Budi Santoso NIP 19881102" [ref=f20e235]:
+                      - generic [ref=f20e236]:
+                        - generic [ref=f20e237]: BS
+                        - generic [ref=f20e238]:
+                          - strong [ref=f20e239]: Budi Santoso
+                          - generic [ref=f20e240]: NIP 19881102
+                    - cell "06:02" [ref=f20e241]
+                    - cell "Cabang Bandung" [ref=f20e242]
+                    - cell "Tepat waktu" [ref=f20e243]
+                  - row [ref=f20e245]:
+                    - cell "DL Dewi Lestari NIP 19950714" [ref=f20e246]:
+                      - generic [ref=f20e247]:
+                        - generic [ref=f20e248]: DL
+                        - generic [ref=f20e249]:
+                          - strong [ref=f20e250]: Dewi Lestari
+                          - generic [ref=f20e251]: NIP 19950714
+                    - cell "08:00" [ref=f20e252]
+                    - cell "WFA · Dinas Luar" [ref=f20e253]
+                    - cell "WFA" [ref=f20e254]
+                  - row [ref=f20e256]:
+                    - cell "RP Rizky Pratama NIP 19921005" [ref=f20e257]:
+                      - generic [ref=f20e258]:
+                        - generic [ref=f20e259]: RP
+                        - generic [ref=f20e260]:
+                          - strong [ref=f20e261]: Rizky Pratama
+                          - generic [ref=f20e262]: NIP 19921005
+                    - cell "14:01" [ref=f20e263]
+                    - cell "Proyek Surabaya" [ref=f20e264]
+                    - cell "Tepat waktu" [ref=f20e265]
+            - generic [ref=f20e267]:
+              - generic [ref=f20e269]:
+                - heading "Perlu perhatian" [level=3] [ref=f20e270]
+                - paragraph [ref=f20e271]: Aksi cepat untuk HR
+              - generic [ref=f20e272]:
+                - generic [ref=f20e277]:
+                  - strong [ref=f20e278]: 5 pengajuan menunggu
+                  - generic [ref=f20e279]: Izin, WFA & koreksi absen
+                - generic [ref=f20e286]:
+                  - strong [ref=f20e287]: 2 antrean offline
+                  - generic [ref=f20e288]: Absensi belum tersinkron
+                - generic [ref=f20e295]:
+                  - strong [ref=f20e296]: 1 perangkat tidak dikenal
+                  - generic [ref=f20e297]: Percobaan login ditolak
+                - generic [ref=f20e304]:
+                  - strong [ref=f20e305]: Server sehat
+                  - generic [ref=f20e306]: Latensi 24 ms · sinkron 10:52
+  - complementary "Detail kehadiran" [ref=f20e309]:
+    - generic [ref=f20e310]:
+      - heading "Detail Kehadiran" [level=3] [ref=f20e311]
+      - button "Tutup" [ref=f20e312] [cursor=pointer]
+    - generic [ref=f20e315]:
+      - generic [ref=f20e316]:
+        - generic [ref=f20e317]: AR
+        - generic [ref=f20e318]:
+          - strong [ref=f20e319]: Arya Rahman
+          - generic [ref=f20e320]: NIP 19870213 · Divisi Kreatif
+        - generic [ref=f20e321]: Tepat waktu
+      - generic [ref=f20e323]: AR
+      - generic [ref=f20e325]:
+        - generic [ref=f20e326]: Match score wajah
+        - generic [ref=f20e327]: 98.4%
+      - generic [ref=f20e328]:
+        - generic [ref=f20e329]:
+          - generic [ref=f20e330]: Masuk
+          - generic [ref=f20e331]: 07:54 WIB
+        - generic [ref=f20e332]:
+          - generic [ref=f20e333]: Pulang
+          - generic [ref=f20e334]: 17:03 WIB
+        - generic [ref=f20e335]:
+          - generic [ref=f20e336]: Lokasi
+          - generic [ref=f20e337]: Kantor Pusat
+        - generic [ref=f20e338]:
+          - generic [ref=f20e339]: Geofence
+          - generic [ref=f20e340]: Dalam radius · 18 m
+        - generic [ref=f20e341]:
+          - generic [ref=f20e342]: Perangkat
+          - generic [ref=f20e343]: SN-8F2A-1140
+        - generic [ref=f20e344]:
+          - generic [ref=f20e345]: Metode
+          - generic [ref=f20e346]: Wajah + liveness
+    - generic [ref=f20e347]:
+      - button "Tutup" [ref=f20e348] [cursor=pointer]
+      - button "Tandai Manual" [ref=f20e349] [cursor=pointer]
+  - status:
+    - generic: Berhasil
