@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import {
-  MATCH_THRESHOLD,
+  MATCH_SCORE_THRESHOLD,
   bestMatchForUser,
   cameraErrorMessage,
   captureSnapshot,
@@ -116,7 +116,7 @@ export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onCl
           }
           const match = bestMatchForUser(det.descriptor, descriptors);
           stableRef.current += 1;
-          if (match && match.distance <= MATCH_THRESHOLD) {
+          if (match && match.score >= MATCH_SCORE_THRESHOLD) {
             setScore(match.score);
             setStatus('Wajah dikenali — memproses absen...');
             if (stableRef.current >= 2) {
@@ -277,7 +277,7 @@ export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onCl
                 <span className="lbl">Skor kemiripan</span>
                 <p>
                   {failInfo?.score ?? 0}%{failInfo?.distance != null ? ` · jarak ${failInfo.distance}` : ''} · ambang batas{' '}
-                  {MATCH_THRESHOLD}
+                  {MATCH_SCORE_THRESHOLD}%
                 </p>
               </div>
             </div>
