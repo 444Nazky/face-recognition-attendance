@@ -3297,7 +3297,7 @@ body:has(.m-shell) {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: 8px 24px calc(24px + env(safe-area-inset-bottom));
+  padding: 32px 24px calc(24px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 .scan-feedback-slot {
