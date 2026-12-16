@@ -233,9 +233,14 @@ function GuestHome({ syncData, onAbsenBlocked, onGoServer, theme, onToggleTheme 
   );
 }
 
-function UserHome({ user, displayName, dailyState, clockMs, synced, onAbsen, onRepeatOut, theme, onToggleTheme }) {
-  const { hasIn, hasOut, inRec, outRec, nextType } = dailyState;
+function UserHome({ user, displayName, dailyState, clockMs, synced, onAbsen, theme, onToggleTheme }) {
+  const { hasIn, hasOut, inRec, outRec, lastRec, nextType } = dailyState;
   const label = nextType === 'in' ? 'Absen Jam Masuk' : 'Absen Jam Pulang';
+  const status = !lastRec
+    ? { cls: 'neutral-pill', text: 'Belum absen' }
+    : lastRec.type === 'in'
+      ? { cls: 'success', text: 'Sudah masuk' }
+      : { cls: 'info-pill', text: 'Sudah pulang' };
   const avatar = user?.avatar;
 
   return (
@@ -282,9 +287,7 @@ function UserHome({ user, displayName, dailyState, clockMs, synced, onAbsen, onR
       <div className="card today-card">
         <div className="row between">
           <span className="lbl">Absensi hari ini · {formatDateLong(todayStr())}</span>
-          <span className={`pill sm ${hasOut ? 'info-pill' : hasIn ? 'success' : 'neutral-pill'}`}>
-            {hasOut ? 'Selesai' : hasIn ? 'Sudah masuk' : 'Belum absen'}
-          </span>
+          <span className={`pill sm ${status.cls}`}>{status.text}</span>
         </div>
         <div className="today-grid">
           <div className="today-cell">
@@ -318,16 +321,16 @@ function UserHome({ user, displayName, dailyState, clockMs, synced, onAbsen, onR
       <div className="grow" />
 
       <div className="cta-wrap">
-        <button className="btn primary big" onClick={hasOut ? onRepeatOut : onAbsen}>
+        <button className="btn primary big" onClick={onAbsen}>
           <Icon name="camera" size={19} />
           {label}
         </button>
         <p className="center tiny" style={{ margin: 0 }}>
-          {hasOut
-            ? `Absen pulang tercatat pukul ${formatTimeShort(outRec.timestamp)}. Tombol reset ke Absen Masuk besok.`
-            : hasIn
-              ? `Absen masuk tercatat pukul ${formatTimeShort(inRec.timestamp)}. Berikutnya Absen Pulang.`
-              : 'Absen masuk sekali per hari. Tombol berikutnya otomatis berubah jadi Absen Pulang.'}
+          {lastRec
+            ? lastRec.type === 'in'
+              ? `Absen masuk tercatat pukul ${formatTimeShort(lastRec.timestamp)}. Berikutnya Absen Pulang.`
+              : `Absen pulang tercatat pukul ${formatTimeShort(lastRec.timestamp)}. Berikutnya Absen Masuk.`
+            : 'Absen masuk dan pulang dapat diulang bergantian selama tahap pengujian.'}
         </p>
       </div>
     </div>
@@ -440,19 +443,9 @@ function HistoryPage({ user, records }) {
     () => records.filter((r) => r.username === user?.username).sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     [records, user]
   );
-  const byDate = useMemo(() => {
-    const map = new Map();
-    for (const rec of mine) {
-      if (!map.has(rec.date)) map.set(rec.date, { date: rec.date, inRec: null, outRec: null });
-      const entry = map.get(rec.date);
-      if (rec.type === 'in') entry.inRec = entry.inRec || rec;
-      else entry.outRec = rec; // ambil pulang terakhir
-    }
-    return Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
-  }, [mine]);
 
   const today = todayStr();
-  const hadirDays = byDate.length;
+  const hadirDays = useMemo(() => new Set(mine.map((r) => r.date)).size, [mine]);
 
   return (
     <div className="m-page history-page">
@@ -482,7 +475,7 @@ function HistoryPage({ user, records }) {
         <span className="link">Tersimpan lokal</span>
       </div>
 
-      {byDate.length === 0 ? (
+      {mine.length === 0 ? (
         <div className="card empty-card">
           <Icon name="history" size={26} />
           <strong>Belum ada riwayat absensi</strong>
@@ -490,30 +483,29 @@ function HistoryPage({ user, records }) {
         </div>
       ) : (
         <div className="logs">
-          {byDate.map((entry) => {
-            const late = entry.inRec && new Date(entry.inRec.timestamp).getHours() >= 8;
-            const pending = entry.inRec?.pending || entry.outRec?.pending;
+          {mine.map((rec) => {
+            const isIn = rec.type === 'in';
+            const late = isIn && new Date(rec.timestamp).getHours() >= 8;
             return (
-              <div className="logrow" key={entry.date}>
+              <div className="logrow" key={rec.id}>
                 <div className="datebox">
-                  <b>{new Date(`${entry.date}T00:00:00`).getDate()}</b>
-                  <span>{new Date(`${entry.date}T00:00:00`).toLocaleDateString('id-ID', { month: 'short' })}</span>
+                  <b>{new Date(`${rec.date}T00:00:00`).getDate()}</b>
+                  <span>{new Date(`${rec.date}T00:00:00`).toLocaleDateString('id-ID', { month: 'short' })}</span>
                 </div>
                 <div className="logmid">
                   <b>
-                    {entry.inRec ? formatTimeShort(entry.inRec.timestamp) : '—'} masuk ·{' '}
-                    {entry.outRec ? formatTimeShort(entry.outRec.timestamp) : '—'} pulang
+                    {isIn ? 'Absen Masuk' : 'Absen Pulang'} · {formatTimeShort(rec.timestamp)}
                   </b>
                   <span>
-                    {entry.outRec && entry.inRec
-                      ? `Durasi ${Math.max(0, Math.round((new Date(entry.outRec.timestamp) - new Date(entry.inRec.timestamp)) / 60000))} menit`
-                      : entry.inRec
-                        ? 'Belum absen pulang'
-                        : 'Belum absen masuk'}
-                    {pending ? ' · menunggu sinkron' : ''}
+                    {formatDateLong(rec.date)}
+                    {rec.pending ? ' · menunggu sinkron' : ''}
                   </span>
                 </div>
-                <span className={`badge ${late ? 'late' : 'ok'}`}>{late ? 'Terlambat' : 'Tepat waktu'}</span>
+                {isIn ? (
+                  <span className={`badge ${late ? 'late' : 'ok'}`}>{late ? 'Terlambat' : 'Tepat waktu'}</span>
+                ) : (
+                  <span className="badge wfa">Pulang</span>
+                )}
               </div>
             );
           })}
@@ -899,7 +891,6 @@ export default function MobileApp() {
               clockMs={clockMs}
               synced={Boolean(syncData.syncedAt)}
               onAbsen={() => setScanMode(dailyState.nextType)}
-              onRepeatOut={() => notify('Kamu sudah absen pulang hari ini. Tombol reset ke Absen Masuk besok.')}
               theme={theme}
               onToggleTheme={toggleTheme}
             />

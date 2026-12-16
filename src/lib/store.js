@@ -95,17 +95,23 @@ export function todayStr(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-// Status tombol harian: reset ke "masuk" otomatis saat tanggal berganti.
+// Status tombol harian: masuk/pulang bergantian tanpa batas selama tahap demo,
+// dan otomatis kembali ke "masuk" saat tanggal berganti.
 export function getDailyState(username, records, today = todayStr()) {
-  const mine = (records || []).filter((r) => r.username === username && r.date === today);
-  const inRec = mine.find((r) => r.type === 'in') || null;
+  const mine = (records || [])
+    .filter((r) => r.username === username && r.date === today)
+    .sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+  const inRecs = mine.filter((r) => r.type === 'in');
   const outRecs = mine.filter((r) => r.type === 'out');
+  const inRec = inRecs.length ? inRecs[inRecs.length - 1] : null;
   const outRec = outRecs.length ? outRecs[outRecs.length - 1] : null;
+  const lastRec = mine.length ? mine[mine.length - 1] : null;
   return {
     hasIn: Boolean(inRec),
     hasOut: Boolean(outRec),
     inRec,
     outRec,
-    nextType: inRec ? 'out' : 'in',
+    lastRec,
+    nextType: lastRec && lastRec.type === 'in' ? 'out' : 'in',
   };
 }
