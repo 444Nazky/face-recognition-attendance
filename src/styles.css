@@ -3340,7 +3340,7 @@ body:has(.m-shell) {
 }
 .scan-circle-wrap {
   position: relative;
-  width: min(260px, calc(100vw - 48px));
+  width: min(84vw, 380px);
   aspect-ratio: 1;
   flex: none;
 }
