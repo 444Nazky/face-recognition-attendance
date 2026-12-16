@@ -1,37 +1,39 @@
+/* Tema gelap adalah default selama aplikasi masih tahap uji coba. */
 :root {
-  --bg: #f8fafc;
-  --surface: #ffffff;
+  color-scheme: dark;
+  --bg: #0b1424;
+  --surface: #111c30;
   --primary: #2563eb;
   --primary-dark: #1d4ed8;
-  --primary-soft: #eff4ff;
-  --primary-text: #2563eb;
+  --primary-soft: #14274a;
+  --primary-text: #60a5fa;
   --success: #10b981;
-  --success-soft: #e9f9f1;
-  --success-ink: #047857;
+  --success-soft: #0e2a22;
+  --success-ink: #6ee7b7;
   --warning: #f59e0b;
-  --warning-soft: #fef6e7;
-  --warning-ink: #b45309;
-  --danger: #dc2626;
-  --danger-soft: #fdecec;
-  --purple-soft: #f3eeff;
-  --purple-ink: #7c3aed;
-  --pink-soft: #fdeef4;
-  --pink-ink: #db2777;
-  --teal-soft: #e6f7f6;
-  --teal-ink: #0f766e;
-  --ink: #0f172a;
-  --sec: #475569;
-  --mut: #64748b;
-  --line: #e2e8f0;
-  --slate: #f1f5f9;
-  --canvas: #edf1f6;
-  --tabs: #e9eef5;
-  --track: #e2e8f0;
-  --thumb: #e8eef5;
+  --warning-soft: #2b2110;
+  --warning-ink: #fcd34d;
+  --danger: #f87171;
+  --danger-soft: #301317;
+  --purple-soft: #251a3d;
+  --purple-ink: #c4b5fd;
+  --pink-soft: #331a27;
+  --pink-ink: #f9a8d4;
+  --teal-soft: #0f2b29;
+  --teal-ink: #5eead4;
+  --ink: #f1f5f9;
+  --sec: #a9b6cb;
+  --mut: #7c8ca5;
+  --line: #24324d;
+  --slate: #16233a;
+  --canvas: #060b14;
+  --tabs: #16233a;
+  --track: #24324d;
+  --thumb: #1b2a41;
   --brand-navy: #0f294a;
   --brand-yellow: #fbc02d;
-  --shadow: 0 30px 60px -30px rgba(15, 23, 42, 0.35), 0 4px 12px -4px rgba(15, 23, 42, 0.1),
-    0 0 0 1px rgba(15, 23, 42, 0.05);
+  --shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8), 0 4px 12px -4px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 * {
@@ -547,15 +549,16 @@ body:has(.m-shell) {
   top: 18px;
   transform: translateX(-50%);
   width: min(370px, calc(100vw - 32px));
-  background: #0f172a;
-  color: #fff;
+  background: #1c2a42;
+  border: 1px solid var(--line);
+  color: var(--ink);
   padding: 12px 14px;
   border-radius: 12px;
   font-size: 12px;
   line-height: 1.45;
   text-align: center;
   z-index: 300;
-  box-shadow: 0 16px 32px -12px rgba(15, 23, 42, 0.5);
+  box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.6);
 }
 .toast.success {
   background: #047857;
@@ -579,9 +582,12 @@ body:has(.m-shell) {
   --mut: #64748b;
   --line: #cbd5e1;
   --slate: #f1f5f9;
+  --primary: #2563eb;
   --primary-text: #2563eb;
+  --success: #10b981;
   --success-soft: #e9f9f1;
   --success-ink: #047857;
+  --warning-ink: #b45309;
   background: #fff;
   overflow-y: auto;
 }
@@ -663,7 +669,7 @@ body:has(.m-shell) {
   align-items: center;
   gap: 10px;
   padding: 0 16px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
   transition: border-color 0.15s ease;
@@ -684,7 +690,7 @@ body:has(.m-shell) {
   color: var(--mut);
 }
 .field-ic {
-  color: #64748b;
+  color: var(--mut);
   display: grid;
   place-items: center;
   border: 0;
@@ -1374,8 +1380,8 @@ body:has(.m-shell) {
   width: 88px;
   height: 88px;
   border-radius: 50%;
-  background: #fdecec;
-  color: #dc2626;
+  background: var(--danger-soft);
+  color: var(--danger);
   display: grid;
   place-items: center;
 }
@@ -1493,6 +1499,7 @@ body:has(.m-shell) {
   border-radius: 11px;
   background: var(--brand-navy);
   color: var(--brand-yellow);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   display: grid;
   place-items: center;
   font-size: 17px;
