@@ -7,10 +7,12 @@ import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
   getAttendance,
   getEndpoint,
+  getServerName,
   getSyncData,
   normalizeEndpoint,
   saveAttendance,
   setEndpoint as persistEndpoint,
+  setServerName as persistServerName,
   setSyncData,
   todayStr,
 } from '../lib/store.js';
@@ -105,18 +107,99 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
   );
 }
 
-/* ---------------- Server ---------------- */
-function ServerPage({ endpoint, onSaveEndpoint, syncing, onSync, onUpdate }) {
-  const [draft, setDraft] = useState(endpoint);
-  useEffect(() => setDraft(endpoint), [endpoint]);
+/* ---------------- Pengaturan / Server ---------------- */
+function ServerPage({ endpoint, serverName, onSaveEndpoint, syncing, onSync, onUpdate }) {
+  const [name, setName] = useState(serverName);
+  const [url, setUrl] = useState(endpoint);
+  const [editing, setEditing] = useState(false);
+  const [draftName, setDraftName] = useState(serverName);
+  const [draftUrl, setDraftUrl] = useState(endpoint);
+  const [draftNote, setDraftNote] = useState('');
+  const [applying, setApplying] = useState(false);
+  const [banner, setBanner] = useState(false);
+  const bannerTimer = useRef(null);
 
-  const dirty = normalizeEndpoint(draft) !== endpoint;
+  useEffect(() => setName(serverName), [serverName]);
+  useEffect(() => setUrl(endpoint), [endpoint]);
+  useEffect(() => () => {
+    if (bannerTimer.current) clearTimeout(bannerTimer.current);
+  }, []);
+
+  function openEditor() {
+    setDraftName(name);
+    setDraftUrl(url);
+    setDraftNote('');
+    setBanner(false);
+    setEditing(true);
+  }
+
+  function saveDraft() {
+    setName(draftName.trim() || 'Intranet Kantor (LAN)');
+    setUrl(normalizeEndpoint(draftUrl));
+    setEditing(false);
+    setDraftNote('Draft tersimpan. Klik "Simpan & Terapkan".');
+  }
+
+  function applyServer() {
+    if (applying) return;
+    setApplying(true);
+    onSaveEndpoint(url, name);
+    setDraftNote('');
+    if (bannerTimer.current) clearTimeout(bannerTimer.current);
+    bannerTimer.current = setTimeout(() => {
+      setApplying(false);
+      setBanner(true);
+    }, 500);
+  }
 
   return (
     <div className="m-page server-page">
+      {editing && (
+        <div className="card edit-server-panel">
+          <div className="edit-server-head">
+            <strong>Edit Server</strong>
+            <button type="button" className="edit-server-close" onClick={() => setEditing(false)} aria-label="Tutup form edit">
+              <Icon name="x" size={16} />
+            </button>
+          </div>
+          <label className="edit-field-label" htmlFor="edit-server-name">Nama Server</label>
+          <input
+            id="edit-server-name"
+            className="edit-input"
+            type="text"
+            value={draftName}
+            onChange={(e) => setDraftName(e.target.value)}
+            placeholder="Intranet Kantor (LAN)"
+            spellCheck="false"
+          />
+          <label className="edit-field-label" htmlFor="edit-server-url">URL Endpoint</label>
+          <input
+            id="edit-server-url"
+            className="edit-input"
+            type="text"
+            value={draftUrl}
+            onChange={(e) => setDraftUrl(e.target.value)}
+            placeholder="https://192.168.1.123:8443/api"
+            spellCheck="false"
+            autoComplete="off"
+            autoCapitalize="none"
+          />
+          <button type="button" className="btn primary edit-save" onClick={saveDraft}>
+            ✓ Simpan Server
+          </button>
+        </div>
+      )}
+
       <div className="card server-card">
-        <h2 className="h2">Pilih Endpoint</h2>
-        <p className="sub">Server intranet yang dipakai aplikasi.</p>
+        <div className="server-card-head">
+          <div>
+            <h2 className="h2">Pengaturan</h2>
+            <p className="sub">Server intranet yang dipakai aplikasi.</p>
+          </div>
+          <button type="button" className="edit-server-btn" onClick={openEditor} aria-label="Edit server" title="Edit server">
+            <Icon name="edit" size={15} />
+          </button>
+        </div>
 
         <div className="endpoint">
           <div className="endpoint-ic">
@@ -124,41 +207,32 @@ function ServerPage({ endpoint, onSaveEndpoint, syncing, onSync, onUpdate }) {
           </div>
           <div className="endpoint-body">
             <div className="endpoint-title">
-              <strong>Intranet Kantor (LAN)</strong>
+              <strong>{name}</strong>
+              <span className="pill info-pill tiny-pill">Aktif</span>
             </div>
-            <input
-              className="endpoint-url"
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              aria-label="URL endpoint"
-              spellCheck="false"
-              autoComplete="off"
-              autoCapitalize="none"
-            />
-            <span className="endpoint-desc">Contoh: http://192.168.1.123:8081/api</span>
+            <span className="endpoint-url">{url}</span>
+            <span className="endpoint-desc">Server utama. Bisa diganti nama &amp; URL-nya.</span>
           </div>
         </div>
 
-        <div className="server-actions">
-          <button
-            className="btn primary sm-btn"
-            disabled={!dirty}
-            onClick={() => {
-              onSaveEndpoint(draft);
-              setDraft(normalizeEndpoint(draft));
-            }}
-          >
-            Simpan &amp; Terapkan
-          </button>
-          <button className="btn ghost sm-btn" onClick={onUpdate}>
-            <Icon name="download" size={14} />
-            Update
-          </button>
+        {draftNote && <p className="draft-note">{draftNote}</p>}
+      </div>
+
+      {banner && (
+        <div className="server-banner" role="status">
+          <Icon name="check" size={15} />
+          Server diperbarui.
         </div>
-        <p className="server-note">
-          Aplikasi berbasis manual: tidak ada sinkronisasi otomatis. Semua data ditarik saat tombol Sinkronisasi ditekan.
-        </p>
+      )}
+
+      <div className="server-actions">
+        <button type="button" className="btn primary sm-btn" onClick={applyServer} disabled={applying}>
+          {applying ? 'Memproses...' : 'Simpan & Terapkan'}
+        </button>
+        <button type="button" className="btn ghost sm-btn" onClick={onUpdate}>
+          <Icon name="download" size={14} />
+          Update
+        </button>
       </div>
 
       <button className="btn ghost big sync-btn" onClick={onSync} disabled={syncing}>
@@ -310,6 +384,7 @@ export default function MobileApp() {
   const [page, setPage] = useState('home');
   const [syncData, setSyncDataState] = useState(getSyncData);
   const [endpoint, setEndpointState] = useState(getEndpoint);
+  const [serverName, setServerNameState] = useState(getServerName);
   const [records, setRecords] = useState(getAttendance);
   const [now, setNow] = useState(Date.now());
   const [syncing, setSyncing] = useState(false);
@@ -414,11 +489,12 @@ export default function MobileApp() {
     }
   }
 
-  function handleSaveEndpoint(url) {
+  function handleSaveEndpoint(url, name) {
     const normalized = normalizeEndpoint(url);
     persistEndpoint(normalized);
     setEndpointState(normalized);
-    notify('Endpoint server disimpan.', 'success');
+    const savedName = persistServerName(name);
+    setServerNameState(savedName);
   }
 
   function handleNavigate(key) {
@@ -483,6 +559,7 @@ export default function MobileApp() {
         {page === 'server' && (
           <ServerPage
             endpoint={endpoint}
+            serverName={serverName}
             onSaveEndpoint={handleSaveEndpoint}
             syncing={syncing}
             onSync={handleSync}

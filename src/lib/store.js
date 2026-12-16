@@ -2,9 +2,12 @@ import { Capacitor } from '@capacitor/core';
 
 const KEYS = {
   endpoint: 'absensi.endpoint',
+  serverName: 'absensi.serverName',
   sync: 'absensi.sync',
   attendance: 'absensi.attendance',
 };
+
+const DEFAULT_SERVER_NAME = 'Intranet Kantor (LAN)';
 
 export function defaultEndpoint() {
   if (Capacitor.isNativePlatform()) {
@@ -50,6 +53,17 @@ export function getEndpoint() {
 
 export function setEndpoint(url) {
   write(KEYS.endpoint, normalizeEndpoint(url));
+}
+
+export function getServerName() {
+  const stored = read(KEYS.serverName, null);
+  return typeof stored === 'string' && stored.trim() ? stored : DEFAULT_SERVER_NAME;
+}
+
+export function setServerName(name) {
+  const value = String(name || '').trim() || DEFAULT_SERVER_NAME;
+  write(KEYS.serverName, value);
+  return value;
 }
 
 export function getSyncData() {
