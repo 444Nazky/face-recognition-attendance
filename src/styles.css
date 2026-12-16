@@ -3247,8 +3247,8 @@ body:has(.m-shell) {
 
 /* ===== Pemindaian wajah: continuous kiosk (4 state + animasi) ===== */
 .scan-screen.scan-light {
-  background: #0a101e;
-  color: #f8fafc;
+  background: #ffffff;
+  color: #0f172a;
   padding: 0;
   align-items: stretch;
   overflow: hidden;
@@ -3269,20 +3269,20 @@ body:has(.m-shell) {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #ffffff;
+  color: #0f172a;
   display: grid;
   place-items: center;
   transition: background 150ms ease;
 }
 .scan-close:active {
-  background: rgba(255, 255, 255, 0.1);
+  background: #f1f5f9;
 }
 .scan-topbar-title {
   flex: 1;
   text-align: center;
   font-size: 15px;
   font-weight: 600;
-  color: #ffffff;
+  color: #0f172a;
   letter-spacing: -0.01em;
 }
 .scan-topbar-spacer {
@@ -3340,8 +3340,8 @@ body:has(.m-shell) {
 }
 .scan-circle-wrap {
   position: relative;
-  width: 248px;
-  height: 248px;
+  width: min(78vw, 340px);
+  aspect-ratio: 1;
   flex: none;
 }
 .scan-circle-wrap.state-error {
@@ -3369,12 +3369,12 @@ body:has(.m-shell) {
 }
 .scan-circle {
   position: relative;
-  width: 248px;
-  height: 248px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   border: 4px solid #334155;
   overflow: hidden;
-  background: #0a101e;
+  background: #555555;
   box-sizing: border-box;
   transition: border-color 200ms ease, box-shadow 200ms ease;
 }
@@ -3402,7 +3402,7 @@ body:has(.m-shell) {
   object-fit: cover;
   transform: scaleX(-1);
   display: block;
-  background: #0a101e;
+  background: #555555;
   z-index: 0;
 }
 .scan-circle-loading {
@@ -3420,7 +3420,7 @@ body:has(.m-shell) {
   display: grid;
   place-items: center;
   color: #ef4444;
-  background: #0a101e;
+  background: #ffffff;
 }
 .scan-laser {
   position: absolute;
@@ -3462,7 +3462,7 @@ body:has(.m-shell) {
   transition: stroke 200ms ease;
 }
 .scan-oval-path.state-ready {
-  stroke: #38bdf8;
+  stroke: #ffffff;
 }
 .scan-oval-path.state-scanning {
   stroke: #60a5fa;
@@ -3485,7 +3485,7 @@ body:has(.m-shell) {
   place-items: center;
   color: #ffffff;
   z-index: 4;
-  box-shadow: 0 0 0 3px #0a101e;
+  box-shadow: 0 0 0 3px #ffffff;
   animation: scanBadgeIn 180ms ease-out both;
 }
 @keyframes scanBadgeIn {
@@ -3506,32 +3506,33 @@ body:has(.m-shell) {
 }
 .scan-status-text {
   margin: 28px 0 0;
-  min-height: 24px;
+  min-height: 28px;
   max-width: 320px;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
   text-align: center;
+  letter-spacing: -0.01em;
   transition: color 200ms ease;
 }
 .scan-status-text.state-ready {
-  color: #ffffff;
+  color: #0f172a;
 }
 .scan-status-text.state-scanning {
-  color: #60a5fa;
+  color: #2563eb;
 }
 .scan-status-text.state-success {
-  color: #34d399;
+  color: #059669;
 }
 .scan-status-text.state-error {
-  color: #f87171;
+  color: #ef4444;
 }
 .scan-progress-wrap {
-  width: 160px;
+  width: 180px;
   height: 4px;
   margin-top: 14px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.1);
+  background: #e2e8f0;
   overflow: hidden;
   flex: none;
 }
