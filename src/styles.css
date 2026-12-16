@@ -2906,3 +2906,142 @@ body:has(.m-shell) {
 .stat { gap: 2px; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .admin-content { padding: 24px; }
+
+/* Pemindaian wajah: halaman putih terang dengan kamera bulat dan panduan oval. */
+.scan-screen.scan-light {
+  background: #ffffff;
+  color: #0f172a;
+  padding: env(safe-area-inset-top) 24px calc(20px + env(safe-area-inset-bottom));
+  align-items: stretch;
+  overflow: hidden;
+}
+.scan-light-head {
+  display: flex;
+  align-items: center;
+  padding-top: 10px;
+  flex: none;
+}
+.scan-close {
+  width: 40px;
+  height: 40px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #0f172a;
+  display: grid;
+  place-items: center;
+}
+.scan-close:active {
+  background: #f1f5f9;
+}
+.scan-circle-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0;
+}
+.scan-circle {
+  position: relative;
+  width: min(78vw, 340px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #555555;
+  flex: none;
+}
+.scan-video-circle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+  background: #555555;
+}
+.scan-circle-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(85, 85, 85, 0.55);
+}
+.scan-oval {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.scan-oval-path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  stroke-dasharray: 2.4 2.4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.95;
+  transition: stroke 0.18s ease, opacity 0.18s ease;
+}
+.scan-oval-path.is-detected {
+  opacity: 1;
+}
+.scan-oval-path.is-ok {
+  stroke: #22c55e;
+}
+.scan-title {
+  margin: 6px 0 0;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: #0f172a;
+}
+.scan-subtitle {
+  margin: 8px 0 0;
+  min-height: 34px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #64748b;
+  text-align: center;
+}
+.scan-meter {
+  width: min(70vw, 260px);
+  height: 4px;
+  margin: 14px auto 0;
+  border-radius: 2px;
+  background: #e2e8f0;
+  overflow: hidden;
+  flex: none;
+}
+.scan-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #2563eb;
+  transition: width 0.15s ease;
+}
+.scan-meter-note {
+  margin: 7px 0 0;
+  font-size: 10.5px;
+  color: #94a3b8;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Halaman hasil scan tetap putih agar terang dan konsisten. */
+.scan-screen.scan-light-result {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --ink: #0f172a;
+  --sec: #475569;
+  --mut: #64748b;
+  --line: #e2e8f0;
+  --slate: #f1f5f9;
+  background: #ffffff;
+  color: #0f172a;
+}
