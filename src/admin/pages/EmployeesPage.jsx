@@ -38,7 +38,7 @@ export default function EmployeesPage({ users, stats, deviceCount, loading, sear
             </div>
           ) : (
             <table className="table">
-              <thead><tr><th>Karyawan</th><th>NIP</th><th>Jabatan / departemen</th><th>Jenis akun</th><th>Wajah</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
+              <thead><tr><th>Karyawan</th><th>NIP</th><th>Jabatan / departemen</th><th>Jenis akun</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
               <tbody>
                 {users.map((u, idx) => (
                   <tr key={u.id}>
@@ -46,7 +46,6 @@ export default function EmployeesPage({ users, stats, deviceCount, loading, sear
                     <td className="num">{u.nip || '—'}</td>
                     <td><div className="emp-sub"><strong>{u.position || '—'}</strong><span>{u.department || '—'}</span></div></td>
                     <td><span className={`badge ${u.role === 'petugas' ? 'wfa' : 'leave'}`}>{u.role === 'petugas' ? 'Petugas Absen' : 'Personal'}</span></td>
-                    <td>{u.hasFace ? <span className="badge ok">Terdaftar · {u.faceCount}</span> : <span className="badge no">Belum</span>}</td>
                     <td>
                       <div className="row-actions">
                         <button type="button" className="btn sm ghost" onClick={() => onFace(u)} title="Daftarkan / perbarui wajah"><Icon name="camera" size={13} />{u.hasFace ? 'Perbarui Wajah' : 'Daftarkan Wajah'}</button>
