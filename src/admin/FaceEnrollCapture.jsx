@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import {
   ENROLL_ANGLES,
+  ENROLL_SAMPLES_PER_ANGLE,
+  averageDescriptors,
   cameraErrorMessage,
   captureSnapshot,
+  checkEnrollPose,
   detectFace,
   loadFaceModels,
   openCamera,
@@ -14,6 +17,7 @@ export default function FaceEnrollCapture({ onReady }) {
   const [phase, setPhase] = useState('starting'); // starting | scanning | complete | error
   const [status, setStatus] = useState('Menyiapkan model pengenalan wajah...');
   const [detected, setDetected] = useState(false);
+  const [poseOk, setPoseOk] = useState(false);
   const [step, setStep] = useState(0);
   const [captures, setCaptures] = useState([]);
   const [errorMsg, setErrorMsg] = useState('');
@@ -27,6 +31,7 @@ export default function FaceEnrollCapture({ onReady }) {
   const stableRef = useRef(0);
   const stepRef = useRef(0);
   const capturesRef = useRef([]);
+  const samplesRef = useRef([]);
   const cooldownRef = useRef(0);
 
   useEffect(() => {
@@ -36,10 +41,12 @@ export default function FaceEnrollCapture({ onReady }) {
     stableRef.current = 0;
     stepRef.current = 0;
     capturesRef.current = [];
+    samplesRef.current = [];
     cooldownRef.current = 0;
     setStep(0);
     setCaptures([]);
     setDetected(false);
+    setPoseOk(false);
     setPhase('starting');
     setStatus('Menyiapkan model pengenalan wajah...');
     setErrorMsg('');
@@ -61,24 +68,41 @@ export default function FaceEnrollCapture({ onReady }) {
         if (!runRef.current || cancelled) return;
         if (det && det.descriptor) {
           setDetected(true);
+          const angle = ENROLL_ANGLES[stepRef.current];
+          const pose = checkEnrollPose(det, angle?.key);
           if (Date.now() < cooldownRef.current) {
+            stableRef.current = 0;
+            samplesRef.current = [];
+            setPoseOk(false);
             setStatus('Sampel tersimpan — siapkan posisi berikutnya...');
+          } else if (!pose.ok) {
+            stableRef.current = 0;
+            samplesRef.current = [];
+            setPoseOk(false);
+            setStatus(pose.guide);
           } else {
+            setPoseOk(true);
+            samplesRef.current.push(Array.from(det.descriptor));
             stableRef.current += 1;
-            setStatus('Wajah terdeteksi — tahan posisi...');
-            if (stableRef.current >= 3) {
+            setStatus(
+              `Wajah ${angle.label.toLowerCase()} terdeteksi — tahan posisi (${stableRef.current}/${ENROLL_SAMPLES_PER_ANGLE})...`
+            );
+            if (stableRef.current >= ENROLL_SAMPLES_PER_ANGLE) {
+              const descriptor = averageDescriptors(samplesRef.current) || Array.from(det.descriptor);
               const snapshot = captureSnapshot(video, 240);
               const nextCaptures = [
                 ...capturesRef.current,
                 {
-                  descriptor: Array.from(det.descriptor),
+                  descriptor,
                   snapshot,
-                  angle: ENROLL_ANGLES[stepRef.current]?.key || `s${stepRef.current}`,
+                  angle: angle?.key || `s${stepRef.current}`,
                 },
               ];
               capturesRef.current = nextCaptures;
               setCaptures(nextCaptures);
               stableRef.current = 0;
+              samplesRef.current = [];
+              setPoseOk(false);
               cooldownRef.current = Date.now() + 1100;
               stepRef.current += 1;
               if (stepRef.current >= ENROLL_ANGLES.length) {
@@ -94,7 +118,9 @@ export default function FaceEnrollCapture({ onReady }) {
           }
         } else {
           setDetected(false);
+          setPoseOk(false);
           stableRef.current = 0;
+          samplesRef.current = [];
           if (Date.now() >= cooldownRef.current) setStatus('Posisikan wajah di dalam bingkai');
         }
       } catch (err) {
@@ -164,8 +190,8 @@ export default function FaceEnrollCapture({ onReady }) {
             <Icon name="check" size={18} />
           </span>
           <div>
-            <strong>3 sampel wajah berhasil diambil</strong>
-            <p>Wajah siap dipakai untuk verifikasi absensi.</p>
+            <strong>3 sudut wajah berhasil diambil</strong>
+            <p>Tiap sudut dirata-rata dari {ENROLL_SAMPLES_PER_ANGLE} bingkai — siap dipakai untuk verifikasi absensi.</p>
           </div>
         </div>
         <div className="enroll-thumbs">
@@ -203,7 +229,7 @@ export default function FaceEnrollCapture({ onReady }) {
 
   return (
     <div className="enroll-box">
-      <div className={`enroll-camera ${detected ? 'is-detected' : ''}`}>
+      <div className={`enroll-camera ${poseOk ? 'is-detected' : ''}`}>
         <video ref={videoRef} className="enroll-video" autoPlay playsInline muted />
         {phase === 'starting' && (
           <div className="enroll-loading">
@@ -233,12 +259,12 @@ export default function FaceEnrollCapture({ onReady }) {
             <strong>{angle.label}</strong>
             <span>{angle.hint} · wajah ditangkap otomatis</span>
           </div>
-          <span className={`pill sm ${detected ? 'success' : 'neutral-pill'}`}>
-            {detected ? 'Wajah terdeteksi' : 'Menunggu wajah'}
+          <span className={`pill sm ${poseOk ? 'success' : 'neutral-pill'}`}>
+            {poseOk ? 'Arah wajah sesuai' : detected ? 'Sesuaikan arah wajah' : 'Menunggu wajah'}
           </span>
         </div>
         <p className="enroll-status">
-          <span className={`status-dot ${detected ? 'on' : ''}`} />
+          <span className={`status-dot ${poseOk ? 'on' : ''}`} />
           {status}
         </p>
         <div className="enroll-thumbs small">

@@ -1,11 +1,21 @@
 import * as faceapi from '@vladmandic/face-api';
 
-export const MATCH_THRESHOLD = 0.55;
+export const MATCH_SCORE_THRESHOLD = 90;
+export const GOOD_FRAMES_REQUIRED = 3;
 export const ENROLL_ANGLES = [
   { key: 'front', label: 'Hadap depan', hint: 'Lihat lurus ke kamera' },
   { key: 'left', label: 'Hadap kiri', hint: 'Tolehkan wajah sedikit ke kiri' },
   { key: 'right', label: 'Hadap kanan', hint: 'Tolehkan wajah sedikit ke kanan' },
 ];
+
+// Tiap sudut dikumpulkan dari beberapa bingkai berurutan lalu dirata-rata,
+// supaya descriptor pendaftaran lebih detail dan stabil.
+export const ENROLL_SAMPLES_PER_ANGLE = 8;
+// Batas yaw ternormalisasi (offset hidung terhadap jarak antar mata).
+// yaw > 0 berarti hidung bergeser ke kanan citra, yaitu wajah menoleh
+// ke kiri pengguna (kamera depan tidak di-mirror pada frame mentah).
+export const ENROLL_FRONT_YAW_MAX = 0.1;
+export const ENROLL_SIDE_YAW_MIN = 0.12;
 
 let modelsPromise = null;
 
@@ -24,7 +34,7 @@ export function loadFaceModels() {
 }
 
 function detectorOptions() {
-  return new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+  return new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
 }
 
 export async function detectFace(videoOrCanvas) {
@@ -43,20 +53,105 @@ export function euclideanDistance(a, b) {
   return Math.sqrt(sum);
 }
 
-export function scoreFromDistance(distance) {
-  return Math.max(0, Math.min(100, Math.round((1 - distance) * 100)));
+export function scoreFromSimilarity(similarity) {
+  return Math.max(0, Math.min(100, Math.round(similarity * 100)));
+}
+
+export function cosineSimilarity(a, b) {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  if (!normA || !normB) return -1;
+  return dot / Math.sqrt(normA * normB);
 }
 
 export function bestMatchForUser(descriptor, faceDescriptors) {
   if (!Array.isArray(faceDescriptors) || faceDescriptors.length === 0) return null;
-  let best = Infinity;
+  let best = null;
   for (const stored of faceDescriptors) {
     if (!Array.isArray(stored) || stored.length !== 128) continue;
-    const d = euclideanDistance(descriptor, stored);
-    if (d < best) best = d;
+    const distance = euclideanDistance(descriptor, stored);
+    const similarity = cosineSimilarity(descriptor, stored);
+    const score = scoreFromSimilarity(similarity);
+    if (!best || similarity > best.similarity) {
+      best = { distance, similarity, score };
+    }
   }
-  if (!Number.isFinite(best)) return null;
-  return { distance: best, score: scoreFromDistance(best) };
+  return best;
+}
+
+export function identifyBestMatch(descriptor, users) {
+  let top = null;
+  for (const candidate of users || []) {
+    const match = bestMatchForUser(descriptor, candidate.faceDescriptors || []);
+    if (match && (!top || match.similarity > top.similarity)) {
+      top = { ...match, username: candidate.username, name: candidate.name };
+    }
+  }
+  return top;
+}
+
+function avgPoints(points) {
+  let x = 0;
+  let y = 0;
+  for (const p of points) {
+    x += p.x;
+    y += p.y;
+  }
+  return { x: x / points.length, y: y / points.length };
+}
+
+// Perkiraan arah hadap dari landmark 68 titik: posisi ujung hidung
+// relatif terhadap titik tengah kedua mata, dinormalisasi jarak mata.
+export function estimateHeadPose(detection) {
+  try {
+    const landmarks = detection?.landmarks;
+    if (!landmarks) return null;
+    const eyeLeft = avgPoints(landmarks.getLeftEye());
+    const eyeRight = avgPoints(landmarks.getRightEye());
+    const nose = landmarks.getNose();
+    const tip = nose[3] || nose[Math.floor(nose.length / 2)];
+    const eyeDist = Math.hypot(eyeRight.x - eyeLeft.x, eyeRight.y - eyeLeft.y);
+    if (!eyeDist || eyeDist < 20) return null;
+    const midX = (eyeLeft.x + eyeRight.x) / 2;
+    return { yaw: (tip.x - midX) / eyeDist, eyeDist };
+  } catch {
+    return null;
+  }
+}
+
+// Pastikan arah wajah sesuai instruksi sudut pendaftaran.
+// Wajah depan tidak lolos untuk instruksi kiri/kanan, dan sebaliknya.
+export function checkEnrollPose(detection, angleKey) {
+  const pose = estimateHeadPose(detection);
+  if (!pose) return { ok: false, yaw: 0, guide: 'Posisikan wajah di dalam bingkai' };
+  const { yaw } = pose;
+  if (angleKey === 'left') {
+    if (yaw >= ENROLL_SIDE_YAW_MIN) return { ok: true, yaw, guide: '' };
+    return { ok: false, yaw, guide: 'Tolehkan wajah sedikit ke kiri' };
+  }
+  if (angleKey === 'right') {
+    if (yaw <= -ENROLL_SIDE_YAW_MIN) return { ok: true, yaw, guide: '' };
+    return { ok: false, yaw, guide: 'Tolehkan wajah sedikit ke kanan' };
+  }
+  if (Math.abs(yaw) <= ENROLL_FRONT_YAW_MAX) return { ok: true, yaw, guide: '' };
+  return { ok: false, yaw, guide: 'Luruskan wajah menghadap kamera' };
+}
+
+export function averageDescriptors(list) {
+  const valid = (list || []).filter((d) => Array.isArray(d) && d.length === 128);
+  if (valid.length === 0) return null;
+  const out = new Array(128).fill(0);
+  for (const d of valid) {
+    for (let i = 0; i < 128; i++) out[i] += d[i];
+  }
+  for (let i = 0; i < 128; i++) out[i] /= valid.length;
+  return out;
 }
 
 export async function openCamera(videoEl, facingMode = 'user') {
@@ -69,8 +164,8 @@ export async function openCamera(videoEl, facingMode = 'user') {
     audio: false,
     video: {
       facingMode: { ideal: facingMode },
-      width: { ideal: 640 },
-      height: { ideal: 480 },
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
     },
   });
   videoEl.srcObject = stream;
