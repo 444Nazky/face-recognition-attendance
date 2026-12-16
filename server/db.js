@@ -36,10 +36,17 @@ db.exec(`
     timestamp TEXT NOT NULL,
     match_score REAL,
     device TEXT DEFAULT '',
+    photo TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(date);
   CREATE INDEX IF NOT EXISTS idx_attendance_username ON attendance(username);
 `);
+
+// Migrasi database lama: simpan foto selfie wajah yang terverifikasi saat absensi.
+const attendanceColumns = db.prepare('PRAGMA table_info(attendance)').all();
+if (!attendanceColumns.some((column) => column.name === 'photo')) {
+  db.exec("ALTER TABLE attendance ADD COLUMN photo TEXT NOT NULL DEFAULT ''");
+}
 
 export default db;

@@ -65,7 +65,7 @@ const DEFAULT_SETTINGS = {
   deviceBinding: true,
   fakeGpsDetection: true,
   livenessDetection: true,
-  selfieProof: false,
+  selfieProof: true,
 };
 
 export function getLocations() {

@@ -129,6 +129,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         timestamp: now.toISOString(),
         matchScore: match.score,
         distance: Number(match.distance.toFixed(3)),
+        photo: snapshot || '',
         pending: true,
       };
       setResult({ record, snapshot, match, synced: false });

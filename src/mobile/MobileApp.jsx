@@ -453,6 +453,7 @@ export default function MobileApp() {
             date: rec.date,
             timestamp: rec.timestamp,
             matchScore: rec.matchScore,
+            photo: rec.photo || '',
           });
           pushed += 1;
           setRecords((prev) => {
@@ -505,6 +506,7 @@ export default function MobileApp() {
         date: record.date,
         timestamp: record.timestamp,
         matchScore: record.matchScore,
+        photo: record.photo || '',
       });
       setRecords((prev) => {
         const next = prev.map((r) => (r.id === record.id ? { ...r, pending: false } : r));

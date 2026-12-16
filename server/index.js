@@ -308,15 +308,25 @@ app.get('/api/attendance', (req, res) => {
       timestamp: r.timestamp,
       matchScore: r.match_score,
       device: r.device,
+      photo: r.photo || '',
     })),
   });
 });
 
 app.post('/api/attendance', (req, res) => {
   try {
-    const { username, type, date, timestamp: ts, matchScore = null, device = '' } = req.body || {};
+    const { username, type, date, timestamp: ts, matchScore = null, device = '', photo: rawPhoto = '' } = req.body || {};
     if (!username) return res.status(422).json({ error: 'Username wajib diisi' });
     if (!['in', 'out'].includes(type)) return res.status(422).json({ error: 'Tipe absensi tidak valid' });
+    const photo = typeof rawPhoto === 'string' ? rawPhoto.trim() : '';
+    if (photo) {
+      if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo)) {
+        return res.status(422).json({ error: 'Format foto wajah absensi tidak valid' });
+      }
+      if (photo.length > 600000) {
+        return res.status(422).json({ error: 'Foto wajah absensi terlalu besar' });
+      }
+    }
     const user = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username).trim().toLowerCase());
     if (!user) return res.status(404).json({ error: 'Pengguna tidak ditemukan di server' });
     const now = timestamp();
@@ -325,10 +335,10 @@ app.post('/api/attendance', (req, res) => {
 
     const info = db
       .prepare(
-        `INSERT INTO attendance (user_id, username, name, type, date, timestamp, match_score, device, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO attendance (user_id, username, name, type, date, timestamp, match_score, device, photo, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(user.id, user.username, user.name, type, recordDate, recordTs, matchScore, String(device || ''), now);
+      .run(user.id, user.username, user.name, type, recordDate, recordTs, matchScore, String(device || ''), photo, now);
 
     res.status(201).json({
       attendance: {
@@ -340,6 +350,8 @@ app.post('/api/attendance', (req, res) => {
         date: recordDate,
         timestamp: recordTs,
         matchScore,
+        device: String(device || ''),
+        photo,
       },
     });
   } catch (err) {

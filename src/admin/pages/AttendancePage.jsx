@@ -130,6 +130,23 @@ export default function AttendancePage({ users, attendance, onReload }) {
               <button className="icon-btn" type="button" onClick={() => setDetail(null)} aria-label="Tutup"><Icon name="x" size={16} /></button>
             </div>
             <div className="modal-body">
+              {detail.photo ? (
+                <div className="attendance-face">
+                  <img src={detail.photo} alt={`Wajah terverifikasi ${detail.name}`} />
+                  <div>
+                    <strong>Wajah terverifikasi</strong>
+                    <span>Foto wajah yang dipakai saat absensi berhasil diverifikasi.</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="attendance-face empty">
+                  <Icon name="camera" size={20} />
+                  <div>
+                    <strong>Foto wajah tidak tersedia</strong>
+                    <span>Record absensi ini dibuat sebelum foto verifikasi disimpan.</span>
+                  </div>
+                </div>
+              )}
               <div className="status-row"><span>Jenis</span><span className="num">{detail.type === 'in' ? 'Masuk' : 'Pulang'}</span></div>
               <div className="status-row"><span>Tanggal</span><span className="num">{detail.date}</span></div>
               <div className="status-row"><span>Waktu</span><span className="num">{formatTime(detail.timestamp)}</span></div>
