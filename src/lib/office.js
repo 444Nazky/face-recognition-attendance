@@ -1,6 +1,5 @@
 const LS = {
   locations: 'absensi.locations',
-  shifts: 'absensi.shifts',
   settings: 'absensi.settings',
 };
 
@@ -52,13 +51,6 @@ const DEFAULT_LOCATIONS = [
   },
 ];
 
-const DEFAULT_SHIFTS = [
-  { id: 'reguler', name: 'Reguler', start: '08:00', end: '17:00', tolerance: 15 },
-  { id: 'pagi', name: 'Pagi', start: '06:00', end: '14:00', tolerance: 10 },
-  { id: 'siang', name: 'Siang', start: '14:00', end: '22:00', tolerance: 10 },
-  { id: 'malam', name: 'Malam', start: '22:00', end: '06:00', tolerance: 10 },
-];
-
 const DEFAULT_SETTINGS = {
   toleranceMinutes: 15,
   shiftStart: '08:00',
@@ -79,20 +71,6 @@ export function getLocations() {
 
 export function saveLocations(list) {
   write(LS.locations, list);
-  return list;
-}
-
-export function getShifts() {
-  const list = read(LS.shifts, null);
-  if (!Array.isArray(list)) {
-    write(LS.shifts, DEFAULT_SHIFTS);
-    return DEFAULT_SHIFTS;
-  }
-  return list;
-}
-
-export function saveShifts(list) {
-  write(LS.shifts, list);
   return list;
 }
 

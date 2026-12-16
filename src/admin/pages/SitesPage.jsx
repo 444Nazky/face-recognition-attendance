@@ -1,13 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import OfflineMapPreview from '../components/OfflineMapPreview.jsx';
 import {
   getLocations,
-  getShifts,
   isValidCoord,
   parseGmapsUrl,
   saveLocations,
-  saveShifts,
   uid,
 } from '../../lib/office.js';
 
@@ -100,7 +98,6 @@ function SiteModal({ initial, onClose, onSave }) {
 
 export default function SitesPage({ userCount, notify }) {
   const [locations, setLocations] = useState(getLocations);
-  const [shifts, setShifts] = useState(getShifts);
   const [modal, setModal] = useState(null); // {mode:'create'} | {mode:'edit', site}
   const [radiusDraft, setRadiusDraft] = useState(null);
 
@@ -145,7 +142,7 @@ export default function SitesPage({ userCount, notify }) {
 
   return (
     <>
-      <div className="geo-grid">
+      <div>
         <div className="card card-pad panel">
           <h3>Lokasi &amp; geofence</h3>
           <p className="panel-sub">{locations.length} titik operasional · {userCount} karyawan terdaftar</p>
@@ -180,27 +177,6 @@ export default function SitesPage({ userCount, notify }) {
             ))}
           </div>
           <button type="button" className="btn primary" style={{ marginTop: 12 }} onClick={() => setModal({ mode: 'create' })}><Icon name="plus" size={14} /> Tambah Lokasi</button>
-        </div>
-
-        <div className="card card-pad panel">
-          <h3>Shift kerja</h3>
-          <p className="panel-sub">Jadwal dan toleransi keterlambatan</p>
-          <div className="table-wrap" style={{ marginTop: 12 }}>
-            <table className="table">
-              <thead><tr><th>Shift</th><th>Masuk</th><th>Pulang</th><th>Toleransi</th></tr></thead>
-              <tbody>
-                {shifts.map((s) => (
-                  <tr key={s.id}>
-                    <td><strong>{s.name}</strong></td>
-                    <td className="num">{s.start}</td>
-                    <td className="num">{s.end}</td>
-                    <td className="num">{s.tolerance} mnt</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="panel-sub" style={{ marginTop: 12 }}>Penetapan shift per karyawan menyusul setelah kolom shift tersedia di data karyawan.</p>
         </div>
       </div>
 

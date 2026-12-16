@@ -281,7 +281,7 @@ const NAV = [
   { key: 'overview', label: 'Ringkasan', icon: 'home', section: 'Utama' },
   { key: 'attendance', label: 'Kehadiran', icon: 'clock', section: 'Utama' },
   { key: 'employees', label: 'Karyawan', icon: 'users', section: 'Manajemen' },
-  { key: 'sites', label: 'Shift & Lokasi', icon: 'pin', section: 'Manajemen' },
+  { key: 'sites', label: 'Lokasi', icon: 'pin', section: 'Manajemen' },
   { key: 'recap', label: 'Rekap & Ekspor', icon: 'download', section: 'Laporan' },
   { key: 'settings', label: 'Pengaturan', icon: 'settings', section: 'Sistem' },
 ];
@@ -290,7 +290,7 @@ const TITLES = {
   overview: ['Ringkasan', 'Kehadiran hari ini dan aktivitas terbaru di seluruh operasional'],
   attendance: ['Kehadiran', 'Log absen masuk & pulang dari aplikasi mobile'],
   employees: ['Karyawan', 'Master data karyawan dan pendaftaran wajah'],
-  sites: ['Shift & Lokasi', 'Jadwal shift kerja dan titik geofence operasional'],
+  sites: ['Lokasi', 'Titik geofence operasional'],
   recap: ['Rekap & Ekspor', 'Rekapitulasi bulanan dan unduhan payroll'],
   settings: ['Pengaturan', 'Endpoint API dan kebijakan keamanan absensi'],
 };
