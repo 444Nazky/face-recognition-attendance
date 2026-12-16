@@ -6,8 +6,10 @@ services:
     restart: unless-stopped
     ports:
       - "8081:8081"
+      - "8443:8443"
     environment:
       PORT: 8081
+      HTTPS_PORT: 8443
       HOST: 0.0.0.0
     volumes:
       - ./data:/app/data

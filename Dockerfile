@@ -14,5 +14,5 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY server ./server
 COPY --from=build /app/dist ./dist
-EXPOSE 8081
+EXPOSE 8081 8443
 CMD ["node", "server/index.js"]

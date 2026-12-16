@@ -17,9 +17,10 @@ npm start
 ```
 
 - Mobile: `http://localhost:8081/` (tampilan mobile-first; di desktop tampil dalam bingkai ponsel)
-- Admin: `http://localhost:8081/admin`
+- Admin: `http://localhost:8081/admin` (otomatis diarahkan ke `https://localhost:8443/admin` untuk kamera)
 - API: `http://localhost:8081/api/health`
-- Ganti port: `PORT=8081 npm start`
+- HTTPS kamera: `https://localhost:8443` (sertifikat self-signed dibuat otomatis di `data/certs/`)
+- Ganti port: `PORT=8081 HTTPS_PORT=8443 npm start`
 - Database SQLite otomatis dibuat di `data/absensi.db`. Hapus file itu untuk reset semua data.
 
 ### Demo Web Tanpa HP (kamera laptop)
@@ -36,7 +37,7 @@ Buka `http://localhost:5173/` — tampil dalam bingkai ponsel dan tombol scan wa
 
 Jalankan server di Ubuntu `192.168.1.123` (port 8081, container/host Node 22+), lalu buka `http://192.168.1.123:8081/`. Endpoint default mobile otomatis `http://192.168.1.123:8081/api` dan tetap bisa diubah di halaman **Server**.
 
-**Penting soal kamera:** browser HP hanya mengizinkan kamera (`getUserMedia`) pada **HTTPS** atau **localhost**. Untuk HP inventaris, gunakan aplikasi Android hasil bungkus **Capacitor** (lihat bagian di bawah): WebView-nya memakai origin aman `https://localhost`, jadi kamera dalam aplikasi tetap bisa dibuka meski server LAN memakai HTTP. Jika membuka lewat browser HP `http://192.168.1.123:8081` biasa, kamera akan diblokir browser (aplikasi menampilkan pesan error yang jelas).
+**Penting soal kamera:** browser HP hanya mengizinkan kamera (`getUserMedia`) pada **HTTPS** atau **localhost**. Untuk HP inventaris, gunakan aplikasi Android hasil bungkus **Capacitor** (lihat bagian di bawah): WebView-nya memakai origin aman `https://localhost`, jadi kamera dalam aplikasi tetap bisa dibuka meski server LAN memakai HTTP. Untuk dashboard admin di browser, akses `/admin` otomatis dialihkan ke HTTPS port `8443` (terima peringatan sertifikat self-signed sekali saja). Jika membuka halaman mobile lewat browser HP `http://192.168.1.123:8081` biasa, kamera akan diblokir browser (aplikasi menampilkan pesan error yang jelas).
 
 ## Aplikasi Android (Capacitor)
 
@@ -65,9 +66,12 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 Aplikasi sudah berjalan di `nazky@192.168.1.123` pada port `8081` sebagai container Docker Compose (`absensi-face-app`, image `absensi-face-recognition:latest`) dengan volume data persisten `data/absensi.db` dan folder rilis `release/`.
 
 - Mobile web: `http://192.168.1.123:8081/`
-- Admin dashboard: `http://192.168.1.123:8081/admin`
+- Admin dashboard: `http://192.168.1.123:8081/admin` (otomatis diarahkan ke `https://192.168.1.123:8443/admin` agar kamera bisa dibuka)
 - Health API: `http://192.168.1.123:8081/api/health`
+
 - Unduh APK: `http://192.168.1.123:8081/release/absensi-karyamas-0.1.0.apk`
+
+**Kamera admin lewat HTTPS self-signed:** saat pertama membuka `https://192.168.1.123:8443/admin`, Chrome menampilkan peringatan *Your connection is not private* / *Not secure*. Klik **Advanced** → **Proceed to 192.168.1.123 (unsafe)**, lalu izinkan kamera saat diminta. Peringatan ini hanya muncul sekali per browser. Sertifikat (SAN `192.168.1.123`, `localhost`, `ubuntu.local`, dan IP LAN lain) dibuat otomatis di `data/certs/` dan tidak ikut git. Port `8081` tetap HTTP untuk API mobile/APK dan unduhan APK; HTTPS hanya tambahan di port `8443`.
 
 Server memakai clone git di `~/absensi-face-recognition` (bukan rsync). Update/deploy dari komputer dev:
 

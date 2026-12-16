@@ -1,8 +1,11 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import https from 'node:https';
+import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import selfsigned from 'selfsigned';
 import db from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -11,6 +14,11 @@ const distDir = path.join(rootDir, 'dist');
 const app = express();
 const PORT = Number(process.env.PORT || 8081);
 const HOST = process.env.HOST || '0.0.0.0';
+// Browser hanya mengizinkan kamera di secure context; HTTPS dipakai untuk dashboard admin.
+const HTTPS_PORT = Number(process.env.HTTPS_PORT || 8443);
+const HTTPS_ENABLED =
+  !['0', 'false', 'off'].includes(String(process.env.HTTPS_ENABLED ?? '1').toLowerCase()) && HTTPS_PORT > 0;
+let httpsAvailable = false;
 
 app.use(express.json({ limit: '15mb' }));
 
@@ -22,6 +30,60 @@ app.use('/api', (req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });
+
+// Alihkan dashboard admin HTTP ke HTTPS agar getUserMedia (kamera) diizinkan browser.
+app.use((req, res, next) => {
+  if (!httpsAvailable || req.secure) return next();
+  if (req.path === '/admin' || req.path.startsWith('/admin/')) {
+    const hostHeader = String(req.headers.host || '');
+    const hostname = hostHeader.startsWith('[')
+      ? hostHeader.slice(0, hostHeader.indexOf(']') + 1)
+      : hostHeader.split(':')[0] || 'localhost';
+    const portSuffix = HTTPS_PORT === 443 ? '' : `:${HTTPS_PORT}`;
+    return res.redirect(302, `https://${hostname}${portSuffix}${req.originalUrl}`);
+  }
+  next();
+});
+
+function tlsAltNames() {
+  const hosts = new Set(['localhost', 'ubuntu.local', os.hostname()].filter(Boolean));
+  const ips = new Set(['192.168.1.123', '127.0.0.1']);
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const info of list || []) {
+      if (info?.family === 'IPv4' && !info.internal) ips.add(info.address);
+    }
+  }
+  return [
+    ...[...hosts].map((value) => ({ type: 2, value })),
+    ...[...ips].map((ip) => ({ type: 7, ip })),
+  ];
+}
+
+async function ensureTlsCertificate() {
+  const certDir = process.env.TLS_CERT_DIR || path.join(rootDir, 'data', 'certs');
+  const keyPath = path.join(certDir, 'server.key');
+  const certPath = path.join(certDir, 'server.crt');
+  if (fs.existsSync(keyPath) && fs.existsSync(certPath)) {
+    return { key: fs.readFileSync(keyPath), cert: fs.readFileSync(certPath) };
+  }
+  fs.mkdirSync(certDir, { recursive: true });
+  const now = Date.now();
+  const pems = await selfsigned.generate([{ name: 'commonName', value: 'Absensi Karyamas' }], {
+    keySize: 2048,
+    algorithm: 'sha256',
+    notBeforeDate: new Date(now - 24 * 60 * 60 * 1000),
+    notAfterDate: new Date(now + 825 * 24 * 60 * 60 * 1000),
+    extensions: [
+      { name: 'basicConstraints', cA: false },
+      { name: 'keyUsage', digitalSignature: true, keyEncipherment: true },
+      { name: 'extKeyUsage', serverAuth: true },
+      { name: 'subjectAltName', altNames: tlsAltNames() },
+    ],
+  });
+  fs.writeFileSync(keyPath, pems.private, { mode: 0o600 });
+  fs.writeFileSync(certPath, pems.cert);
+  return { key: pems.private, cert: pems.cert };
+}
 
 function hashPassword(password, salt) {
   return crypto.createHash('sha256').update(`${salt}${password}`).digest('hex');
@@ -317,6 +379,27 @@ app.use((req, res) => {
   res.status(404).send('Not found');
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`Absensi server berjalan di http://${HOST}:${PORT}`);
-});
+async function start() {
+  if (HTTPS_ENABLED) {
+    try {
+      const creds = await ensureTlsCertificate();
+      const httpsServer = https.createServer(creds, app);
+      await new Promise((resolve, reject) => {
+        httpsServer.once('error', reject);
+        httpsServer.listen(HTTPS_PORT, HOST, () => {
+          httpsAvailable = true;
+          httpsServer.on('error', (err) => console.error(`HTTPS error: ${err.message}`));
+          resolve();
+        });
+      });
+      console.log(`Absensi HTTPS berjalan di https://${HOST}:${HTTPS_PORT}`);
+    } catch (err) {
+      console.error(`HTTPS gagal berjalan: ${err.message}`);
+    }
+  }
+  app.listen(PORT, HOST, () => {
+    console.log(`Absensi server berjalan di http://${HOST}:${PORT}`);
+  });
+}
+
+start();
