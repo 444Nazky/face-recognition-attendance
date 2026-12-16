@@ -847,6 +847,7 @@ export default function MobileApp() {
     return (
       <FaceScanOverlay
         user={currentUser}
+        users={syncData.users || []}
         mode={scanMode}
         endpoint={endpoint}
         onRecorded={handleRecorded}
