@@ -1,0 +1,353 @@
+/* Modal pendaftaran wajah: area kamera putih sebagai screen fill-light. */
+
+.enroll-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Kartu identitas karyawan ringkas */
+.enroll-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.enroll-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+
+.enroll-profile-info {
+  min-width: 0;
+}
+
+.enroll-profile-info strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.enroll-profile-info span {
+  display: block;
+  margin-top: 1px;
+  font-size: 10.5px;
+  color: var(--mut);
+}
+
+.enroll-counter {
+  margin-left: auto;
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.16);
+  color: #60a5fa;
+  white-space: nowrap;
+}
+
+.enroll-counter.is-done {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}
+
+.enroll-counter.sm {
+  font-size: 10px;
+  padding: 2px 8px;
+}
+
+/* Area fill-light putih bersih */
+.enroll-fill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 24px 22px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.enroll-circle {
+  position: relative;
+  width: 320px;
+  height: 320px;
+  max-width: 100%;
+  border: none;
+  outline: none;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: #f1f5f9;
+  flex: none;
+  transition: box-shadow 0.2s ease;
+}
+
+.enroll-circle.is-capturing {
+  box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.24);
+}
+
+.enroll-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+
+.enroll-mesh-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.enroll-oval-guide {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+  vector-effect: non-scaling-stroke;
+}
+
+.enroll-mesh {
+  filter: drop-shadow(0 0 2.5px rgba(16, 185, 129, 0.8));
+}
+
+.enroll-mesh-dot {
+  fill: #34d399;
+  stroke: #10b981;
+  stroke-width: 0.5;
+}
+
+.enroll-mesh.is-capturing .enroll-mesh-dot {
+  animation: enroll-mesh-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes enroll-mesh-pulse {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.enroll-circle-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  font-size: 11px;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+/* Instruksi arah kepala */
+.enroll-direction {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.enroll-direction .ic {
+  color: #059669;
+}
+
+.enroll-direction strong {
+  font-weight: 600;
+}
+
+.enroll-direction-track {
+  display: flex;
+  gap: 6px;
+  width: 220px;
+  max-width: 100%;
+}
+
+.enroll-direction-track i {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: #e2e8f0;
+  transition: background 0.2s ease;
+}
+
+.enroll-direction-track i.on {
+  background: #10b981;
+}
+
+.enroll-direction-sub {
+  margin: 0;
+  max-width: 360px;
+  text-align: center;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+/* Panel status & kontrol */
+.enroll-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #1e293b;
+  border-radius: 14px;
+  background: #0f172a;
+}
+
+.enroll-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.enroll-status {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+
+.enroll-bar {
+  height: 8px;
+  border-radius: 8px;
+  background: #1e293b;
+  overflow: hidden;
+}
+
+.enroll-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: #2563eb;
+  transition: width 0.15s linear, background 0.2s ease;
+}
+
+.enroll-bar.is-done i {
+  background: #10b981;
+}
+
+.enroll-done-label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #34d399;
+}
+
+.enroll-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.enroll-actions .btn {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 11.5px;
+}
+
+.btn.success {
+  background: #10b981;
+  color: #fff;
+}
+
+.btn.success:hover:not(:disabled) {
+  background: #059669;
+}
+
+.btn.success:disabled {
+  opacity: 0.5;
+}
+
+.enroll-hint {
+  margin: 0;
+  font-size: 10px;
+  color: var(--mut);
+  text-align: center;
+  line-height: 1.45;
+}
+
+/* Error kamera */
+.enroll-box.error-box {
+  align-items: center;
+  text-align: center;
+  padding: 26px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.enroll-error-ic {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--danger-soft);
+  color: var(--danger);
+  display: grid;
+  place-items: center;
+}
+
+.error-box strong {
+  font-size: 13px;
+}
+
+.error-box p {
+  margin: 0;
+  font-size: 11px;
+  color: var(--mut);
+  line-height: 1.5;
+  max-width: 380px;
+}
+
+.error-box .enroll-actions {
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .enroll-circle {
+    width: 275px;
+    height: 275px;
+  }
+
+  .enroll-fill {
+    padding: 22px 16px 18px;
+  }
+}

@@ -13,17 +13,6 @@ import { applyTheme, saveTheme } from '../lib/theme.js';
 import karyamasLogo from '../../assets/karyamasv.svg';
 import './corporate.css';
 
-function initials(name = '') {
-  return (
-    name
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase())
-      .join('') || '?'
-  );
-}
-
 function formatDate(iso) {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -42,7 +31,7 @@ function readSavedTheme() {
   } catch {
     // abaikan
   }
-  return 'light';
+  return 'dark';
 }
 
 function UserModal({ modal, onClose, onSaved, notify }) {
@@ -108,15 +97,16 @@ function UserModal({ modal, onClose, onSaved, notify }) {
     setStep('face');
   }
 
-  const title = faceOnly
-    ? `Pendaftaran Wajah · ${existing?.name}`
-    : editing
-      ? `Edit Karyawan · ${existing?.name}`
-      : 'Tambah Karyawan Baru';
+  const title =
+    step === 'face'
+      ? `Pendaftaran Wajah • ${existing?.name || form.name || 'Karyawan Baru'}`
+      : editing
+        ? `Edit Karyawan · ${existing?.name}`
+        : 'Tambah Karyawan Baru';
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !saving && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true">
+      <div className={`modal${step === 'face' ? ' modal-narrow modal-enroll' : ''}`} role="dialog" aria-modal="true">
         <div className="modal-head">
           <div>
             <h3>{title}</h3>
@@ -180,16 +170,8 @@ function UserModal({ modal, onClose, onSaved, notify }) {
 
           {step === 'face' && (
             <div className="face-step">
-              {faceOnly && (
-                <div className="face-user-bar">
-                  <span className="av">{initials(existing?.name)}</span>
-                  <div>
-                    <strong>{existing?.name}</strong>
-                    <span>@{existing?.username}</span>
-                  </div>
-                </div>
-              )}
               <FaceEnrollCapture
+                profile={{ name: existing?.name || form.name, username: existing?.username || '' }}
                 onReady={({ descriptors, avatar }) => saveUser({ faceDescriptors: descriptors, avatar })}
               />
               {errorMsg && <p className="form-error">{errorMsg}</p>}
@@ -317,7 +299,7 @@ export default function AdminApp() {
           <img className="brand-logo" src={karyamasLogo} alt="Logo Karyamas" />
           <div>
             <strong>Absensi</strong>
-            <span>Karyamas Plantation</span>
+            <span>Dashboard Admin</span>
           </div>
         </div>
 
@@ -343,7 +325,7 @@ export default function AdminApp() {
               <span className="av">AD</span>
               <div>
                 <strong>Admin HR</strong>
-                <span>admin@karyamas.co.id</span>
+                <span>admin@kantor.local</span>
               </div>
             </div>
             <button type="button" className="btn ghost sm logout-btn" onClick={handleLogout}>
@@ -360,6 +342,12 @@ export default function AdminApp() {
             <h1>{title}</h1>
             <p>{subtitle}</p>
           </div>
+          {tab === 'employees' && (
+            <button className="btn primary top-action" type="button" onClick={() => setModal({ type: 'create' })}>
+              <Icon name="plus" size={15} />
+              Tambah Karyawan
+            </button>
+          )}
           <div className="top-right">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <span className="date-chip">
@@ -382,7 +370,6 @@ export default function AdminApp() {
               loading={loading}
               search={search}
               onSearch={setSearch}
-              onAdd={() => setModal({ type: 'create' })}
               onFace={(user) => setModal({ type: 'face', user })}
               onEdit={(user) => setModal({ type: 'edit', user })}
               onDelete={handleDelete}

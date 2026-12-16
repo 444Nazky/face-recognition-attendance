@@ -1,11 +1,32 @@
 /* Corporate office theme: sidebar navy selalu gelap, konten full-width. */
 
+/* Palet Dark Slate Navy untuk dashboard admin (mobile tidak terpengaruh). */
+:root[data-theme='dark'] .admin-app {
+  --bg: #080d19;
+  --canvas: #080d19;
+  --surface: #0f172a;
+  --line: #1e293b;
+  --ink: #f8fafc;
+  --sec: #94a3b8;
+  --mut: #64748b;
+  --slate: #111c30;
+  --track: #1e293b;
+  --thumb: #1e293b;
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --primary-soft: rgba(37, 99, 235, 0.16);
+  --primary-text: #60a5fa;
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --success-ink: #34d399;
+}
+
 .admin-app {
   background: var(--bg);
 }
 
 .admin-app .admin-sidebar {
-  background: #0f172a;
+  background: #0a101e;
   border-right: 1px solid #1e293b;
   color: #e2e8f0;
 }
@@ -30,9 +51,10 @@
 
 .admin-sidebar .nav-label {
   color: #64748b;
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: 600;
   padding: 20px 10px 6px;
 }
 
@@ -94,6 +116,95 @@
   background: transparent;
   border-bottom: 0;
   box-shadow: none;
+}
+
+.admin-app .top-action {
+  margin-left: 20px;
+  flex: none;
+}
+
+/* Toolbar tabel karyawan */
+.admin-app .emp-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-app .emp-toolbar .control {
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+}
+
+.admin-app .emp-face-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+
+/* Kartu KPI karyawan */
+.admin-app .admin-kpi {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.admin-app .admin-kpi .admin-kpi-ic {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-size: 0;
+}
+
+.admin-app .admin-kpi .admin-kpi-ic.blue {
+  background: rgba(37, 99, 235, 0.16);
+  color: #60a5fa;
+}
+
+.admin-app .admin-kpi .admin-kpi-ic.emerald {
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+}
+
+.admin-app .admin-kpi b {
+  display: block;
+  font-size: 28px;
+  line-height: 1.05;
+}
+
+.admin-app .admin-kpi > div > span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--sec);
+}
+
+.admin-app .badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+}
+
+/* Modal pendaftaran wajah */
+.admin-app .modal-overlay {
+  background: rgba(2, 6, 23, 0.8);
+  backdrop-filter: blur(4px);
+}
+
+.admin-app .modal-enroll {
+  max-width: 560px;
+}
+
+.admin-app .modal-enroll .modal-body {
+  padding: 16px 18px 18px;
 }
 
 /* KPI + panel */
