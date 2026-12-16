@@ -1,0 +1,322 @@
+import express from 'express';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import db from './db.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.join(__dirname, '..');
+const distDir = path.join(rootDir, 'dist');
+const app = express();
+const PORT = Number(process.env.PORT || 8081);
+const HOST = process.env.HOST || '0.0.0.0';
+
+app.use(express.json({ limit: '15mb' }));
+
+// Izinkan aplikasi Android (Capacitor, origin https://localhost) memanggil API LAN.
+app.use('/api', (req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
+function hashPassword(password, salt) {
+  return crypto.createHash('sha256').update(`${salt}${password}`).digest('hex');
+}
+
+function publicUser(row) {
+  const faceDescriptors = safeJson(row.face_descriptors, []);
+  return {
+    id: row.id,
+    name: row.name,
+    username: row.username,
+    role: row.role,
+    nip: row.nip,
+    department: row.department,
+    position: row.position,
+    pattern: row.pattern || '',
+    avatar: row.avatar || '',
+    hasFace: Array.isArray(faceDescriptors) && faceDescriptors.length > 0,
+    faceCount: Array.isArray(faceDescriptors) ? faceDescriptors.length : 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function syncUser(row) {
+  return {
+    ...publicUser(row),
+    passwordHash: row.password_hash,
+    passwordSalt: row.password_salt,
+    faceDescriptors: safeJson(row.face_descriptors, []),
+  };
+}
+
+function safeJson(value, fallback) {
+  try {
+    const parsed = JSON.parse(value);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function timestamp() {
+  return new Date().toISOString();
+}
+
+function validateDescriptors(faceDescriptors) {
+  if (faceDescriptors == null) return [];
+  if (!Array.isArray(faceDescriptors)) throw new Error('faceDescriptors harus berupa array');
+  return faceDescriptors.map((d) => {
+    if (!Array.isArray(d) || d.length !== 128 || d.some((n) => typeof n !== 'number' || !Number.isFinite(n))) {
+      throw new Error('Setiap face descriptor harus terdiri dari 128 angka');
+    }
+    return d;
+  });
+}
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, time: timestamp(), service: 'absensi-face-recognition' });
+});
+
+// Tarik semua data untuk sinkronisasi manual aplikasi mobile
+app.get('/api/sync', (_req, res) => {
+  const rows = db.prepare('SELECT * FROM users ORDER BY id ASC').all();
+  res.json({
+    serverTime: timestamp(),
+    users: rows.map(syncUser),
+  });
+});
+
+app.get('/api/users', (_req, res) => {
+  const rows = db.prepare('SELECT * FROM users ORDER BY id DESC').all();
+  res.json({ users: rows.map(publicUser) });
+});
+
+app.post('/api/users', (req, res) => {
+  try {
+    const {
+      name,
+      username,
+      password,
+      role = 'personal',
+      nip = '',
+      department = '',
+      position = '',
+      pattern = '',
+      avatar = '',
+      faceDescriptors = [],
+    } = req.body || {};
+
+    if (!name || !String(name).trim()) return res.status(422).json({ error: 'Nama wajib diisi' });
+    if (!username || !String(username).trim()) return res.status(422).json({ error: 'Username wajib diisi' });
+    if (!password || String(password).length < 4) {
+      return res.status(422).json({ error: 'Password minimal 4 karakter' });
+    }
+    if (!['personal', 'petugas'].includes(role)) return res.status(422).json({ error: 'Role tidak valid' });
+
+    const normalizedUsername = String(username).trim().toLowerCase();
+    const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(normalizedUsername);
+    if (existing) return res.status(409).json({ error: 'Username sudah dipakai' });
+
+    const descriptors = validateDescriptors(faceDescriptors);
+    const salt = crypto.randomBytes(16).toString('hex');
+    const pwHash = hashPassword(String(password), salt);
+    const now = timestamp();
+
+    const info = db
+      .prepare(
+        `INSERT INTO users (name, username, password_hash, password_salt, role, nip, department, position, pattern, avatar, face_descriptors, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        String(name).trim(),
+        normalizedUsername,
+        pwHash,
+        salt,
+        role,
+        String(nip || '').trim(),
+        String(department || '').trim(),
+        String(position || '').trim(),
+        String(pattern || ''),
+        String(avatar || ''),
+        JSON.stringify(descriptors),
+        now,
+        now
+      );
+
+    const row = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+    res.status(201).json({ user: publicUser(row) });
+  } catch (err) {
+    res.status(422).json({ error: err.message || 'Gagal menyimpan pengguna' });
+  }
+});
+
+app.put('/api/users/:id', (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    if (!row) return res.status(404).json({ error: 'Pengguna tidak ditemukan' });
+
+    const body = req.body || {};
+    const now = timestamp();
+    let username = row.username;
+    if (body.username != null && String(body.username).trim()) {
+      username = String(body.username).trim().toLowerCase();
+      const dup = db.prepare('SELECT id FROM users WHERE username = ? AND id != ?').get(username, id);
+      if (dup) return res.status(409).json({ error: 'Username sudah dipakai' });
+    }
+
+    const descriptors =
+      body.faceDescriptors != null ? validateDescriptors(body.faceDescriptors) : safeJson(row.face_descriptors, []);
+
+    let passwordHash = row.password_hash;
+    let passwordSalt = row.password_salt;
+    if (body.password != null && String(body.password).length > 0) {
+      if (String(body.password).length < 4) return res.status(422).json({ error: 'Password minimal 4 karakter' });
+      passwordSalt = crypto.randomBytes(16).toString('hex');
+      passwordHash = hashPassword(String(body.password), passwordSalt);
+    }
+
+    db.prepare(
+      `UPDATE users SET name = ?, username = ?, password_hash = ?, password_salt = ?, role = ?, nip = ?, department = ?,
+       position = ?, pattern = ?, avatar = ?, face_descriptors = ?, updated_at = ? WHERE id = ?`
+    ).run(
+      body.name != null ? String(body.name).trim() : row.name,
+      username,
+      passwordHash,
+      passwordSalt,
+      body.role != null && ['personal', 'petugas'].includes(body.role) ? body.role : row.role,
+      body.nip != null ? String(body.nip).trim() : row.nip,
+      body.department != null ? String(body.department).trim() : row.department,
+      body.position != null ? String(body.position).trim() : row.position,
+      body.pattern != null ? String(body.pattern) : row.pattern,
+      body.avatar != null ? String(body.avatar) : row.avatar,
+      JSON.stringify(descriptors),
+      now,
+      id
+    );
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    res.json({ user: publicUser(updated) });
+  } catch (err) {
+    res.status(422).json({ error: err.message || 'Gagal mengubah pengguna' });
+  }
+});
+
+app.delete('/api/users/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const row = db.prepare('SELECT id FROM users WHERE id = ?').get(id);
+  if (!row) return res.status(404).json({ error: 'Pengguna tidak ditemukan' });
+  db.prepare('DELETE FROM attendance WHERE user_id = ?').run(id);
+  db.prepare('DELETE FROM users WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
+app.get('/api/attendance', (req, res) => {
+  const { date, username, limit } = req.query;
+  const clauses = [];
+  const params = [];
+  if (date) {
+    clauses.push('date = ?');
+    params.push(String(date));
+  }
+  if (username) {
+    clauses.push('username = ?');
+    params.push(String(username).trim().toLowerCase());
+  }
+  let sql = 'SELECT * FROM attendance';
+  if (clauses.length) sql += ` WHERE ${clauses.join(' AND ')}`;
+  sql += ' ORDER BY timestamp DESC';
+  const max = Number(limit || 100);
+  sql += ` LIMIT ${Number.isFinite(max) && max > 0 ? Math.min(max, 500) : 100}`;
+  const rows = db.prepare(sql).all(...params);
+  res.json({
+    attendance: rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      username: r.username,
+      name: r.name,
+      type: r.type,
+      date: r.date,
+      timestamp: r.timestamp,
+      matchScore: r.match_score,
+      device: r.device,
+    })),
+  });
+});
+
+app.post('/api/attendance', (req, res) => {
+  try {
+    const { username, type, date, timestamp: ts, matchScore = null, device = '' } = req.body || {};
+    if (!username) return res.status(422).json({ error: 'Username wajib diisi' });
+    if (!['in', 'out'].includes(type)) return res.status(422).json({ error: 'Tipe absensi tidak valid' });
+    const user = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username).trim().toLowerCase());
+    if (!user) return res.status(404).json({ error: 'Pengguna tidak ditemukan di server' });
+    const now = timestamp();
+    const recordDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : now.slice(0, 10);
+    const recordTs = ts && !Number.isNaN(Date.parse(ts)) ? new Date(ts).toISOString() : now;
+
+    const info = db
+      .prepare(
+        `INSERT INTO attendance (user_id, username, name, type, date, timestamp, match_score, device, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(user.id, user.username, user.name, type, recordDate, recordTs, matchScore, String(device || ''), now);
+
+    res.status(201).json({
+      attendance: {
+        id: info.lastInsertRowid,
+        userId: user.id,
+        username: user.username,
+        name: user.name,
+        type,
+        date: recordDate,
+        timestamp: recordTs,
+        matchScore,
+      },
+    });
+  } catch (err) {
+    res.status(422).json({ error: err.message || 'Gagal menyimpan absensi' });
+  }
+});
+
+app.get('/api/stats', (_req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const users = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+  const withFace = db
+    .prepare("SELECT COUNT(*) AS c FROM users WHERE face_descriptors IS NOT NULL AND face_descriptors != '[]'")
+    .get().c;
+  const todayCount = db.prepare('SELECT COUNT(*) AS c FROM attendance WHERE date = ?').get(today).c;
+  const totalAttendance = db.prepare('SELECT COUNT(*) AS c FROM attendance').get().c;
+  res.json({ users, withFace, todayAttendance: todayCount, totalAttendance });
+});
+
+const releaseDir = path.join(rootDir, 'release');
+if (fs.existsSync(releaseDir)) {
+  app.use('/release', express.static(releaseDir));
+}
+
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get(/^\/(?!api\/).*/, (_req, res) => {
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+} else {
+  app.get('/', (_req, res) => {
+    res.status(503).send('Frontend belum dibuild. Jalankan "npm run build" terlebih dahulu.');
+  });
+}
+
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Endpoint tidak ditemukan' });
+  res.status(404).send('Not found');
+});
+
+app.listen(PORT, HOST, () => {
+  console.log(`Absensi server berjalan di http://${HOST}:${PORT}`);
+});
