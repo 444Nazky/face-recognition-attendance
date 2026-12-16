@@ -440,7 +440,7 @@ export default function AdminApp() {
 
         <main className="admin-content">
           {tab === 'overview' && <OverviewPage users={users} attendance={attendance} stats={stats} today={today} />}
-          {tab === 'attendance' && <AttendancePage users={users} attendance={attendance} onReload={loadAll} />}
+          {tab === 'attendance' && <AttendancePage users={users} attendance={attendance} />}
           {tab === 'employees' && (
             <EmployeesPage
               users={filteredUsers}

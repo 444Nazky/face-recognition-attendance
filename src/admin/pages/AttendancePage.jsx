@@ -13,12 +13,12 @@ function todayLocalStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export default function AttendancePage({ users, attendance, onReload }) {
+export default function AttendancePage({ users, attendance }) {
   const settings = getOfficeSettings();
   const lateLimit = minutesFromTimeStr(settings.shiftStart) + Number(settings.toleranceMinutes || 0);
-  const [date, setDate] = useState(todayLocalStr());
-  const [dept, setDept] = useState('all');
-  const [chip, setChip] = useState('all');
+  const [from, setFrom] = useState(todayLocalStr());
+  const [to, setTo] = useState(todayLocalStr());
+  const [query, setQuery] = useState('');
   const [detail, setDetail] = useState(null);
   const [previewPhoto, setPreviewPhoto] = useState(false);
 
@@ -31,39 +31,40 @@ export default function AttendancePage({ users, attendance, onReload }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [previewPhoto]);
 
-  const departments = useMemo(() => {
-    const set = new Set();
-    for (const u of users) if (u.department) set.add(u.department);
-    return [...set].sort();
-  }, [users]);
-
   const userByName = useMemo(() => {
     const map = new Map();
     for (const u of users) map.set(u.username, u);
     return map;
   }, [users]);
 
-  const dayRecords = useMemo(
-    () => attendance.filter((r) => r.date === date).sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp))),
-    [attendance, date]
+  const rangeRecords = useMemo(
+    () =>
+      attendance
+        .filter((r) => r.date >= from && r.date <= to)
+        .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp))),
+    [attendance, from, to]
   );
 
-  const alphaUsers = useMemo(() => {
-    const seen = new Set(dayRecords.map((r) => r.username));
-    return users.filter((u) => !seen.has(u.username));
-  }, [users, dayRecords]);
-
   const rows = useMemo(() => {
-    const list = dayRecords.filter((r) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return rangeRecords;
+    return rangeRecords.filter((r) => {
       const u = userByName.get(r.username);
-      if (dept !== 'all' && u?.department !== dept) return false;
-      if (chip === 'ontime') return r.type === 'in' && minutesFromIso(r.timestamp) <= lateLimit;
-      if (chip === 'late') return r.type === 'in' && minutesFromIso(r.timestamp) > lateLimit;
-      return true;
+      return [r.name, r.username, u?.nip, u?.department, u?.position].some((v) =>
+        String(v || '').toLowerCase().includes(q)
+      );
     });
-    if (chip === 'alpha') return [];
-    return list;
-  }, [dayRecords, dept, chip, userByName, lateLimit]);
+  }, [rangeRecords, query, userByName]);
+
+  function changeFrom(value) {
+    setFrom(value);
+    if (value && value > to) setTo(value);
+  }
+
+  function changeTo(value) {
+    setTo(value);
+    if (value && value < from) setFrom(value);
+  }
 
   const isLate = (r) => r.type === 'in' && minutesFromIso(r.timestamp) > lateLimit;
 
@@ -71,48 +72,28 @@ export default function AttendancePage({ users, attendance, onReload }) {
     <>
       <div className="card card-pad filters">
         <div className="filter-grid">
-          <div className="field-group">
-            <label>Tanggal</label>
-            <div className="input"><Icon name="calendar" size={14} /><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <div className="field-group grow-control">
+            <label>Pencarian</label>
+            <div className="input"><Icon name="search" size={14} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari nama, username, NIP, atau departemen" /></div>
           </div>
           <div className="field-group">
-            <label>Departemen / afdeling</label>
-            <div className="input"><Icon name="grid" size={14} />
-              <select value={dept} onChange={(e) => setDept(e.target.value)}>
-                <option value="all">Semua departemen</option>
-                {departments.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
+            <label>Dari tanggal</label>
+            <div className="input"><Icon name="calendar" size={14} /><input type="date" value={from} max={to} onChange={(e) => changeFrom(e.target.value)} /></div>
           </div>
-          <button className="btn ghost sm" type="button" onClick={onReload}><Icon name="refresh" size={13} /> Muat ulang</button>
-        </div>
-        <div className="chip-row" style={{ marginTop: 12 }}>
-          {[['all', 'Semua'], ['ontime', 'Tepat waktu'], ['late', 'Terlambat'], ['alpha', `Alpha (${alphaUsers.length})`]].map(([key, label]) => (
-            <button key={key} type="button" className={`chip${chip === key ? ' on' : ''}`} onClick={() => setChip(key)}>{label}</button>
-          ))}
+          <div className="field-group">
+            <label>Sampai tanggal</label>
+            <div className="input"><Icon name="calendar" size={14} /><input type="date" value={to} min={from} onChange={(e) => changeTo(e.target.value)} /></div>
+          </div>
         </div>
       </div>
 
       <div className="card">
         <div className="card-head card-pad-b">
-          <div><h3>Log kehadiran</h3><p>{chip === 'alpha' ? `${alphaUsers.length} karyawan tanpa absen pada ${date}` : `${rows.length} record pada ${date}`}</p></div>
+          <div><h3>Log kehadiran</h3><p>{rows.length} record · {from === to ? from : `${from} – ${to}`}</p></div>
         </div>
         <div className="table-wrap">
-          {chip === 'alpha' ? (
-            alphaUsers.length === 0 ? (
-              <div className="table-empty"><Icon name="check" size={26} /><strong>Tidak ada alpha</strong><span>Seluruh karyawan tercatat absen pada tanggal ini.</span></div>
-            ) : (
-              <table className="table">
-                <thead><tr><th>Karyawan</th><th>NIP</th><th>Departemen</th><th>Status</th></tr></thead>
-                <tbody>
-                  {alphaUsers.map((u) => (
-                    <tr key={u.id}><td><strong>{u.name}</strong><span className="mono" style={{ display: 'block', fontSize: 10.5, color: 'var(--mut)' }}>@{u.username}</span></td><td className="num">{u.nip || '—'}</td><td>{u.department || '—'}</td><td><span className="badge no">Alpha</span></td></tr>
-                  ))}
-                </tbody>
-              </table>
-            )
-          ) : rows.length === 0 ? (
-            <div className="table-empty"><Icon name="clock" size={26} /><strong>Tidak ada record</strong><span>Ubah tanggal atau filter untuk melihat data lain.</span></div>
+          {rows.length === 0 ? (
+            <div className="table-empty"><Icon name="clock" size={26} /><strong>Tidak ada record</strong><span>Ubah jarak tanggal atau kata kunci pencarian untuk melihat data lain.</span></div>
           ) : (
             <table className="table">
               <thead><tr><th>Karyawan</th><th>Jenis</th><th>Waktu</th><th>Skor wajah</th><th>Status</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
