@@ -25,6 +25,7 @@ const json = (body) => ({
 });
 
 export const api = {
+  health: (endpoint) => request(`${endpoint}/health`, {}, 5000),
   sync: (endpoint) => request(`${endpoint}/sync`),
   postAttendance: (endpoint, payload) =>
     request(`${endpoint}/attendance`, { method: 'POST', ...json(payload) }),

@@ -15,8 +15,13 @@ import {
   todayStr,
 } from '../lib/store.js';
 
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
 function formatClock(ms) {
-  return new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const d = new Date(ms);
+  return `${pad2(d.getHours())}.${pad2(d.getMinutes())}.${pad2(d.getSeconds())}`;
 }
 
 function formatDateLong(dateStr) {
@@ -24,26 +29,37 @@ function formatDateLong(dateStr) {
   return d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function formatTimeShort(ts) {
-  return new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+function formatTimeColon(ts) {
+  const d = new Date(ts);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function initials(name = '') {
+  return (
+    name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join('') || '?'
+  );
 }
 
 /* ---------------- Home ---------------- */
-function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) {
+function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
   const users = syncData.users || [];
   const withFace = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
-  const todayLogs = records.filter((r) => r.date === todayStr()).length;
 
   return (
     <div className="m-page home-page">
       <div className="home-head">
         <div className="who">
-          <div className="avatar guest-avatar">
-            <Icon name="camera" size={22} />
+          <div className="home-icon">
+            <Icon name="camera" size={21} />
           </div>
           <div>
             <strong>Absensi Wajah</strong>
-            <span>Mode pengujian · tanpa login</span>
+            <span>{online ? 'Online · siap memindai' : 'Offline · periksa server'}</span>
           </div>
         </div>
         <div className="head-actions">
@@ -52,28 +68,19 @@ function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) 
       </div>
 
       <div className="clock-card">
-        <div>
-          <span className="lbl">Waktu server</span>
-          <div className="clock">{formatClock(clockMs)}</div>
+        <div className="clock-card-head">
+          <span className="lbl">Waktu Server</span>
+          <span className={`connection-pill ${online ? 'online' : 'offline'}`}>
+            <i />
+            {online ? 'Online' : 'Offline'}
+          </span>
         </div>
+        <div className="clock">{formatClock(clockMs)}</div>
+        <div className="clock-date">{formatDateLong(todayStr())}</div>
       </div>
 
-      {!withFace && (
-        <div className="card guest-alert">
-          <div className="device-ic warn-bg">
-            <Icon name="alert" size={17} />
-          </div>
-          <div className="device-txt">
-            <strong>Belum ada data wajah di lokal</strong>
-            <span>Buka tab Server lalu klik Sinkronisasi agar data pengguna dan face ID tersedia.</span>
-          </div>
-        </div>
-      )}
-
-      <div className="card today-card">
-        <div className="row between">
-          <span className="lbl">Data lokal · {formatDateLong(todayStr())}</span>
-        </div>
+      <div className="card today-card local-card">
+        <span className="lbl">Data Lokal</span>
         <div className="today-grid">
           <div className="today-cell">
             <span className="lbl">Pengguna</span>
@@ -84,22 +91,6 @@ function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) 
             <strong>{withFace}</strong>
           </div>
         </div>
-        <div className="track">
-          <i style={{ width: withFace ? '100%' : '0%' }} />
-        </div>
-      </div>
-
-      <div className="card shift-card">
-        <div className="row between">
-          <div>
-            <span className="lbl">Pengenalan wajah</span>
-            <strong className="shift">{withFace ? 'Siap memindai' : 'Belum ada wajah'}</strong>
-          </div>
-        </div>
-        <div className="row between tiny">
-          <span>Absensi lokal hari ini: {todayLogs} catatan</span>
-          <span>Masuk/pulang dipilih otomatis</span>
-        </div>
       </div>
 
       <div className="grow" />
@@ -109,9 +100,6 @@ function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) 
           <Icon name="camera" size={19} />
           Scan Wajah
         </button>
-        <p className="center tiny" style={{ margin: 0 }}>
-          Wajah yang cocok dengan data terdaftar langsung mencatat absen masuk atau pulang.
-        </p>
       </div>
     </div>
   );
@@ -182,77 +170,110 @@ function ServerPage({ endpoint, onSaveEndpoint, syncing, onSync, onUpdate }) {
 }
 
 /* ---------------- History ---------------- */
+const HISTORY_FILTERS = [
+  ['all', 'Semua'],
+  ['in', 'Masuk'],
+  ['out', 'Pulang'],
+];
+
 function HistoryPage({ records }) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+
   const logs = useMemo(
     () => [...(records || [])].sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp))),
     [records]
   );
 
-  const today = todayStr();
-  const hadirDays = useMemo(() => new Set(logs.map((r) => r.date)).size, [logs]);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return logs.filter((rec) => {
+      if (filter !== 'all' && rec.type !== filter) return false;
+      if (!q) return true;
+      const who = rec.name || rec.username || '';
+      return who.toLowerCase().includes(q);
+    });
+  }, [logs, query, filter]);
+
+  const groups = useMemo(() => {
+    const result = [];
+    for (const rec of filtered) {
+      let group = result[result.length - 1];
+      if (!group || group.date !== rec.date) {
+        group = { date: rec.date, items: [] };
+        result.push(group);
+      }
+      group.items.push(rec);
+    }
+    return result;
+  }, [filtered]);
 
   return (
     <div className="m-page history-page">
-      <div className="row between">
+      <div className="history-head">
         <h2 className="h2">Aktivitas</h2>
-        <span className="pill neutral-pill">
-          <Icon name="calendar" size={12} /> {formatDateLong(today)}
-        </span>
+        <span className="history-count">{logs.length} catatan</span>
       </div>
 
-      <div className="card summary">
-        <div className="stats">
-          <div className="stat">
-            <b>{hadirDays}</b>
-            <span>Hari hadir</span>
-          </div>
-          <i className="sep" />
-          <div className="stat">
-            <b className="blue">{logs.length}</b>
-            <span>Total log</span>
-          </div>
-        </div>
+      <label className="history-search">
+        <Icon name="search" size={15} />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Cari nama pengguna..."
+          aria-label="Cari nama pengguna"
+        />
+      </label>
+
+      <div className="history-filters" role="tablist" aria-label="Filter aktivitas">
+        {HISTORY_FILTERS.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={filter === key}
+            className={`filter-pill${filter === key ? ' active' : ''}`}
+            onClick={() => setFilter(key)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      <div className="row between">
-        <span className="section">Riwayat absensi</span>
-        <span className="link">Tersimpan lokal</span>
-      </div>
-
-      {logs.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="card empty-card">
           <Icon name="history" size={26} />
-          <strong>Belum ada riwayat absensi</strong>
-          <span>Scan wajah dari halaman Beranda untuk mulai mencatat kehadiran.</span>
+          <strong>{logs.length === 0 ? 'Belum ada riwayat absensi' : 'Tidak ada catatan yang cocok'}</strong>
+          <span>
+            {logs.length === 0
+              ? 'Scan wajah dari halaman Beranda untuk mulai mencatat kehadiran.'
+              : 'Ubah kata kunci pencarian atau filter status.'}
+          </span>
         </div>
       ) : (
-        <div className="logs">
-          {logs.map((rec) => {
-            const isIn = rec.type === 'in';
-            const who = rec.name || rec.username || 'Tanpa nama';
-            return (
-              <div className="logrow" key={rec.id}>
-                <div className="datebox">
-                  <b>{new Date(`${rec.date}T00:00:00`).getDate()}</b>
-                  <span>{new Date(`${rec.date}T00:00:00`).toLocaleDateString('id-ID', { month: 'short' })}</span>
-                </div>
-                <div className="logmid">
-                  <b>
-                    {isIn ? 'Absen Masuk' : 'Absen Pulang'} · {who} · {formatTimeShort(rec.timestamp)}
-                  </b>
-                  <span>
-                    {formatDateLong(rec.date)}
-                    {rec.pending ? ' · menunggu sinkron' : ''}
-                  </span>
-                </div>
-                {isIn ? (
-                  <span className="badge ok">Masuk</span>
-                ) : (
-                  <span className="badge wfa">Pulang</span>
-                )}
+        <div className="history-groups">
+          {groups.map((group) => (
+            <section className="history-group" key={group.date}>
+              <h3 className="history-date-head">{formatDateLong(group.date)}</h3>
+              <div className="history-list">
+                {group.items.map((rec) => {
+                  const isIn = rec.type === 'in';
+                  const who = rec.name || rec.username || 'Tanpa nama';
+                  return (
+                    <div className="history-item" key={rec.id}>
+                      <span className={`history-av ${isIn ? 'in' : 'out'}`}>{initials(who)}</span>
+                      <div className="history-info">
+                        <strong>{who}</strong>
+                        <span>{isIn ? 'Absen Masuk' : 'Absen Pulang'}</span>
+                      </div>
+                      <span className="history-time">{formatTimeColon(rec.timestamp)}</span>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
+            </section>
+          ))}
         </div>
       )}
     </div>
@@ -292,6 +313,7 @@ export default function MobileApp() {
   const [records, setRecords] = useState(getAttendance);
   const [now, setNow] = useState(Date.now());
   const [syncing, setSyncing] = useState(false);
+  const [online, setOnline] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
@@ -312,6 +334,24 @@ export default function MobileApp() {
       if (toastTimer.current) clearTimeout(toastTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function checkConnection() {
+      try {
+        await api.health(endpoint);
+        if (active) setOnline(true);
+      } catch {
+        if (active) setOnline(false);
+      }
+    }
+    checkConnection();
+    const poll = setInterval(checkConnection, 15000);
+    return () => {
+      active = false;
+      clearInterval(poll);
+    };
+  }, [endpoint]);
 
   function notify(msg, kind = 'info') {
     setToast({ msg, kind });
@@ -430,8 +470,8 @@ export default function MobileApp() {
         {page === 'home' && (
           <HomePage
             syncData={syncData}
-            records={records}
             clockMs={clockMs}
+            online={online}
             theme={theme}
             onToggleTheme={toggleTheme}
             onScan={() => setScanOpen(true)}
