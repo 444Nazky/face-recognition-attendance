@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import {
+  GOOD_FRAMES_REQUIRED,
   MATCH_SCORE_THRESHOLD,
   bestMatchForUser,
   cameraErrorMessage,
   captureSnapshot,
   detectFace,
+  identifyBestMatch,
   loadFaceModels,
   openCamera,
   stopStream,
 } from '../lib/face.js';
 import { todayStr } from '../lib/store.js';
+
+const MAX_MISMATCH_FRAMES = 14;
 
 function formatTime(ts) {
   return new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -21,22 +25,51 @@ function formatDate(dateStr) {
   return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onClose }) {
+function mapDetectionToScreen(det, video, stage) {
+  if (!det?.detection?.box || !video || !stage) return null;
+  const rect = stage.getBoundingClientRect();
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh || !rect.width || !rect.height) return null;
+  const scale = Math.max(rect.width / vw, rect.height / vh);
+  const offsetX = (rect.width - vw * scale) / 2;
+  const offsetY = (rect.height - vh * scale) / 2;
+  const mapX = (x) => rect.width - (offsetX + x * scale);
+  const mapY = (y) => offsetY + y * scale;
+  const b = det.detection.box;
+  const x1 = mapX(b.x + b.width);
+  const x2 = mapX(b.x);
+  const y1 = mapY(b.y);
+  const y2 = mapY(b.y + b.height);
+  const points = (det.landmarks?.positions || []).map((p) => ({ x: mapX(p.x), y: mapY(p.y) }));
+  return {
+    width: rect.width,
+    height: rect.height,
+    box: { x: x1, y: y1, w: Math.max(1, x2 - x1), h: Math.max(1, y2 - y1) },
+    points,
+    confidence: Math.round((det.detection.score || 0) * 100),
+  };
+}
+
+export default function FaceScanOverlay({ user, users = [], mode, endpoint, onRecorded, onClose }) {
   const [phase, setPhase] = useState('starting'); // starting | scanning | success | fail | error
   const [status, setStatus] = useState('Menyiapkan kamera...');
   const [detected, setDetected] = useState(false);
   const [score, setScore] = useState(0);
+  const [overlay, setOverlay] = useState(null);
   const [result, setResult] = useState(null);
   const [failInfo, setFailInfo] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [retryKey, setRetryKey] = useState(0);
 
+  const stageRef = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const timerRef = useRef(null);
   const runRef = useRef(false);
   const busyRef = useRef(false);
   const stableRef = useRef(0);
+  const badRef = useRef(0);
 
   const typeLabel = mode === 'in' ? 'Absen Jam Masuk' : 'Absen Jam Pulang';
 
@@ -45,10 +78,12 @@ export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onCl
     runRef.current = false;
     busyRef.current = false;
     stableRef.current = 0;
+    badRef.current = 0;
     setPhase('starting');
     setStatus('Menyiapkan model pengenalan wajah...');
     setDetected(false);
     setScore(0);
+    setOverlay(null);
     setResult(null);
     setFailInfo(null);
     setErrorMsg('');
@@ -115,19 +150,41 @@ export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onCl
             return;
           }
           const match = bestMatchForUser(det.descriptor, descriptors);
-          stableRef.current += 1;
+          const guess = identifyBestMatch(det.descriptor, users);
+          const mapped = mapDetectionToScreen(det, video, stageRef.current);
+          const currentScore = match ? match.score : 0;
+          setScore(currentScore);
+          if (mapped) {
+            const guessUser = guess || (match ? { ...match, username: user.username, name: user.name } : null);
+            setOverlay({
+              ...mapped,
+              matched: currentScore >= MATCH_SCORE_THRESHOLD,
+              guessName: guessUser?.name || '',
+              guessUsername: guessUser?.username || '',
+              guessScore: guessUser?.score ?? 0,
+              guessIsAccount: (guessUser?.username || user.username) === user.username,
+            });
+          }
           if (match && match.score >= MATCH_SCORE_THRESHOLD) {
-            setScore(match.score);
-            setStatus('Wajah dikenali — memproses absen...');
-            if (stableRef.current >= 2) {
+            stableRef.current += 1;
+            badRef.current = 0;
+            setStatus(
+              `Wajah dikenali ${currentScore}% — tahan posisi (${Math.min(stableRef.current, GOOD_FRAMES_REQUIRED)}/${GOOD_FRAMES_REQUIRED})...`
+            );
+            if (stableRef.current >= GOOD_FRAMES_REQUIRED) {
               runRef.current = false;
               await finishSuccess(match);
               return;
             }
           } else {
-            if (match) setScore(match.score);
-            setStatus('Wajah terdeteksi — mencocokkan...');
-            if (stableRef.current >= 4) {
+            stableRef.current = 0;
+            badRef.current += 1;
+            setStatus(
+              match
+                ? `Kemiripan ${currentScore}% — minimal ${MATCH_SCORE_THRESHOLD}% untuk absen`
+                : 'Wajah terdeteksi — mencocokkan...'
+            );
+            if (badRef.current >= MAX_MISMATCH_FRAMES) {
               runRef.current = false;
               finishFail(match);
               return;
@@ -135,14 +192,17 @@ export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onCl
           }
         } else {
           setDetected(false);
+          setOverlay(null);
           stableRef.current = 0;
+          badRef.current = 0;
           setStatus('Posisikan wajah di dalam bingkai');
         }
       } catch (err) {
         console.warn('face detect error', err);
+      } finally {
+        busyRef.current = false;
       }
-      busyRef.current = false;
-      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, 200);
+      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, 160);
     };
 
     (async () => {
@@ -234,7 +294,7 @@ export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onCl
             <Icon name="shield" size={12} />
             {mode === 'in'
               ? 'Tombol di Beranda sekarang berubah menjadi Absen Jam Pulang.'
-              : 'Tombol tetap Absen Jam Pulang sampai berganti hari.'}
+              : 'Tombol di Beranda kembali menjadi Absen Jam Masuk (mode uji coba).'}
           </p>
           <div className="grow" />
           <button className="btn primary big" onClick={onClose}>
@@ -256,7 +316,8 @@ export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onCl
             </div>
             <h2 className="h2">Wajah Tidak Cocok</h2>
             <p className="sub" style={{ maxWidth: 290 }}>
-              Wajah yang terbaca bukan wajah akun <b>{user.name}</b>. Pastikan wajah tidak tertutup dan pencahayaan cukup.
+              Kemiripan wajah belum mencapai {MATCH_SCORE_THRESHOLD}% untuk akun <b>{user.name}</b>. Pastikan wajah tidak
+              tertutup dan pencahayaan cukup.
             </p>
           </div>
           <div className="card proof">
@@ -276,19 +337,19 @@ export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onCl
               <div>
                 <span className="lbl">Skor kemiripan</span>
                 <p>
-                  {failInfo?.score ?? 0}%{failInfo?.distance != null ? ` · jarak ${failInfo.distance}` : ''} · ambang batas{' '}
+                  {failInfo?.score ?? 0}%{failInfo?.distance != null ? ` · jarak ${failInfo.distance}` : ''} · minimal{' '}
                   {MATCH_SCORE_THRESHOLD}%
                 </p>
               </div>
             </div>
             <div className="track warn">
-              <i style={{ width: `${Math.max(4, failInfo?.score || 0)}%` }} />
+              <i style={{ width: `${Math.max(4, Math.min(100, failInfo?.score || 0))}%` }} />
             </div>
             <div className="drow">
               <Icon name="alert" size={15} />
               <div>
                 <span className="lbl">Penyebab umum</span>
-                <p>Kacamata gelap, masker, cahaya redup, atau wajah terlalu jauh</p>
+                <p>Kacamata gelap, masker, cahaya redup, wajah terlalu jauh, atau bukan akun yang sedang login</p>
               </div>
             </div>
           </div>
@@ -331,58 +392,117 @@ export default function FaceScanOverlay({ user, mode, endpoint, onRecorded, onCl
     );
   }
 
+  const tagStyle = overlay
+    ? {
+        left: Math.max(10, Math.min(overlay.width - 195, overlay.box.x)),
+        top: overlay.box.y > 96 ? overlay.box.y - 8 : overlay.box.y + overlay.box.h + 12,
+        transform: overlay.box.y > 96 ? 'translateY(-100%)' : 'none',
+      }
+    : undefined;
+
   return (
-    <div className="scan-screen">
-      <div className="scan-bg-a" />
-      <div className="scan-bg-b" />
-      <div className="scan-top">
-        <button className="scan-cancel" onClick={onClose} aria-label="Batal">
-          <Icon name="x" size={18} />
-        </button>
-        <div className="scan-badge">
-          <span className="live-dot" />
-          Kamera depan · deteksi real-time
+    <div className="scan-screen scan-live" ref={stageRef}>
+      <video ref={videoRef} className="scan-video-full" autoPlay playsInline muted />
+      <div className="scan-live-scrim" />
+      {phase === 'starting' && (
+        <div className="scan-loader">
+          <span className="spinner" />
+          <span>{status}</span>
         </div>
-      </div>
-      <div className="scan-heading">
-        <h2>Verifikasi Wajah</h2>
-        <p>{typeLabel} · wajah dibaca otomatis saat terdeteksi</p>
-      </div>
-
-      <div className={`scanner-frame ${detected ? 'is-detected' : ''}`}>
-        <video ref={videoRef} className="scanner-video" autoPlay playsInline muted />
-        {phase === 'starting' && (
-          <div className="scanner-loading">
-            <span className="spinner" />
-            <span>{status}</span>
+      )}
+      {detected && overlay && (
+        <>
+          <svg
+            className="face-box-layer"
+            viewBox={`0 0 ${overlay.width} ${overlay.height}`}
+            preserveAspectRatio="none"
+          >
+            <rect
+              className={`face-box-rect ${overlay.matched ? 'is-ok' : ''}`}
+              x={overlay.box.x}
+              y={overlay.box.y}
+              width={overlay.box.w}
+              height={overlay.box.h}
+              rx="10"
+            />
+            {overlay.points.map((p, idx) => (
+              <circle
+                key={idx}
+                className={`face-box-dot ${overlay.matched ? 'is-ok' : ''}`}
+                cx={p.x}
+                cy={p.y}
+                r="1.7"
+              />
+            ))}
+          </svg>
+          <div
+            className={`face-tag ${overlay.matched ? 'is-ok' : !overlay.guessIsAccount ? 'is-warn' : ''}`}
+            style={tagStyle}
+          >
+            <strong>{overlay.guessName || 'Belum dikenali'}</strong>
+            <span>
+              Perkiraan petugas{overlay.guessName ? ` · ${overlay.guessScore}%` : ''}
+            </span>
+            {overlay.guessName && !overlay.guessIsAccount && <em>Bukan akun login</em>}
           </div>
-        )}
-        <div className="scanner-ring" />
-        {detected && phase === 'scanning' && <div className="scanner-scanline" />}
+        </>
+      )}
+      <div className="scan-live-ui">
+        <div className="scan-top">
+          <button className="scan-cancel" onClick={onClose} aria-label="Batal">
+            <Icon name="x" size={18} />
+          </button>
+          <div className="scan-badge">
+            <span className="live-dot" />
+            Kamera depan · pemindaian detail real-time
+          </div>
+        </div>
+        <div className="scan-heading">
+          <h2>Verifikasi Wajah</h2>
+          <p>
+            {typeLabel} · wajah terbaca otomatis, minimal {MATCH_SCORE_THRESHOLD}% kemiripan
+          </p>
+        </div>
+        <div className="grow" />
+        <div className="scan-panel">
+          <div className="scan-panel-head">
+            <strong>{typeLabel}</strong>
+            <span className={`pill sm ${detected ? 'success' : 'neutral-pill'}`}>
+              {detected ? 'Wajah terdeteksi' : 'Menunggu wajah'}
+            </span>
+          </div>
+          <div className="scan-status">
+            <span className={`status-dot ${detected ? 'on' : ''}`} />
+            {status}
+          </div>
+          <div className="scan-score-row">
+            <span>
+              Kemiripan: {score}% · minimal {MATCH_SCORE_THRESHOLD}%
+            </span>
+            <span>{user.name}</span>
+          </div>
+          <div className="scan-track-wrap">
+            <div className="track">
+              <i
+                style={{
+                  width: `${detected ? Math.max(4, Math.min(100, score)) : 0}%`,
+                  background: score >= MATCH_SCORE_THRESHOLD ? 'var(--success)' : 'var(--warning)',
+                }}
+              />
+            </div>
+            <span className="scan-track-mark" style={{ left: `${MATCH_SCORE_THRESHOLD}%` }} />
+          </div>
+          <div className="scan-detail-row">
+            <span>Deteksi wajah: {detected && overlay ? overlay.confidence : 0}%</span>
+            <span>Landmark: {detected && overlay ? overlay.points.length : 0} titik</span>
+          </div>
+          <p className="scan-hint">
+            <Icon name="info" size={12} />
+            Kamera penuh di dalam aplikasi. Tahan wajah di bingkai sampai kemiripan mencapai {MATCH_SCORE_THRESHOLD}% dan
+            absen tercatat otomatis.
+          </p>
+        </div>
       </div>
-
-      <div className="scan-panel">
-        <div className="scan-panel-head">
-          <strong>{typeLabel}</strong>
-          <span className={`pill sm ${detected ? 'success' : 'neutral-pill'}`}>{detected ? 'Wajah terdeteksi' : 'Menunggu wajah'}</span>
-        </div>
-        <div className="scan-status">
-          <span className={`status-dot ${detected ? 'on' : ''}`} />
-          {status}
-        </div>
-        <div className="scan-score-row">
-          <span>Kemiripan: {score}%</span>
-          <span>{user.name}</span>
-        </div>
-        <div className="track">
-          <i style={{ width: `${detected ? Math.max(8, score) : 0}%`, background: detected ? 'var(--success)' : 'var(--primary)' }} />
-        </div>
-        <p className="scan-hint">
-          <Icon name="info" size={12} />
-          Kamera dibuka langsung di dalam aplikasi. Tidak perlu menekan tombol — begitu wajah cocok, absen langsung dicatat.
-        </p>
-      </div>
-      <div className="scan-caption">Jangan tutup aplikasi selama verifikasi</div>
     </div>
   );
 }
