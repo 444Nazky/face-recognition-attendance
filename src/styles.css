@@ -3297,7 +3297,7 @@ body:has(.m-shell) {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: 32px 24px calc(24px + env(safe-area-inset-bottom));
+  padding: clamp(40px, 11vh, 96px) 24px calc(24px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 .scan-feedback-slot {
@@ -3505,7 +3505,7 @@ body:has(.m-shell) {
   background: #ef4444;
 }
 .scan-status-text {
-  margin: 24px 0 0;
+  margin: 36px 0 0;
   min-height: 28px;
   max-width: 320px;
   font-size: 20px;
