@@ -228,87 +228,34 @@ function HistoryPage({ records }) {
       ) : (
         <div className="logs">
           {logs.map((rec) => {
+            const isIn = rec.type === 'in';
+            const late = isIn && new Date(rec.timestamp).getHours() >= 8;
             const who = rec.name || rec.username || 'Tanpa nama';
             return (
               <div className="logrow" key={rec.id}>
-                <div className="logmid">
-                  <b>{who} - {formatTimeShort(rec.timestamp)}</b>
+                <div className="datebox">
+                  <b>{new Date(`${rec.date}T00:00:00`).getDate()}</b>
+                  <span>{new Date(`${rec.date}T00:00:00`).toLocaleDateString('id-ID', { month: 'short' })}</span>
                 </div>
+                <div className="logmid">
+                  <b>
+                    {isIn ? 'Absen Masuk' : 'Absen Pulang'} · {who} · {formatTimeShort(rec.timestamp)}
+                  </b>
+                  <span>
+                    {formatDateLong(rec.date)}
+                    {rec.pending ? ' · menunggu sinkron' : ''}
+                  </span>
+                </div>
+                {isIn ? (
+                  <span className={`badge ${late ? 'late' : 'ok'}`}>{late ? 'Terlambat' : 'Tepat waktu'}</span>
+                ) : (
+                  <span className="badge wfa">Pulang</span>
+                )}
               </div>
             );
           })}
         </div>
       )}
-    </div>
-  );
-}
-
-/* ---------------- Profile ---------------- */
-function ProfilePage({ syncData, onGoServer }) {
-  const users = syncData.users || [];
-  const withFace = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
-
-  return (
-    <div className="m-page profile-page">
-      <div className="row between">
-        <h2 className="h2">Profil</h2>
-        <span className="pill success">Tanpa Login</span>
-      </div>
-      <div className="profile-hero">
-        <div className="avatar guest-avatar">
-          <Icon name="user" size={30} />
-        </div>
-        <strong>Mode Pengujian</strong>
-        <span className="small">Absensi wajah tanpa login akun</span>
-        <span className="pill neutral-pill sm">Face recognition</span>
-      </div>
-
-      <div className="device-card">
-        <div
-          className="device-ic"
-          style={{
-            background: syncData.syncedAt ? 'var(--success-soft)' : 'var(--warning-soft)',
-            color: syncData.syncedAt ? 'var(--success)' : 'var(--warning)',
-          }}
-        >
-          <Icon name={syncData.syncedAt ? 'shield' : 'alert'} size={17} />
-        </div>
-        <div className="device-txt">
-          <strong>{syncData.syncedAt ? 'Data lokal tersinkron' : 'Belum ada data tersinkron'}</strong>
-          <span>
-            {syncData.syncedAt
-              ? `${users.length} pengguna · ${withFace} wajah terdaftar`
-              : 'Buka halaman Server lalu klik Sinkronisasi'}
-          </span>
-        </div>
-        <Icon name="check" size={14} />
-      </div>
-
-      <div className="menu">
-        <button className="menu-item" onClick={onGoServer}>
-          <Icon name="settings" size={17} />
-          Setting &amp; endpoint
-          <span className="val">Atur</span>
-          <Icon name="chev" size={14} className="chev" />
-        </button>
-        <div className="menu-item">
-          <Icon name="cloud" size={17} />
-          Sinkronisasi
-          <span className="val">{syncData.syncedAt ? 'Selesai' : 'Belum'}</span>
-        </div>
-        <div className="menu-item">
-          <Icon name="user" size={17} />
-          Wajah terdaftar
-          <span className="val">
-            {withFace} / {users.length}
-          </span>
-        </div>
-        <div className="menu-item">
-          <Icon name="shield" size={17} />
-          Mode aplikasi
-          <span className="val">Tanpa login</span>
-        </div>
-      </div>
     </div>
   );
 }
@@ -319,7 +266,6 @@ function TabBar({ page, onNavigate }) {
     { key: 'home', label: 'Beranda', icon: 'home' },
     { key: 'history', label: 'Riwayat', icon: 'history' },
     { key: 'server', label: 'Setting', icon: 'settings' },
-    { key: 'profile', label: 'Profil', icon: 'user' },
   ];
   return (
     <nav className="tabbar">
@@ -505,7 +451,6 @@ export default function MobileApp() {
           />
         )}
 
-        {page === 'profile' && <ProfilePage syncData={syncData} onGoServer={() => setPage('server')} />}
       </div>
 
       <TabBar page={page} onNavigate={handleNavigate} />
