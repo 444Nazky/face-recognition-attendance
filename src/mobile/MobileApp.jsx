@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceScanOverlay from './FaceScanOverlay.jsx';
 import { api } from '../lib/api.js';
 import { verifyPassword } from '../lib/hash.js';
+import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
   getAttendance,
   getDailyState,
@@ -151,7 +153,7 @@ function LoginPage({ users, onLogin, onBack }) {
 }
 
 /* ---------------- Home ---------------- */
-function GuestHome({ syncData, onAbsenBlocked, onGoServer }) {
+function GuestHome({ syncData, onAbsenBlocked, onGoServer, theme, onToggleTheme }) {
   const userCount = syncData.users?.length || 0;
   return (
     <div className="m-page home-page">
@@ -165,7 +167,10 @@ function GuestHome({ syncData, onAbsenBlocked, onGoServer }) {
             <span>Mode lihat-saja · tanpa login</span>
           </div>
         </div>
-        <span className="pill warn-pill">Guest</span>
+        <div className="head-actions">
+          <span className="pill warn-pill">Guest</span>
+          <ThemeToggle compact theme={theme} onToggle={onToggleTheme} />
+        </div>
       </div>
 
       <div className="card guest-alert">
@@ -228,7 +233,7 @@ function GuestHome({ syncData, onAbsenBlocked, onGoServer }) {
   );
 }
 
-function UserHome({ user, displayName, dailyState, clockMs, synced, onAbsen, onRepeatOut }) {
+function UserHome({ user, displayName, dailyState, clockMs, synced, onAbsen, onRepeatOut, theme, onToggleTheme }) {
   const { hasIn, hasOut, inRec, outRec, nextType } = dailyState;
   const label = nextType === 'in' ? 'Absen Jam Masuk' : 'Absen Jam Pulang';
   const avatar = user?.avatar;
@@ -245,7 +250,10 @@ function UserHome({ user, displayName, dailyState, clockMs, synced, onAbsen, onR
             <span>{user ? (user.role === 'petugas' ? 'Petugas Absen' : 'Akun Personal') : 'Akun Personal'}</span>
           </div>
         </div>
-        <span className="pill success">{user?.nip ? `NIP ${user.nip}` : 'Personal'}</span>
+        <div className="head-actions">
+          <span className="pill success">{user?.nip ? `NIP ${user.nip}` : 'Personal'}</span>
+          <ThemeToggle compact theme={theme} onToggle={onToggleTheme} />
+        </div>
       </div>
 
       <div className="clock-card">
@@ -700,7 +708,16 @@ export default function MobileApp() {
   const [syncing, setSyncing] = useState(false);
   const [scanMode, setScanMode] = useState(null);
   const [toast, setToast] = useState(null);
+  const [theme, setTheme] = useState(getTheme);
   const toastTimer = useRef(null);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark'));
+  }
 
   useEffect(() => {
     const clock = setInterval(() => setNow(Date.now()), 1000);
@@ -871,6 +888,8 @@ export default function MobileApp() {
               syncData={syncData}
               onAbsenBlocked={() => notify('Masuk dulu untuk absen.')}
               onGoServer={() => setPage('server')}
+              theme={theme}
+              onToggleTheme={toggleTheme}
             />
           ) : (
             <UserHome
@@ -881,6 +900,8 @@ export default function MobileApp() {
               synced={Boolean(syncData.syncedAt)}
               onAbsen={() => setScanMode(dailyState.nextType)}
               onRepeatOut={() => notify('Kamu sudah absen pulang hari ini. Tombol reset ke Absen Masuk besok.')}
+              theme={theme}
+              onToggleTheme={toggleTheme}
             />
           ))}
 

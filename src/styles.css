@@ -1,4 +1,4 @@
-/* Tema gelap adalah default selama aplikasi masih tahap uji coba. */
+/* Tema gelap adalah default; tema terang diaktifkan lewat data-theme="light". */
 :root {
   color-scheme: dark;
   --bg: #0b1424;
@@ -36,6 +36,40 @@
     0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --primary-soft: #eff4ff;
+  --primary-text: #2563eb;
+  --success-soft: #e9f9f1;
+  --success-ink: #047857;
+  --warning-soft: #fef6e7;
+  --warning-ink: #b45309;
+}
+
+:root[data-theme='light'] {
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --purple-soft: #f3eeff;
+  --purple-ink: #6d28d9;
+  --pink-soft: #fdf2f8;
+  --pink-ink: #be185d;
+  --teal-soft: #ecfdf5;
+  --teal-ink: #0f766e;
+  --ink: #0f172a;
+  --sec: #475569;
+  --mut: #64748b;
+  --line: #e2e8f0;
+  --slate: #f1f5f9;
+  --canvas: #edf1f6;
+  --tabs: #e9eef5;
+  --track: #e2e8f0;
+  --thumb: #e8eef5;
+  --shadow: 0 30px 60px -30px rgba(15, 23, 42, 0.35), 0 4px 12px -4px rgba(15, 23, 42, 0.1),
+    0 0 0 1px rgba(15, 23, 42, 0.05);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -64,6 +98,32 @@ button {
   flex: none;
   display: inline-block;
   vertical-align: middle;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--sec);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.theme-toggle:hover {
+  color: var(--ink);
+  border-color: var(--primary);
+}
+.theme-toggle.compact {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 12px;
 }
 
 /* ============ Shared primitives ============ */
@@ -310,6 +370,11 @@ body:has(.m-shell) {
   align-items: center;
   gap: 10px;
 }
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .who {
   display: flex;
   align-items: center;
@@ -551,7 +616,7 @@ body:has(.m-shell) {
   width: min(370px, calc(100vw - 32px));
   background: #1c2a42;
   border: 1px solid var(--line);
-  color: var(--ink);
+  color: #f1f5f9;
   padding: 12px 14px;
   border-radius: 12px;
   font-size: 12px;

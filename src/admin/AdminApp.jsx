@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import Icon from '../components/Icon.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceEnrollCapture from './FaceEnrollCapture.jsx';
 import { api } from '../lib/api.js';
+import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 
 function initials(name = '') {
   return (
@@ -266,6 +268,7 @@ function UserModal({ modal, onClose, onSaved, notify }) {
 
 export default function AdminApp() {
   const [tab, setTab] = useState('users');
+  const [theme, setTheme] = useState(getTheme);
   const [users, setUsers] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [stats, setStats] = useState({ users: 0, withFace: 0, todayAttendance: 0, totalAttendance: 0 });
@@ -273,6 +276,14 @@ export default function AdminApp() {
   const [search, setSearch] = useState('');
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark'));
+  }
 
   const notify = useCallback((msg, kind = 'info') => {
     setToast({ msg, kind });
@@ -378,6 +389,7 @@ export default function AdminApp() {
             </p>
           </div>
           <div className="top-right">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <span className="date-chip">
               <Icon name="calendar" size={14} />
               {formatDate(new Date().toISOString())}
