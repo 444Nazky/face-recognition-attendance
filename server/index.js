@@ -174,20 +174,37 @@ app.post('/api/users', (req, res) => {
       faceDescriptors = [],
     } = req.body || {};
 
-    if (!name || !String(name).trim()) return res.status(422).json({ error: 'Nama wajib diisi' });
-    if (!username || !String(username).trim()) return res.status(422).json({ error: 'Username wajib diisi' });
-    if (!password || String(password).length < 4) {
-      return res.status(422).json({ error: 'Password minimal 4 karakter' });
-    }
+    const rawName = String(name || '').trim();
+    if (!rawName) return res.status(422).json({ error: 'Nama wajib diisi' });
     if (!['personal', 'petugas'].includes(role)) return res.status(422).json({ error: 'Role tidak valid' });
 
-    const normalizedUsername = String(username).trim().toLowerCase();
-    const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(normalizedUsername);
-    if (existing) return res.status(409).json({ error: 'Username sudah dipakai' });
+    // Username tidak lagi diisi dari dashboard: turunkan dari nama dan pastikan unik.
+    let normalizedUsername = String(username || '').trim().toLowerCase();
+    if (!normalizedUsername) {
+      const base = rawName
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[^a-z0-9]+/g, '.')
+        .replace(/^\.+|\.+$/g, '') || 'karyawan';
+      normalizedUsername = base;
+      let suffix = 2;
+      while (db.prepare('SELECT id FROM users WHERE username = ?').get(normalizedUsername)) {
+        normalizedUsername = `${base}.${suffix}`;
+        suffix += 1;
+      }
+    } else {
+      const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(normalizedUsername);
+      if (existing) return res.status(409).json({ error: 'Username sudah dipakai' });
+    }
+
+    // Password tidak dipakai untuk login lagi; bila tidak dikirim, buat acak agar kolom tetap valid.
+    const plainPassword =
+      password != null && String(password).length ? String(password) : crypto.randomBytes(18).toString('hex');
+    if (plainPassword.length < 4) return res.status(422).json({ error: 'Password minimal 4 karakter' });
 
     const descriptors = validateDescriptors(faceDescriptors);
     const salt = crypto.randomBytes(16).toString('hex');
-    const pwHash = hashPassword(String(password), salt);
+    const pwHash = hashPassword(plainPassword, salt);
     const now = timestamp();
 
     const info = db
@@ -196,7 +213,7 @@ app.post('/api/users', (req, res) => {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
-        String(name).trim(),
+        rawName,
         normalizedUsername,
         pwHash,
         salt,

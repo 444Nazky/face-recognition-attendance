@@ -52,13 +52,7 @@ function UserModal({ modal, onClose, onSaved, notify }) {
   const [step, setStep] = useState(faceOnly ? 'face' : 'form');
   const [form, setForm] = useState({
     name: existing?.name || '',
-    username: existing?.username || '',
-    password: '',
-    role: existing?.role || 'personal',
-    nip: existing?.nip || '',
     department: existing?.department || '',
-    position: existing?.position || '',
-    pattern: existing?.pattern || '',
   });
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -69,9 +63,6 @@ function UserModal({ modal, onClose, onSaved, notify }) {
 
   function validateForm() {
     if (!form.name.trim()) return 'Nama wajib diisi.';
-    if (!form.username.trim()) return 'Username wajib diisi.';
-    if (!editing && form.password.length < 4) return 'Password minimal 4 karakter.';
-    if (editing && form.password && form.password.length < 4) return 'Password baru minimal 4 karakter.';
     return '';
   }
 
@@ -79,12 +70,12 @@ function UserModal({ modal, onClose, onSaved, notify }) {
     setErrorMsg('');
     setSaving(true);
     try {
+      const data = { name: form.name.trim(), department: form.department.trim() };
       if (editing || faceOnly) {
         const payload = faceOnly
           ? { faceDescriptors, avatar }
           : {
-              ...form,
-              password: form.password || undefined,
+              ...data,
               ...(faceDescriptors ? { faceDescriptors } : {}),
               ...(avatar ? { avatar } : {}),
             };
@@ -92,7 +83,7 @@ function UserModal({ modal, onClose, onSaved, notify }) {
         notify(faceOnly || faceDescriptors ? 'Data karyawan & wajah berhasil disimpan.' : 'Data karyawan berhasil diperbarui.', 'success');
       } else {
         await api.createUser({
-          ...form,
+          ...data,
           faceDescriptors: faceDescriptors || [],
           avatar: avatar || ''
         });
@@ -147,67 +138,10 @@ function UserModal({ modal, onClose, onSaved, notify }) {
                   </div>
                 </div>
                 <div className="field-group">
-                  <label>Username</label>
-                  <div className="input">
-                    <Icon name="user" size={14} />
-                    <input
-                      value={form.username}
-                      onChange={(e) => update('username', e.target.value)}
-                      placeholder="arya.rahman"
-                      autoCapitalize="none"
-                      spellCheck="false"
-                    />
-                  </div>
-                </div>
-                <div className="field-group">
-                  <label>Password {editing ? '(kosongkan jika tidak diubah)' : ''}</label>
-                  <div className="input">
-                    <Icon name="lock" size={14} />
-                    <input
-                      type="password"
-                      value={form.password}
-                      onChange={(e) => update('password', e.target.value)}
-                      placeholder={editing ? '••••••' : 'Minimal 4 karakter'}
-                      autoComplete="new-password"
-                    />
-                  </div>
-                </div>
-                <div className="field-group">
-                  <label>Jenis akun</label>
-                  <div className="input">
-                    <Icon name="shield" size={14} />
-                    <select value={form.role} onChange={(e) => update('role', e.target.value)}>
-                      <option value="personal">Personal</option>
-                      <option value="petugas">Petugas Absen</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="field-group">
-                  <label>NIP</label>
-                  <div className="input">
-                    <Icon name="calendar" size={14} />
-                    <input value={form.nip} onChange={(e) => update('nip', e.target.value)} placeholder="19870213" />
-                  </div>
-                </div>
-                <div className="field-group">
-                  <label>Jabatan</label>
-                  <div className="input">
-                    <Icon name="shield" size={14} />
-                    <input value={form.position} onChange={(e) => update('position', e.target.value)} placeholder="Mandor Panen" />
-                  </div>
-                </div>
-                <div className="field-group">
-                  <label>Departemen / afdeling</label>
+                  <label>Departemen</label>
                   <div className="input">
                     <Icon name="grid" size={14} />
-                    <input value={form.department} onChange={(e) => update('department', e.target.value)} placeholder="Afdeling I · Seberuang" />
-                  </div>
-                </div>
-                <div className="field-group">
-                  <label>Pattern (opsional, ikut disinkronkan)</label>
-                  <div className="input">
-                    <Icon name="lock" size={14} />
-                    <input value={form.pattern} onChange={(e) => update('pattern', e.target.value)} placeholder="Contoh: 1235789" />
+                    <input value={form.department} onChange={(e) => update('department', e.target.value)} placeholder="Nama departemen" />
                   </div>
                 </div>
               </div>
