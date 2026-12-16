@@ -17,6 +17,8 @@ import {
   todayStr,
 } from '../lib/store.js';
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 function pad2(value) {
   return String(value).padStart(2, '0');
 }
@@ -107,8 +109,66 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
   );
 }
 
+/* ---------------- Kartu progres sinkronisasi ---------------- */
+function SyncCard({ kind, title, card }) {
+  if (!card) return null;
+  const finished = card.state === 'done';
+  const doneCount = card.items.reduce((sum, item) => sum + item.done, 0);
+  const totalCount = card.items.reduce((sum, item) => sum + item.total, 0);
+  let badge = `${doneCount}/${totalCount}`;
+  if (finished) {
+    if (card.error) badge = 'Gagal';
+    else if (card.empty) badge = 'Selesai';
+    else badge = kind === 'upload' ? 'Terkirim Semua' : 'Up-to-date';
+  }
+  const checkedAt = card.checkedAt
+    ? new Date(card.checkedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    : '';
+
+  return (
+    <div className={`sync-card ${kind}${finished ? ' is-finished' : ''}`}>
+      <div className="sync-card-head">
+        <strong>{title}</strong>
+        <span className={`sync-card-badge${finished ? ' done' : ''}${card.error ? ' error' : ''}`}>{badge}</span>
+      </div>
+
+      {finished && card.empty ? (
+        <div className="sync-empty">
+          <Icon name="cloudCheck" size={28} />
+          <strong>{card.emptyTitle}</strong>
+          <span>{card.emptyDesc}</span>
+          {checkedAt && <span className="sync-empty-time">Dicek {checkedAt}</span>}
+        </div>
+      ) : (
+        card.items.map((item) => {
+          const complete = item.done >= item.total;
+          const pct = item.total ? Math.min(100, (item.done / item.total) * 100) : 0;
+          return (
+            <div className="sync-item" key={item.key}>
+              <div className="sync-item-row">
+                <span className={`sync-item-ic${complete ? ' done' : ''}`}>
+                  {complete ? <Icon name="check" size={14} /> : <span className="spinner scan-spinner" />}
+                </span>
+                <span className="sync-item-label">{item.label}</span>
+                <span className="sync-item-count">
+                  {item.done}/{item.total}
+                </span>
+              </div>
+              <div className="sync-item-bar">
+                <i className={complete ? 'done' : ''} style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          );
+        })
+      )}
+
+      {finished && card.error && <p className="sync-card-error">Sebagian data gagal diproses.</p>}
+    </div>
+  );
+}
+
 /* ---------------- Pengaturan / Server ---------------- */
-function ServerPage({ endpoint, serverName, onSaveEndpoint, syncing, onSync, onUpdate }) {
+function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, onSync, onUpdate }) {
   const [name, setName] = useState(serverName);
   const [url, setUrl] = useState(endpoint);
   const [editing, setEditing] = useState(false);
@@ -237,8 +297,15 @@ function ServerPage({ endpoint, serverName, onSaveEndpoint, syncing, onSync, onU
 
       <button className="btn ghost big sync-btn" onClick={onSync} disabled={syncing}>
         {syncing ? <span className="spinner dark" /> : <Icon name="cloud" size={18} />}
-        <span>{syncing ? 'Menyinkronkan...' : 'Sinkronisasi'}</span>
+        <span>{syncing ? 'Menyinkronkan Data...' : 'Sinkronisasi'}</span>
       </button>
+
+      {syncRun && (
+        <>
+          <SyncCard kind="upload" title="Upload Data Presensi" card={syncRun.upload} />
+          <SyncCard kind="download" title="Download Data Admin" card={syncRun.download} />
+        </>
+      )}
     </div>
   );
 }
@@ -388,6 +455,7 @@ export default function MobileApp() {
   const [records, setRecords] = useState(getAttendance);
   const [now, setNow] = useState(Date.now());
   const [syncing, setSyncing] = useState(false);
+  const [syncRun, setSyncRun] = useState(null);
   const [online, setOnline] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -437,9 +505,57 @@ export default function MobileApp() {
   async function handleSync() {
     if (syncing) return;
     setSyncing(true);
-    try {
-      const pending = records.filter((r) => r.pending);
-      let pushed = 0;
+
+    const pending = records.filter((r) => r.pending);
+    const pendingPhotos = pending.filter((r) => r.photo).length;
+    const localUsers = syncData.users || [];
+
+    const run = {
+      upload: {
+        state: pending.length ? 'running' : 'checking',
+        items: pending.length
+          ? [
+              { key: 'logs', label: `${pending.length} log absen`, total: pending.length, done: 0 },
+              ...(pendingPhotos
+                ? [{ key: 'photos', label: `${pendingPhotos} foto verifikasi`, total: pendingPhotos, done: 0 }]
+                : []),
+            ]
+          : [{ key: 'check', label: 'Memeriksa antrean presensi...', total: 1, done: 0 }],
+        empty: false,
+        emptyTitle: 'Tidak Ada Antrean Upload',
+        emptyDesc: 'Semua data presensi di perangkat sudah terkirim ke server.',
+        checkedAt: null,
+        error: false,
+      },
+      download: {
+        state: 'checking',
+        items: [{ key: 'check', label: 'Memeriksa pembaruan server...', total: 1, done: 0 }],
+        empty: false,
+        emptyTitle: 'Data Admin Sudah Terbaru',
+        emptyDesc: 'Data karyawan dan wajah di perangkat sudah sama dengan server.',
+        checkedAt: null,
+        error: false,
+      },
+    };
+    const publish = () => setSyncRun(JSON.parse(JSON.stringify(run)));
+
+    publish();
+
+    // Durasi minimum agar animasi pengecekan tetap terlihat walau request cepat.
+    const minCheck = sleep(850);
+
+    const uploadTask = (async () => {
+      if (!pending.length) {
+        await minCheck;
+        run.upload.items = [{ key: 'check', label: 'Memeriksa antrean presensi...', total: 1, done: 1 }];
+        publish();
+        await sleep(320);
+        run.upload.empty = true;
+        run.upload.state = 'done';
+        run.upload.checkedAt = new Date().toISOString();
+        publish();
+        return;
+      }
       for (const rec of pending) {
         try {
           await api.postAttendance(endpoint, {
@@ -450,7 +566,12 @@ export default function MobileApp() {
             matchScore: rec.matchScore,
             photo: rec.photo || '',
           });
-          pushed += 1;
+          const logs = run.upload.items.find((item) => item.key === 'logs');
+          if (logs) logs.done += 1;
+          if (rec.photo) {
+            const photos = run.upload.items.find((item) => item.key === 'photos');
+            if (photos) photos.done += 1;
+          }
           setRecords((prev) => {
             const next = prev.map((r) => (r.id === rec.id ? { ...r, pending: false, photo: '' } : r));
             saveAttendance(next);
@@ -458,23 +579,70 @@ export default function MobileApp() {
           });
         } catch {
           // tetap pending, coba lagi pada sinkronisasi berikutnya
+          run.upload.error = true;
         }
+        publish();
       }
-      const res = await api.sync(endpoint);
-      const data = setSyncData(res.serverTime, res.users);
-      setSyncDataState(data);
-      const withFace = (res.users || []).filter((u) => (u.faceDescriptors || []).length > 0).length;
-      notify(
-        `Sinkronisasi berhasil: ${(res.users || []).length} pengguna, ${withFace} wajah terdaftar${
-          pushed ? `, ${pushed} absensi terkirim` : ''
-        }.`,
-        'success'
-      );
-    } catch (err) {
-      notify(`Sinkronisasi gagal: ${err.message}`, 'error');
-    } finally {
-      setSyncing(false);
-    }
+      run.upload.state = 'done';
+      run.upload.checkedAt = new Date().toISOString();
+      publish();
+    })();
+
+    const downloadTask = (async () => {
+      try {
+        const res = await api.sync(endpoint);
+        const users = res.users || [];
+        const faces = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
+        const sameData = JSON.stringify(users) === JSON.stringify(localUsers);
+
+        await minCheck;
+
+        if (sameData) {
+          const data = setSyncData(res.serverTime, users);
+          setSyncDataState(data);
+          run.download.items = [{ key: 'check', label: 'Memeriksa pembaruan server...', total: 1, done: 1 }];
+          publish();
+          await sleep(320);
+          run.download.empty = true;
+          run.download.state = 'done';
+          run.download.checkedAt = new Date().toISOString();
+          publish();
+          return;
+        }
+
+        run.download.items = [
+          { key: 'users', label: `${users.length} data karyawan`, total: users.length, done: 0 },
+          ...(faces ? [{ key: 'faces', label: `${faces} wajah terdaftar`, total: faces, done: 0 }] : []),
+        ];
+        publish();
+
+        // Angka pecahan mengikuti jumlah data riil yang diterima dari server.
+        const steps = 24;
+        for (let step = 1; step <= steps; step += 1) {
+          for (const item of run.download.items) {
+            item.done = Math.min(item.total, Math.round((item.total * step) / steps));
+          }
+          publish();
+          await sleep(900 / steps);
+        }
+
+        const data = setSyncData(res.serverTime, users);
+        setSyncDataState(data);
+
+        run.download.state = 'done';
+        run.download.checkedAt = new Date().toISOString();
+        publish();
+      } catch (err) {
+        run.download.state = 'done';
+        run.download.error = true;
+        run.download.checkedAt = new Date().toISOString();
+        publish();
+        notify(`Sinkronisasi gagal: ${err.message}`, 'error');
+      }
+    })();
+
+    await Promise.all([uploadTask, downloadTask]);
+    setSyncing(false);
   }
 
   async function handleUpdate() {
@@ -560,6 +728,7 @@ export default function MobileApp() {
           <ServerPage
             endpoint={endpoint}
             serverName={serverName}
+            syncRun={syncRun}
             onSaveEndpoint={handleSaveEndpoint}
             syncing={syncing}
             onSync={handleSync}
