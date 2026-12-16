@@ -115,7 +115,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
 
     const finishSuccess = async (match) => {
       const video = videoRef.current;
-      const snapshot = captureSnapshot(video, 320);
+      const snapshot = captureSnapshot(video, 640);
       releaseStream();
       const now = new Date();
       const date = todayStr(now);

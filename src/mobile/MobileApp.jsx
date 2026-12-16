@@ -457,7 +457,7 @@ export default function MobileApp() {
           });
           pushed += 1;
           setRecords((prev) => {
-            const next = prev.map((r) => (r.id === rec.id ? { ...r, pending: false } : r));
+            const next = prev.map((r) => (r.id === rec.id ? { ...r, pending: false, photo: '' } : r));
             saveAttendance(next);
             return next;
           });
@@ -509,7 +509,7 @@ export default function MobileApp() {
         photo: record.photo || '',
       });
       setRecords((prev) => {
-        const next = prev.map((r) => (r.id === record.id ? { ...r, pending: false } : r));
+        const next = prev.map((r) => (r.id === record.id ? { ...r, pending: false, photo: '' } : r));
         saveAttendance(next);
         return next;
       });
