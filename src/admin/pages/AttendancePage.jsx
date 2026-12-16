@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
-import { getOfficeSettings, minutesFromIso, minutesFromTimeStr } from '../../lib/office.js';
 import './attendance-photo.css';
 
 function formatTime(iso) {
@@ -14,8 +13,6 @@ function todayLocalStr() {
 }
 
 export default function AttendancePage({ users, attendance }) {
-  const settings = getOfficeSettings();
-  const lateLimit = minutesFromTimeStr(settings.shiftStart) + Number(settings.toleranceMinutes || 0);
   const [from, setFrom] = useState(todayLocalStr());
   const [to, setTo] = useState(todayLocalStr());
   const [query, setQuery] = useState('');
@@ -66,8 +63,6 @@ export default function AttendancePage({ users, attendance }) {
     if (value && value < from) setFrom(value);
   }
 
-  const isLate = (r) => r.type === 'in' && minutesFromIso(r.timestamp) > lateLimit;
-
   return (
     <>
       <div className="card card-pad filters">
@@ -96,7 +91,7 @@ export default function AttendancePage({ users, attendance }) {
             <div className="table-empty"><Icon name="clock" size={26} /><strong>Tidak ada record</strong><span>Ubah jarak tanggal atau kata kunci pencarian untuk melihat data lain.</span></div>
           ) : (
             <table className="table">
-              <thead><tr><th>Karyawan</th><th>Jenis</th><th>Waktu</th><th>Skor wajah</th><th>Status</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
+              <thead><tr><th>Karyawan</th><th>Jenis</th><th>Waktu</th><th>Skor wajah</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
               <tbody>
                 {rows.map((a) => (
                   <tr key={a.id}>
@@ -104,7 +99,6 @@ export default function AttendancePage({ users, attendance }) {
                     <td><span className={`badge ${a.type === 'in' ? 'ok' : 'wfa'}`}>{a.type === 'in' ? 'Masuk' : 'Pulang'}</span></td>
                     <td className="num">{formatTime(a.timestamp)}</td>
                     <td className="num">{a.matchScore != null ? `${a.matchScore}%` : '—'}</td>
-                    <td>{a.type === 'in' ? (isLate(a) ? <span className="badge no">Terlambat</span> : <span className="badge ok">Tepat waktu</span>) : <span className="badge leave">Pulang</span>}</td>
                     <td><div className="row-actions" style={{ justifyContent: 'flex-end' }}><button type="button" className="btn sm ghost" onClick={() => { setDetail(a); setPreviewPhoto(false); }}><Icon name="eye" size={13} /> Detail</button></div></td>
                   </tr>
                 ))}

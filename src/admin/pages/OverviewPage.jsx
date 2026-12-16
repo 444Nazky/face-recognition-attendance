@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import Icon from '../../components/Icon.jsx';
-import { getOfficeSettings, minutesFromIso, minutesFromTimeStr } from '../../lib/office.js';
 
 function dayKey(offset = 0) {
   const d = new Date();
@@ -14,9 +13,6 @@ function shortDay(isoDate) {
 }
 
 export default function OverviewPage({ users, attendance, stats, today }) {
-  const settings = getOfficeSettings();
-  const lateLimit = minutesFromTimeStr(settings.shiftStart) + Number(settings.toleranceMinutes || 0);
-
   const calc = useMemo(() => {
     const todayIn = new Map();
     for (const r of attendance) {
@@ -25,13 +21,9 @@ export default function OverviewPage({ users, attendance, stats, today }) {
       if (!prev || String(r.timestamp) < String(prev.timestamp)) todayIn.set(r.username, r);
     }
     const present = todayIn.size;
-    let late = 0;
-    for (const r of todayIn.values()) {
-      if (minutesFromIso(r.timestamp) > lateLimit) late += 1;
-    }
     const total = users.length;
-    return { present, late, total, absent: Math.max(0, total - present) };
-  }, [users, attendance, today, lateLimit]);
+    return { present, total, absent: Math.max(0, total - present) };
+  }, [users, attendance, today]);
 
   const week = useMemo(() => {
     return [6, 5, 4, 3, 2, 1, 0].map((off) => {
@@ -56,16 +48,11 @@ export default function OverviewPage({ users, attendance, stats, today }) {
 
   return (
     <>
-      <div className="kpi-grid">
+      <div className="kpi-grid cols-2">
         <div className="card card-pad kpi">
           <b>{calc.present}</b>
           <span>Hadir hari ini</span>
           <div className="kpi-track"><i style={{ width: `${pct(calc.present)}%` }} /></div>
-        </div>
-        <div className="card card-pad kpi">
-          <b>{calc.late}</b>
-          <span>Terlambat</span>
-          <div className="kpi-track"><i style={{ width: `${pct(calc.late)}%`, background: 'var(--warning)' }} /></div>
         </div>
         <div className="card card-pad kpi">
           <b>{calc.absent}</b>
@@ -94,8 +81,7 @@ export default function OverviewPage({ users, attendance, stats, today }) {
         <div className="card card-pad panel">
           <h3>Komposisi status hari ini</h3>
           <p className="panel-sub">Berdasarkan absen masuk {today}</p>
-          <div className="status-row"><span className="dot ok" /> Tepat waktu <span className="num">{calc.present - calc.late}</span></div>
-          <div className="status-row"><span className="dot warn" /> Terlambat <span className="num">{calc.late}</span></div>
+          <div className="status-row"><span className="dot ok" /> Hadir hari ini <span className="num">{calc.present}</span></div>
           <div className="status-row"><span className="dot mut" /> Belum absen <span className="num">{calc.absent}</span></div>
           <div className="status-row"><span className="dot info" /> Total karyawan <span className="num">{calc.total}</span></div>
         </div>

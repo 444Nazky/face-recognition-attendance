@@ -1,6 +1,5 @@
 const LS = {
   locations: 'absensi.locations',
-  settings: 'absensi.settings',
 };
 
 function read(key, fallback) {
@@ -51,15 +50,6 @@ const DEFAULT_LOCATIONS = [
   },
 ];
 
-const DEFAULT_SETTINGS = {
-  toleranceMinutes: 15,
-  shiftStart: '08:00',
-  deviceBinding: true,
-  fakeGpsDetection: true,
-  livenessDetection: true,
-  selfieProof: true,
-};
-
 export function getLocations() {
   const list = read(LS.locations, null);
   if (!Array.isArray(list)) {
@@ -72,17 +62,6 @@ export function getLocations() {
 export function saveLocations(list) {
   write(LS.locations, list);
   return list;
-}
-
-export function getOfficeSettings() {
-  const saved = read(LS.settings, null);
-  return { ...DEFAULT_SETTINGS, ...(saved || {}) };
-}
-
-export function saveOfficeSettings(patch) {
-  const next = { ...getOfficeSettings(), ...patch };
-  write(LS.settings, next);
-  return next;
 }
 
 // Ekstrak koordinat dari link Google Maps yang ditempel.
@@ -103,16 +82,6 @@ export function parseGmapsUrl(text) {
 
 export function isValidCoord(lat, lng) {
   return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-}
-
-export function minutesFromTimeStr(hhmm) {
-  const [h, m] = String(hhmm || '08:00').split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-}
-
-export function minutesFromIso(iso) {
-  const d = new Date(iso);
-  return d.getHours() * 60 + d.getMinutes();
 }
 
 export function uid(prefix) {
