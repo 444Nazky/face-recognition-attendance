@@ -379,6 +379,119 @@
   padding: 3px 8px;
 }
 
+.admin-app .sites-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.admin-app .sites-map-col {
+  min-width: 0;
+}
+
+.admin-app .sites-map-col .offline-map {
+  max-width: none;
+  margin: 0;
+}
+
+.admin-app .sites-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-app .sites-active-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.admin-app .sites-active-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--sec);
+}
+
+.admin-app .sites-active-top .radius-badge {
+  margin-left: auto;
+}
+
+.admin-app .sites-active-name strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-app .sites-active-name .mono {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--mut);
+}
+
+.admin-app .sites-registered-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.admin-app .sites-registered-head strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-app .sites-side .site-list {
+  margin-top: 0;
+}
+
+.admin-app .sites-side .site-item {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  align-items: center;
+}
+
+.admin-app .sites-side .site-item .grow {
+  flex: 1 1 100%;
+}
+
+.admin-app .sites-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-app .sites-side .site-item .radius-badge {
+  margin-right: auto;
+}
+
+.admin-app .geo-active-badge {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+
+@media (max-width: 900px) {
+  .admin-app .sites-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .admin-app .site-list {
   display: flex;
   flex-direction: column;

@@ -146,37 +146,55 @@ export default function SitesPage({ userCount, notify }) {
         <div className="card card-pad panel">
           <h3>Lokasi &amp; geofence</h3>
           <p className="panel-sub">{locations.length} titik operasional · {userCount} karyawan terdaftar</p>
-          <div style={{ marginTop: 12 }}>
-            <OfflineMapPreview sites={locations} activeId={active?.id} radius={clampRadius(shownRadius)} />
-            <p className="panel-sub" style={{ marginTop: 8 }}>Titik biru = titik aktif, lingkaran hijau = batas geofence {clampRadius(shownRadius)} m.</p>
-          </div>
-          {active && (
-            <div style={{ marginTop: 12 }}>
-              <div className="status-row"><span className="dot ok" /> Titik aktif <strong style={{ marginLeft: 4 }}>{active.name}</strong><span className="radius-badge">{clampRadius(shownRadius)} m</span></div>
-              <div className="status-row"><span className="mono" style={{ fontSize: 11 }}>{Number(active.lat).toFixed(6)}, {Number(active.lng).toFixed(6)}</span></div>
-              <div style={{ marginTop: 8 }}>
-                <label style={{ fontSize: 11, color: 'var(--mut)' }}>Radius geofence ({MIN_RADIUS}–{MAX_RADIUS} m)</label>
-                <input type="range" className="radius-slider" min={MIN_RADIUS} max={MAX_RADIUS} step={5} value={clampRadius(shownRadius)} onChange={(e) => setRadiusDraft(Number(e.target.value))} aria-label="Radius geofence" />
-                {radiusDraft != null && radiusDraft !== active.radius && (
-                  <button type="button" className="btn primary sm" style={{ marginTop: 8 }} onClick={applyRadius}><Icon name="check" size={13} /> Terapkan radius {clampRadius(shownRadius)} m</button>
-                )}
-              </div>
+          <div className="sites-layout">
+            <div className="sites-map-col">
+              <OfflineMapPreview sites={locations} activeId={active?.id} radius={clampRadius(shownRadius)} />
+              <p className="panel-sub" style={{ marginTop: 8 }}>Titik biru = titik aktif, lingkaran hijau = batas geofence {clampRadius(shownRadius)} m.</p>
             </div>
-          )}
-          <div className="site-list">
-            {locations.map((l) => (
-              <div key={l.id} className={`site-item${l.id === active?.id ? ' active' : ''}`}>
-                <div className="grow">
-                  <strong>{l.name}</strong>
-                  <span className="mono">{Number(l.lat).toFixed(4)}, {Number(l.lng).toFixed(4)}</span>
+            <aside className="sites-side">
+              {active && (
+                <div className="sites-active-card">
+                  <div className="sites-active-top">
+                    <span className="dot ok" />
+                    <span>Titik aktif</span>
+                    <span className="radius-badge">{clampRadius(shownRadius)} m</span>
+                  </div>
+                  <div className="sites-active-name">
+                    <strong>{active.name}</strong>
+                    <span className="mono">{Number(active.lat).toFixed(6)}, {Number(active.lng).toFixed(6)}</span>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 11, color: 'var(--mut)' }}>Radius geofence ({MIN_RADIUS}–{MAX_RADIUS} m)</label>
+                    <input type="range" className="radius-slider" min={MIN_RADIUS} max={MAX_RADIUS} step={5} value={clampRadius(shownRadius)} onChange={(e) => setRadiusDraft(Number(e.target.value))} aria-label="Radius geofence" />
+                    {radiusDraft != null && radiusDraft !== active.radius && (
+                      <button type="button" className="btn primary sm" style={{ marginTop: 8 }} onClick={applyRadius}><Icon name="check" size={13} /> Terapkan radius {clampRadius(shownRadius)} m</button>
+                    )}
+                  </div>
                 </div>
-                <span className="radius-badge">{l.radius} m</span>
-                <button type="button" className="btn sm ghost" onClick={() => { setActiveSite(l.id); setModal({ mode: 'edit', site: l }); }}><Icon name="target" size={13} /> Geofence</button>
-                <button type="button" className="btn sm danger" onClick={() => removeSite(l.id)} title="Hapus lokasi"><Icon name="trash" size={13} /></button>
+              )}
+              <div className="sites-registered-head">
+                <strong>Titik geofencing terdaftar</strong>
+                <span className="radius-badge">{locations.length} titik</span>
               </div>
-            ))}
+              <div className="site-list">
+                {locations.map((l) => (
+                  <div key={l.id} className={`site-item${l.id === active?.id ? ' active' : ''}`}>
+                    <div className="grow">
+                      <div className="sites-item-title">
+                        <strong>{l.name}</strong>
+                        {l.id === active?.id && <span className="geo-active-badge">Aktif</span>}
+                      </div>
+                      <span className="mono">{Number(l.lat).toFixed(4)}, {Number(l.lng).toFixed(4)}</span>
+                    </div>
+                    <span className="radius-badge">{l.radius} m</span>
+                    <button type="button" className="btn sm ghost" onClick={() => { setActiveSite(l.id); setModal({ mode: 'edit', site: l }); }}><Icon name="target" size={13} /> Geofence</button>
+                    <button type="button" className="btn sm danger" onClick={() => removeSite(l.id)} title="Hapus lokasi"><Icon name="trash" size={13} /></button>
+                  </div>
+                ))}
+              </div>
+              <button type="button" className="btn primary" onClick={() => setModal({ mode: 'create' })}><Icon name="plus" size={14} /> Tambah Lokasi</button>
+            </aside>
           </div>
-          <button type="button" className="btn primary" style={{ marginTop: 12 }} onClick={() => setModal({ mode: 'create' })}><Icon name="plus" size={14} /> Tambah Lokasi</button>
         </div>
       </div>
 
