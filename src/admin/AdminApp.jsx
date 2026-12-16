@@ -52,6 +52,7 @@ function UserModal({ modal, onClose, onSaved, notify }) {
   const [step, setStep] = useState(faceOnly ? 'face' : 'form');
   const [form, setForm] = useState({
     name: existing?.name || '',
+    nip: existing?.nip || '',
     department: existing?.department || '',
   });
   const [saving, setSaving] = useState(false);
@@ -70,7 +71,7 @@ function UserModal({ modal, onClose, onSaved, notify }) {
     setErrorMsg('');
     setSaving(true);
     try {
-      const data = { name: form.name.trim(), department: form.department.trim() };
+      const data = { name: form.name.trim(), nip: form.nip.trim(), department: form.department.trim() };
       if (editing || faceOnly) {
         const payload = faceOnly
           ? { faceDescriptors, avatar }
@@ -138,6 +139,13 @@ function UserModal({ modal, onClose, onSaved, notify }) {
                   </div>
                 </div>
                 <div className="field-group">
+                  <label>NIP</label>
+                  <div className="input">
+                    <Icon name="user" size={14} />
+                    <input value={form.nip} onChange={(e) => update('nip', e.target.value)} placeholder="Contoh: 12345678" inputMode="numeric" autoComplete="off" />
+                  </div>
+                </div>
+                <div className="field-group" style={{ gridColumn: '1 / -1' }}>
                   <label>Departemen</label>
                   <div className="input">
                     <Icon name="grid" size={14} />
