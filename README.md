@@ -59,19 +59,18 @@ Aplikasi sudah berjalan di `nazky@192.168.1.123` pada port `8081` sebagai contai
 - Health API: `http://192.168.1.123:8081/api/health`
 - Unduh APK: `http://192.168.1.123:8081/release/absensi-karyamas-0.1.0.apk`
 
-Update/deploy ulang dari komputer dev:
+Server memakai clone git di `~/absensi-face-recognition` (bukan rsync). Update/deploy dari komputer dev:
 
 ```bash
-rsync -avz --delete \
-  --exclude node_modules --exclude dist --exclude data --exclude android \
-  --exclude .git --exclude design --exclude prompts --exclude assets \
-  --exclude .playwright-mcp --exclude '*.log' \
-  ./ nazky@192.168.1.123:~/absensi-face-recognition/
-
-ssh nazky@192.168.1.123 'cd ~/absensi-face-recognition && docker compose up -d --build'
+git push origin main
+ssh nazky@192.168.1.123 'cd ~/absensi-face-recognition && git checkout -- . && git pull --ff-only origin main && node ~/strip-absensi-comments.cjs && ./rebuild.sh'
 ```
 
-Catatan: `--exclude release` sengaja tidak dipakai agar APK di folder `release/` ikut terunggah. Data pengguna & absensi tersimpan di `~/absensi-face-recognition/data/absensi.db` di server (jangan dihapus saat deploy).
+- `~/absensi-face-recognition/rebuild.sh` — pull, strip komentar, build image, restart, cek health.
+- `~/absensi-face-recognition/restart.sh` — restart container tanpa build.
+- `~/strip-absensi-comments.cjs` — pembersih komentar source di server (wajib setelah pull).
+
+Jika `192.168.1.123` menjawab "No route to host", ulangi perintah ssh dengan `nazky@ubuntu.local`. Data pengguna & absensi tersimpan di `~/absensi-face-recognition/data/absensi.db` di server (jangan dihapus saat deploy) dan folder `release/` dipakai untuk APK.
 
 ## Alur Mobile (sesuai permintaan)
 
