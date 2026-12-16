@@ -68,11 +68,6 @@ export default function OverviewPage({ users, attendance, stats, today }) {
           <div className="kpi-track"><i style={{ width: `${pct(calc.late)}%`, background: 'var(--warning)' }} /></div>
         </div>
         <div className="card card-pad kpi">
-          <b>0</b>
-          <span>Izin / cuti</span>
-          <div className="kpi-track"><i style={{ width: '0%' }} /></div>
-        </div>
-        <div className="card card-pad kpi">
           <b>{calc.absent}</b>
           <span>Belum absen</span>
           <div className="kpi-track"><i style={{ width: `${pct(calc.absent)}%`, background: 'var(--mut)' }} /></div>
