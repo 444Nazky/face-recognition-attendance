@@ -70,7 +70,7 @@ export default function OverviewPage({ users, attendance, stats, today }) {
         <div className="card card-pad kpi">
           <b>{calc.absent}</b>
           <span>Belum absen</span>
-          <div className="kpi-track"><i style={{ width: `${pct(calc.absent)}%`, background: 'var(--mut)' }} /></div>
+          <div className="kpi-track"><i style={{ width: `${pct(calc.absent)}%`, background: 'var(--track)' }} /></div>
         </div>
       </div>
 
