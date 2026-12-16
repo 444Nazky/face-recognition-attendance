@@ -2,20 +2,13 @@ import * as faceapi from '@vladmandic/face-api';
 
 export const MATCH_SCORE_THRESHOLD = 90;
 export const GOOD_FRAMES_REQUIRED = 3;
-export const ENROLL_ANGLES = [
-  { key: 'front', label: 'Hadap depan', hint: 'Lihat lurus ke kamera' },
-  { key: 'left', label: 'Hadap kiri', hint: 'Tolehkan wajah sedikit ke kiri' },
-  { key: 'right', label: 'Hadap kanan', hint: 'Tolehkan wajah sedikit ke kanan' },
-];
-
-// Tiap sudut dikumpulkan dari beberapa bingkai berurutan lalu dirata-rata,
-// supaya descriptor pendaftaran lebih detail dan stabil.
-export const ENROLL_SAMPLES_PER_ANGLE = 8;
-// Batas yaw ternormalisasi (offset hidung terhadap jarak antar mata).
-// yaw > 0 berarti hidung bergeser ke kanan citra, yaitu wajah menoleh
-// ke kiri pengguna (kamera depan tidak di-mirror pada frame mentah).
-export const ENROLL_FRONT_YAW_MAX = 0.1;
-export const ENROLL_SIDE_YAW_MIN = 0.12;
+// Pendaftaran wajah memakai perekaman beruntun (burst capture) frontal,
+// minimal 100 sampel gambar seperti panel Image Samples Teachable Machine.
+export const ENROLL_TARGET_SAMPLES = 100;
+export const ENROLL_CLUSTER_COUNT = 3;
+const SHARPNESS_MIN = 10;
+const BRIGHTNESS_MIN = 15;
+const BRIGHTNESS_MAX = 245;
 
 let modelsPromise = null;
 
@@ -96,51 +89,74 @@ export function identifyBestMatch(descriptor, users) {
   return top;
 }
 
-function avgPoints(points) {
-  let x = 0;
-  let y = 0;
-  for (const p of points) {
-    x += p.x;
-    y += p.y;
+// Validasi kualitas bingkai wajah agar sampel kosong/blur tidak masuk dataset.
+// Menghitung kecerahan rata-rata dan varians Laplacian pada crop wajah kecil.
+let qualityCanvas = null;
+export function checkFrameQuality(videoEl, box) {
+  if (!videoEl || !videoEl.videoWidth || !box) return { ok: false, reason: 'Wajah belum terdeteksi' };
+  const vw = videoEl.videoWidth;
+  const vh = videoEl.videoHeight;
+  const size = 64;
+  if (!qualityCanvas) qualityCanvas = document.createElement('canvas');
+  qualityCanvas.width = size;
+  qualityCanvas.height = size;
+  const ctx = qualityCanvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return { ok: true };
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const side = Math.min(vw, vh, Math.max(box.width, box.height) * 1.15);
+  const sx = Math.max(0, Math.min(vw - side, cx - side / 2));
+  const sy = Math.max(0, Math.min(vh - side, cy - side / 2));
+  ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, size, size);
+  const data = ctx.getImageData(0, 0, size, size).data;
+  const gray = new Float32Array(size * size);
+  let sum = 0;
+  for (let i = 0; i < gray.length; i += 1) {
+    const p = i * 4;
+    const v = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    gray[i] = v;
+    sum += v;
   }
-  return { x: x / points.length, y: y / points.length };
+  const mean = sum / gray.length;
+  let lapSum = 0;
+  let lapSqSum = 0;
+  let lapCount = 0;
+  for (let y = 1; y < size - 1; y += 1) {
+    for (let x = 1; x < size - 1; x += 1) {
+      const i = y * size + x;
+      const lap = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - size] - gray[i + size];
+      lapSum += lap;
+      lapSqSum += lap * lap;
+      lapCount += 1;
+    }
+  }
+  const lapMean = lapSum / lapCount;
+  const sharpness = lapSqSum / lapCount - lapMean * lapMean;
+  if (mean < BRIGHTNESS_MIN) return { ok: false, mean, sharpness, reason: 'Pencahayaan terlalu gelap' };
+  if (mean > BRIGHTNESS_MAX) return { ok: false, mean, sharpness, reason: 'Pencahayaan terlalu terang' };
+  if (sharpness < SHARPNESS_MIN) return { ok: false, mean, sharpness, reason: 'Gambar kurang tajam — tahan posisi' };
+  return { ok: true, mean, sharpness };
 }
 
-// Perkiraan arah hadap dari landmark 68 titik: posisi ujung hidung
-// relatif terhadap titik tengah kedua mata, dinormalisasi jarak mata.
-export function estimateHeadPose(detection) {
-  try {
-    const landmarks = detection?.landmarks;
-    if (!landmarks) return null;
-    const eyeLeft = avgPoints(landmarks.getLeftEye());
-    const eyeRight = avgPoints(landmarks.getRightEye());
-    const nose = landmarks.getNose();
-    const tip = nose[3] || nose[Math.floor(nose.length / 2)];
-    const eyeDist = Math.hypot(eyeRight.x - eyeLeft.x, eyeRight.y - eyeLeft.y);
-    if (!eyeDist || eyeDist < 20) return null;
-    const midX = (eyeLeft.x + eyeRight.x) / 2;
-    return { yaw: (tip.x - midX) / eyeDist, eyeDist };
-  } catch {
-    return null;
-  }
-}
-
-// Pastikan arah wajah sesuai instruksi sudut pendaftaran.
-// Wajah depan tidak lolos untuk instruksi kiri/kanan, dan sebaliknya.
-export function checkEnrollPose(detection, angleKey) {
-  const pose = estimateHeadPose(detection);
-  if (!pose) return { ok: false, yaw: 0, guide: 'Posisikan wajah di dalam bingkai' };
-  const { yaw } = pose;
-  if (angleKey === 'left') {
-    if (yaw >= ENROLL_SIDE_YAW_MIN) return { ok: true, yaw, guide: '' };
-    return { ok: false, yaw, guide: 'Tolehkan wajah sedikit ke kiri' };
-  }
-  if (angleKey === 'right') {
-    if (yaw <= -ENROLL_SIDE_YAW_MIN) return { ok: true, yaw, guide: '' };
-    return { ok: false, yaw, guide: 'Tolehkan wajah sedikit ke kanan' };
-  }
-  if (Math.abs(yaw) <= ENROLL_FRONT_YAW_MAX) return { ok: true, yaw, guide: '' };
-  return { ok: false, yaw, guide: 'Luruskan wajah menghadap kamera' };
+// Crop persegi wajah (dengan margin) dari frame video, dicerminkan seperti selfie.
+export function captureFaceThumb(videoEl, box, width = 96) {
+  if (!videoEl || !videoEl.videoWidth || !box) return '';
+  const vw = videoEl.videoWidth;
+  const vh = videoEl.videoHeight;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const side = Math.min(vw, vh, Math.max(box.width, box.height) * 1.3);
+  const sx = Math.max(0, Math.min(vw - side, cx - side / 2));
+  const sy = Math.max(0, Math.min(vh - side, cy - side / 2));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = width;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.translate(width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, width, width);
+  return canvas.toDataURL('image/jpeg', 0.6);
 }
 
 export function averageDescriptors(list) {
@@ -152,6 +168,75 @@ export function averageDescriptors(list) {
   }
   for (let i = 0; i < 128; i++) out[i] /= valid.length;
   return out;
+}
+
+// Latih embedding dari minimal 100 sampel: buang 10% outlier terjauh dari rata-rata,
+// lalu kelompokkan menjadi beberapa centroid (k-means deterministik) agar deskriptor
+// tersimpan ringkas namun tetap mewakili variasi pose/pencahayaan.
+export function trainFaceDescriptors(samples, k = ENROLL_CLUSTER_COUNT) {
+  const valid = (samples || []).filter((d) => Array.isArray(d) && d.length === 128);
+  if (valid.length === 0) return [];
+  const mean = averageDescriptors(valid);
+  const ranked = valid
+    .map((d) => ({ d, sim: cosineSimilarity(d, mean) }))
+    .sort((a, b) => b.sim - a.sim);
+  const keepCount = Math.max(Math.min(k, valid.length), Math.ceil(ranked.length * 0.9));
+  const kept = ranked.slice(0, keepCount).map((item) => item.d);
+  const clusterCount = Math.min(k, kept.length);
+  if (clusterCount <= 1) return [mean];
+
+  // Inisialisasi centroid: pilih titik yang paling jauh dari centroid terpilih.
+  const centroids = [kept[0].slice()];
+  while (centroids.length < clusterCount) {
+    let bestIdx = 0;
+    let bestDist = -1;
+    for (let i = 0; i < kept.length; i += 1) {
+      let minDist = Infinity;
+      for (const c of centroids) {
+        const dist = euclideanDistance(kept[i], c);
+        if (dist < minDist) minDist = dist;
+      }
+      if (minDist > bestDist) {
+        bestDist = minDist;
+        bestIdx = i;
+      }
+    }
+    centroids.push(kept[bestIdx].slice());
+  }
+
+  const assignments = new Array(kept.length).fill(0);
+  for (let iter = 0; iter < 8; iter += 1) {
+    let moved = false;
+    for (let i = 0; i < kept.length; i += 1) {
+      let best = 0;
+      let bestDist = Infinity;
+      for (let c = 0; c < centroids.length; c += 1) {
+        const dist = euclideanDistance(kept[i], centroids[c]);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = c;
+        }
+      }
+      if (assignments[i] !== best) {
+        assignments[i] = best;
+        moved = true;
+      }
+    }
+    const sums = centroids.map(() => new Array(128).fill(0));
+    const counts = centroids.map(() => 0);
+    for (let i = 0; i < kept.length; i += 1) {
+      const c = assignments[i];
+      counts[c] += 1;
+      for (let j = 0; j < 128; j += 1) sums[c][j] += kept[i][j];
+    }
+    for (let c = 0; c < centroids.length; c += 1) {
+      if (counts[c] > 0) {
+        for (let j = 0; j < 128; j += 1) centroids[c][j] = sums[c][j] / counts[c];
+      }
+    }
+    if (!moved && iter > 0) break;
+  }
+  return centroids;
 }
 
 export async function openCamera(videoEl, facingMode = 'user') {

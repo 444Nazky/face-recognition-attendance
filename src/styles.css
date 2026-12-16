@@ -2619,6 +2619,188 @@ body:has(.m-shell) {
   line-height: 1.5;
   max-width: 380px;
 }
+.enroll-rec-badge {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(220, 38, 38, 0.9);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 6px 9px;
+  border-radius: 8px;
+  z-index: 2;
+}
+.enroll-rec-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  animation: pulse 1s ease-in-out infinite;
+}
+.enroll-match-badge {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  background: rgba(180, 83, 9, 0.92);
+  color: #fff;
+  padding: 6px 11px;
+  border-radius: 10px;
+  z-index: 2;
+}
+.enroll-match-badge strong {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.enroll-match-badge span {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+.enroll-match-badge.is-ok {
+  background: rgba(5, 150, 105, 0.94);
+}
+.enroll-progress-card,
+.enroll-test-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.enroll-progress-head,
+.enroll-test-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.enroll-progress-head strong,
+.enroll-test-head strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.enroll-progress-head div span,
+.enroll-test-head div span {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--mut);
+  line-height: 1.4;
+}
+.enroll-progress {
+  height: 8px;
+  border-radius: 8px;
+  background: var(--track);
+  overflow: hidden;
+}
+.enroll-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--primary);
+  transition: width 0.12s linear;
+}
+.enroll-test-score {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--warning-ink);
+  white-space: nowrap;
+}
+.enroll-test-score small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--mut);
+}
+.enroll-test-score.is-ok {
+  color: var(--success-ink);
+}
+.enroll-samples-panel {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 10px 12px 12px;
+}
+.enroll-samples-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sec);
+  margin-bottom: 8px;
+}
+.enroll-samples-head span:last-child {
+  font-weight: 500;
+  color: var(--mut);
+}
+.enroll-samples-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px;
+  color: var(--mut);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.enroll-samples-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 6px;
+  max-height: 166px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.enroll-sample-thumb {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--slate);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  color: var(--mut);
+}
+.enroll-sample-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.enroll-hold-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.enroll-hold-btn.is-recording {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.enroll-hint {
+  margin: 0;
+  font-size: 10px;
+  color: var(--mut);
+  text-align: center;
+  line-height: 1.45;
+}
+.btn.ghost.is-active {
+  border-color: var(--primary);
+  color: var(--primary-text);
+  background: var(--primary-soft);
+}
 .admin-toast {
   top: auto;
   bottom: 28px;
