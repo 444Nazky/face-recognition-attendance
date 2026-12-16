@@ -95,7 +95,7 @@
 /* KPI + panel */
 .admin-app .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
   margin-bottom: 16px;
 }
@@ -546,4 +546,194 @@ input[type='range'].radius-slider {
   .admin-app .admin-topbar {
     padding: 12px 16px;
   }
+}
+/* Skala tipografi dashboard: sedikit diperbesar agar mudah dibaca. */
+.admin-app .brand strong {
+  font-size: 15px;
+}
+
+.admin-app .brand span {
+  font-size: 11.5px;
+}
+
+.admin-app .nav-label {
+  font-size: 12px;
+}
+
+.admin-app .nav-item {
+  font-size: 14px;
+}
+
+.admin-app .nav-item .count {
+  font-size: 11px;
+}
+
+.admin-app .admin-row strong {
+  font-size: 13px;
+}
+
+.admin-app .admin-row div span {
+  font-size: 11px;
+}
+
+.admin-app .crumb h1 {
+  font-size: 19px;
+}
+
+.admin-app .crumb p {
+  font-size: 12px;
+}
+
+.admin-app .date-chip {
+  font-size: 12.5px;
+}
+
+.admin-app .kpi > span {
+  font-size: 13.5px;
+}
+
+.admin-app .panel h3,
+.admin-app .card h3 {
+  font-size: 15px;
+}
+
+.admin-app .card-head h3 {
+  font-size: 15px;
+}
+
+.admin-app .card-head p,
+.admin-app .panel-sub {
+  font-size: 12.5px;
+}
+
+.admin-app .bar-val {
+  font-size: 12px;
+}
+
+.admin-app .bar-day {
+  font-size: 12px;
+}
+
+.admin-app .status-row,
+.admin-app .attention {
+  font-size: 14px;
+}
+
+.admin-app .attention p {
+  font-size: 12.5px;
+}
+
+.admin-app .chip {
+  font-size: 13px;
+}
+
+.admin-app .control {
+  font-size: 12.5px;
+}
+
+.admin-app .control input {
+  font-size: 13px;
+}
+
+.admin-app .btn {
+  font-size: 13px;
+}
+
+.admin-app .btn.sm {
+  font-size: 12px;
+}
+
+.admin-app .table th {
+  font-size: 12px;
+}
+
+.admin-app .table td {
+  font-size: 13px;
+}
+
+.admin-app .badge {
+  font-size: 10.5px;
+  padding: 3px 7px;
+}
+
+.admin-app .emp strong {
+  font-size: 13px;
+}
+
+.admin-app .emp div span {
+  font-size: 11px;
+}
+
+.admin-app .emp-sub strong {
+  font-size: 12.5px;
+}
+
+.admin-app .emp-sub span {
+  font-size: 11px;
+}
+
+.admin-app .av {
+  font-size: 11.5px;
+}
+
+.admin-app .table-empty {
+  font-size: 12.5px;
+}
+
+.admin-app .table-empty strong {
+  font-size: 14px;
+}
+
+.admin-app .modal-head h3 {
+  font-size: 16px;
+}
+
+.admin-app .modal-head p {
+  font-size: 12px;
+}
+
+.admin-app .field-group > label {
+  font-size: 12px;
+}
+
+.admin-app .input,
+.admin-app .input input,
+.admin-app .input select {
+  font-size: 13px;
+}
+
+.admin-app .form-error,
+.admin-app .saving-note {
+  font-size: 12px;
+}
+
+.admin-app .hint-ok,
+.admin-app .hint-err {
+  font-size: 12px;
+}
+
+.admin-app .switch-row strong {
+  font-size: 14px;
+}
+
+.admin-app .switch-row p {
+  font-size: 12.5px;
+}
+
+.admin-app .geo-badge,
+.admin-app .radius-badge {
+  font-size: 12px;
+}
+
+.admin-app .geo-summary strong {
+  font-size: 14px;
+}
+
+.admin-app .geo-summary .mono,
+.admin-app .site-item .mono {
+  font-size: 12px;
+}
+
+.admin-app .site-item strong {
+  font-size: 14px;
 }
