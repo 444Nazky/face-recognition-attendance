@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import { getOfficeSettings, minutesFromIso, minutesFromTimeStr } from '../../lib/office.js';
+import './attendance-photo.css';
 
 function formatTime(iso) {
   if (!iso) return '—';
@@ -19,6 +20,16 @@ export default function AttendancePage({ users, attendance, onReload }) {
   const [dept, setDept] = useState('all');
   const [chip, setChip] = useState('all');
   const [detail, setDetail] = useState(null);
+  const [previewPhoto, setPreviewPhoto] = useState(false);
+
+  useEffect(() => {
+    if (!previewPhoto) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setPreviewPhoto(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewPhoto]);
 
   const departments = useMemo(() => {
     const set = new Set();
@@ -113,7 +124,7 @@ export default function AttendancePage({ users, attendance, onReload }) {
                     <td className="num">{formatTime(a.timestamp)}</td>
                     <td className="num">{a.matchScore != null ? `${a.matchScore}%` : '—'}</td>
                     <td>{a.type === 'in' ? (isLate(a) ? <span className="badge no">Terlambat</span> : <span className="badge ok">Tepat waktu</span>) : <span className="badge leave">Pulang</span>}</td>
-                    <td><div className="row-actions" style={{ justifyContent: 'flex-end' }}><button type="button" className="btn sm ghost" onClick={() => setDetail(a)}><Icon name="eye" size={13} /> Detail</button></div></td>
+                    <td><div className="row-actions" style={{ justifyContent: 'flex-end' }}><button type="button" className="btn sm ghost" onClick={() => { setDetail(a); setPreviewPhoto(false); }}><Icon name="eye" size={13} /> Detail</button></div></td>
                   </tr>
                 ))}
               </tbody>
@@ -132,10 +143,19 @@ export default function AttendancePage({ users, attendance, onReload }) {
             <div className="modal-body">
               {detail.photo ? (
                 <div className="attendance-face">
-                  <img src={detail.photo} alt={`Wajah terverifikasi ${detail.name}`} />
+                  <button
+                    type="button"
+                    className="attendance-face-photo"
+                    onClick={() => setPreviewPhoto(true)}
+                    aria-label="Perbesar foto wajah terverifikasi"
+                    title="Klik untuk memperbesar foto"
+                  >
+                    <img src={detail.photo} alt={`Wajah terverifikasi ${detail.name}`} />
+                    <span className="attendance-face-zoom"><Icon name="eye" size={14} /></span>
+                  </button>
                   <div>
                     <strong>Wajah terverifikasi</strong>
-                    <span>Foto wajah yang dipakai saat absensi berhasil diverifikasi.</span>
+                    <span>Foto wajah yang dipakai saat absensi berhasil diverifikasi. Klik foto untuk memperbesar.</span>
                   </div>
                 </div>
               ) : (
@@ -153,6 +173,36 @@ export default function AttendancePage({ users, attendance, onReload }) {
               <div className="status-row"><span>Skor wajah</span><span className="num">{detail.matchScore != null ? `${detail.matchScore}%` : '—'}</span></div>
               <div className="status-row"><span>Perangkat</span><span className="num">{detail.device || '—'}</span></div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {detail?.photo && previewPhoto && (
+        <div
+          className="photo-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Preview foto wajah terverifikasi"
+          onMouseDown={(e) => e.target === e.currentTarget && setPreviewPhoto(false)}
+        >
+          <div className="photo-lightbox-inner">
+            <div className="photo-lightbox-head">
+              <div>
+                <strong>Wajah terverifikasi</strong>
+                <span>
+                  {detail.name} · @{detail.username} · {detail.date} {formatTime(detail.timestamp)}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setPreviewPhoto(false)}
+                aria-label="Tutup preview"
+              >
+                <Icon name="x" size={16} />
+              </button>
+            </div>
+            <img src={detail.photo} alt={`Preview wajah terverifikasi ${detail.name}`} />
           </div>
         </div>
       )}
