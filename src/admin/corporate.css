@@ -1,0 +1,503 @@
+/* Corporate office theme: sidebar navy selalu gelap, konten full-width. */
+
+.admin-app {
+  background: var(--canvas);
+}
+
+.admin-app .admin-sidebar {
+  background: #0f172a;
+  border-right: 1px solid #1e293b;
+  color: #e2e8f0;
+}
+
+.admin-app .brand-logo {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  background: #fff;
+  padding: 4px;
+  object-fit: contain;
+}
+
+.brand strong {
+  color: #fff;
+}
+
+.brand span {
+  color: #94a3b8;
+}
+
+.admin-sidebar .nav-label {
+  color: #64748b;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+  padding: 20px 10px 6px;
+}
+
+.admin-sidebar .nav-item {
+  color: #cbd5e1;
+}
+
+.admin-sidebar .nav-item:hover:not(.static) {
+  background: #1e293b;
+  color: #fff;
+}
+
+.admin-sidebar .nav-item.active {
+  background: #2563eb;
+  color: #fff;
+  box-shadow: none;
+}
+
+.admin-sidebar .nav-item .count {
+  background: #1e293b;
+  color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.admin-sidebar .nav-item.active .count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.admin-app .sidebar-profile {
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  background: #0b1220;
+  padding: 10px 11px;
+}
+
+.admin-row strong {
+  color: #f1f5f9;
+}
+
+.admin-row div span {
+  color: #94a3b8;
+}
+
+.admin-app .logout-btn {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.admin-app .admin-content {
+  max-width: none;
+  margin: 0;
+  padding: 24px 32px 48px;
+}
+
+.admin-app .admin-topbar {
+  padding: 14px 32px;
+}
+
+/* KPI + panel */
+.admin-app .kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.kpi b {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.kpi > span {
+  display: block;
+  font-size: 12px;
+  color: var(--sec);
+  margin-top: 2px;
+}
+
+.admin-app .kpi-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--track);
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+.kpi-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--primary);
+}
+
+.admin-app .grid-2 {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.grid-2.equal {
+  grid-template-columns: 1fr 1fr;
+}
+
+.panel h3,
+.card h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.admin-app .panel-sub {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--mut);
+}
+
+/* Bar chart 7 hari */
+.admin-app .bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  height: 168px;
+  padding-top: 16px;
+}
+
+.admin-app .bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-app .bar-val {
+  font-size: 11px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.admin-app .bar {
+  width: 100%;
+  max-width: 44px;
+  border-radius: 6px 6px 3px 3px;
+  background: var(--track);
+  min-height: 6px;
+}
+
+.bar.fill {
+  background: var(--primary);
+}
+
+.bar.today {
+  background: var(--success);
+}
+
+.admin-app .bar-day {
+  font-size: 10.5px;
+  color: var(--mut);
+}
+
+/* Komposisi status */
+.admin-app .status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.status-row:last-child {
+  border-bottom: 0;
+}
+
+.status-row .num {
+  margin-left: auto;
+}
+
+.admin-app .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.dot.ok { background: var(--success); }
+.dot.warn { background: var(--warning); }
+.dot.mut { background: var(--mut); }
+.dot.info { background: var(--primary); }
+
+.admin-app .attention {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.attention:last-child {
+  border-bottom: 0;
+}
+
+.attention p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--mut);
+}
+
+/* Filter kehadiran */
+.admin-app .chip-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-app .chip {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--sec);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.chip.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.admin-app .filter-grid {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.num,
+.admin-app .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .table th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+
+.admin-app .nav-label {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Geofence */
+.admin-app .geo-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+}
+
+.admin-app .geo-map {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.admin-app .geo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--success-ink);
+  background: var(--success-soft);
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+
+.admin-app .site-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.admin-app .site-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.site-item.active {
+  border-color: var(--primary);
+}
+
+.site-item .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.site-item strong {
+  display: block;
+  font-size: 12.5px;
+}
+
+.site-item .mono {
+  font-size: 10.5px;
+  color: var(--mut);
+}
+
+.admin-app .radius-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  border-radius: 6px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+input[type='range'].radius-slider {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+.admin-app .modal-narrow {
+  max-width: 560px;
+}
+
+.admin-app .geo-summary {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--bg);
+  margin-bottom: 12px;
+}
+
+.geo-summary strong {
+  display: block;
+  font-size: 13px;
+}
+
+.geo-summary .mono {
+  font-size: 11px;
+  color: var(--sec);
+}
+
+.admin-app .hint-ok {
+  font-size: 11px;
+  color: var(--success-ink);
+  margin-top: 4px;
+}
+
+.admin-app .hint-err {
+  font-size: 11px;
+  color: var(--danger);
+  margin-top: 4px;
+}
+
+/* Toggle switch */
+.admin-app .switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.switch-row:last-child {
+  border-bottom: 0;
+}
+
+.switch-row .grow {
+  flex: 1;
+}
+
+.switch-row strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.switch-row p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--mut);
+}
+
+.admin-app .switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  flex: none;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--track);
+  padding: 0;
+}
+
+.switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transition: left 0.15s ease;
+}
+
+.switch.on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.switch.on i {
+  left: 20px;
+}
+
+/* Tombol kartu/tabel mengikuti tema */
+.admin-app .btn.ghost,
+.admin-app .btn.sm.ghost,
+.admin-app .icon-btn,
+.admin-app .chip,
+.admin-app .theme-toggle {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.admin-app .date-chip {
+  background: var(--surface);
+}
+
+@media (max-width: 1100px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .grid-2,
+  .grid-2.equal,
+  .geo-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-app .admin-content {
+    padding: 20px 16px 40px;
+  }
+  .admin-app .admin-topbar {
+    padding: 12px 16px;
+  }
+}

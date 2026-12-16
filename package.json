@@ -19,7 +19,8 @@
     "express": "^5.1.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "selfsigned": "^5.5.0"
+    "selfsigned": "^5.5.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",

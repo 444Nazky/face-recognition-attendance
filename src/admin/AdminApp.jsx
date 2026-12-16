@@ -2,8 +2,16 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceEnrollCapture from './FaceEnrollCapture.jsx';
+import OverviewPage from './pages/OverviewPage.jsx';
+import AttendancePage from './pages/AttendancePage.jsx';
+import EmployeesPage from './pages/EmployeesPage.jsx';
+import SitesPage from './pages/SitesPage.jsx';
+import RecapPage from './pages/RecapPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 import { api } from '../lib/api.js';
-import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
+import { applyTheme, saveTheme } from '../lib/theme.js';
+import karyamasLogo from '../../assets/karyamasv.svg';
+import './corporate.css';
 
 function initials(name = '') {
   return (
@@ -22,17 +30,20 @@ function formatDate(iso) {
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function formatTime(iso) {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
 function todayLocalStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const AV_COLORS = ['', 'green', 'amber', 'purple', 'teal', 'pink'];
+function readSavedTheme() {
+  try {
+    const saved = localStorage.getItem('absensi.theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // abaikan
+  }
+  return 'light';
+}
 
 function UserModal({ modal, onClose, onSaved, notify }) {
   const editing = modal.type === 'edit';
@@ -78,18 +89,18 @@ function UserModal({ modal, onClose, onSaved, notify }) {
               ...(avatar ? { avatar } : {}),
             };
         await api.updateUser(existing.id, payload);
-        notify(faceOnly || faceDescriptors ? 'Data pengguna & wajah berhasil disimpan.' : 'Data pengguna berhasil diperbarui.', 'success');
+        notify(faceOnly || faceDescriptors ? 'Data karyawan & wajah berhasil disimpan.' : 'Data karyawan berhasil diperbarui.', 'success');
       } else {
         await api.createUser({
           ...form,
           faceDescriptors: faceDescriptors || [],
-          avatar: avatar || '',
+          avatar: avatar || ''
         });
-        notify(faceDescriptors?.length ? 'Pengguna baru & wajah berhasil didaftarkan.' : 'Pengguna baru berhasil didaftarkan (belum ada wajah).', 'success');
+        notify(faceDescriptors?.length ? 'Karyawan baru & wajah berhasil didaftarkan.' : 'Karyawan baru berhasil didaftarkan (belum ada wajah).', 'success');
       }
       onSaved();
     } catch (err) {
-      setErrorMsg(err.message || 'Gagal menyimpan pengguna.');
+      setErrorMsg(err.message || 'Gagal menyimpan karyawan.');
     } finally {
       setSaving(false);
     }
@@ -108,8 +119,8 @@ function UserModal({ modal, onClose, onSaved, notify }) {
   const title = faceOnly
     ? `Pendaftaran Wajah · ${existing?.name}`
     : editing
-      ? `Edit Pengguna · ${existing?.name}`
-      : 'Tambah Pengguna Baru';
+      ? `Edit Karyawan · ${existing?.name}`
+      : 'Tambah Karyawan Baru';
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !saving && onClose()}>
@@ -117,7 +128,7 @@ function UserModal({ modal, onClose, onSaved, notify }) {
         <div className="modal-head">
           <div>
             <h3>{title}</h3>
-            <p>{step === 'form' ? 'Lengkapi data akun pengguna.' : 'Daftarkan wajah menggunakan kamera dalam aplikasi (tanpa aplikasi kamera bawaan).'}</p>
+            <p>{step === 'form' ? 'Lengkapi data akun karyawan.' : 'Daftarkan wajah menggunakan kamera dalam aplikasi (tanpa aplikasi kamera bawaan).'}</p>
           </div>
           <button className="icon-btn" type="button" onClick={onClose} disabled={saving} aria-label="Tutup">
             <Icon name="x" size={16} />
@@ -182,14 +193,14 @@ function UserModal({ modal, onClose, onSaved, notify }) {
                   <label>Jabatan</label>
                   <div className="input">
                     <Icon name="shield" size={14} />
-                    <input value={form.position} onChange={(e) => update('position', e.target.value)} placeholder="Product Designer" />
+                    <input value={form.position} onChange={(e) => update('position', e.target.value)} placeholder="Mandor Panen" />
                   </div>
                 </div>
                 <div className="field-group">
-                  <label>Departemen</label>
+                  <label>Departemen / afdeling</label>
                   <div className="input">
                     <Icon name="grid" size={14} />
-                    <input value={form.department} onChange={(e) => update('department', e.target.value)} placeholder="Divisi Kreatif" />
+                    <input value={form.department} onChange={(e) => update('department', e.target.value)} placeholder="Afdeling I · Seberuang" />
                   </div>
                 </div>
                 <div className="field-group">
@@ -266,9 +277,27 @@ function UserModal({ modal, onClose, onSaved, notify }) {
   );
 }
 
+const NAV = [
+  { key: 'overview', label: 'Ringkasan', icon: 'home', section: 'Utama' },
+  { key: 'attendance', label: 'Kehadiran', icon: 'clock', section: 'Utama' },
+  { key: 'employees', label: 'Karyawan', icon: 'users', section: 'Manajemen' },
+  { key: 'sites', label: 'Shift & Lokasi', icon: 'pin', section: 'Manajemen' },
+  { key: 'recap', label: 'Rekap & Ekspor', icon: 'download', section: 'Laporan' },
+  { key: 'settings', label: 'Pengaturan', icon: 'settings', section: 'Sistem' },
+];
+
+const TITLES = {
+  overview: ['Ringkasan', 'Kehadiran hari ini dan aktivitas terbaru di seluruh operasional'],
+  attendance: ['Kehadiran', 'Log absen masuk & pulang dari aplikasi mobile'],
+  employees: ['Karyawan', 'Master data karyawan dan pendaftaran wajah'],
+  sites: ['Shift & Lokasi', 'Jadwal shift kerja dan titik geofence operasional'],
+  recap: ['Rekap & Ekspor', 'Rekapitulasi bulanan dan unduhan payroll'],
+  settings: ['Pengaturan', 'Endpoint API dan kebijakan keamanan absensi'],
+};
+
 export default function AdminApp() {
-  const [tab, setTab] = useState('users');
-  const [theme, setTheme] = useState(getTheme);
+  const [tab, setTab] = useState('overview');
+  const [theme, setTheme] = useState(readSavedTheme);
   const [users, setUsers] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [stats, setStats] = useState({ users: 0, withFace: 0, todayAttendance: 0, totalAttendance: 0 });
@@ -293,7 +322,7 @@ export default function AdminApp() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [u, a, s] = await Promise.all([api.listUsers(), api.listAttendance('?limit=200'), api.stats()]);
+      const [u, a, s] = await Promise.all([api.listUsers(), api.listAttendance('?limit=500'), api.stats()]);
       setUsers(u.users || []);
       setAttendance(a.attendance || []);
       setStats(s || { users: 0, withFace: 0, todayAttendance: 0, totalAttendance: 0 });
@@ -316,64 +345,77 @@ export default function AdminApp() {
     );
   }, [users, search]);
 
+  const deviceCount = useMemo(() => {
+    const set = new Set();
+    for (const r of attendance) if (r.device) set.add(r.device);
+    return set.size;
+  }, [attendance]);
+
   async function handleDelete(user) {
-    if (!window.confirm(`Hapus pengguna "${user.name}"? Data absensinya juga akan terhapus.`)) return;
+    if (!window.confirm(`Hapus karyawan "${user.name}"? Data absensinya juga akan terhapus.`)) return;
     try {
       await api.deleteUser(user.id);
-      notify('Pengguna dihapus.', 'success');
+      notify('Karyawan dihapus.', 'success');
       loadAll();
     } catch (err) {
       notify(`Gagal menghapus: ${err.message}`, 'error');
     }
   }
 
+  function handleLogout() {
+    if (!window.confirm('Keluar dari dashboard admin di perangkat ini?')) return;
+    try {
+      localStorage.removeItem('absensi.session');
+    } catch {
+      // abaikan
+    }
+    window.location.reload();
+  }
+
   const today = todayLocalStr();
+  let section = '';
+  const [title, subtitle] = TITLES[tab];
 
   return (
     <div className="admin-app">
       <aside className="admin-sidebar">
         <div className="brand">
-          <div className="brandmark">A</div>
+          <img className="brand-logo" src={karyamasLogo} alt="Logo Karyamas" />
           <div>
-            <strong>Absensi HR</strong>
-            <span>Admin Dashboard</span>
+            <strong>Absensi</strong>
+            <span>Karyamas Plantation</span>
           </div>
         </div>
 
         <nav className="nav">
-          <span className="nav-label">Manajemen</span>
-          <button className={`nav-item ${tab === 'users' ? 'active' : ''}`} onClick={() => setTab('users')}>
-            <Icon name="users" size={17} />
-            Pengguna
-            <span className="count">{users.length}</span>
-          </button>
-          <button className={`nav-item ${tab === 'attendance' ? 'active' : ''}`} onClick={() => setTab('attendance')}>
-            <Icon name="clock" size={17} />
-            Kehadiran
-            <span className="count">{stats.todayAttendance}</span>
-          </button>
-          <span className="nav-label">Sistem</span>
-          <div className="nav-item static">
-            <Icon name="server" size={17} />
-            Sinkronisasi Manual
-          </div>
+          {NAV.map((item) => {
+            const head = item.section !== section ? <span className="nav-label" key={`s-${item.section}`}>{item.section}</span> : null;
+            section = item.section;
+            return [
+              head,
+              <button key={item.key} className={`nav-item ${tab === item.key ? 'active' : ''}`} onClick={() => setTab(item.key)}>
+                <Icon name={item.icon} size={17} />
+                {item.label}
+                {item.key === 'employees' && <span className="count">{users.length}</span>}
+                {item.key === 'attendance' && <span className="count">{stats.todayAttendance}</span>}
+              </button>,
+            ];
+          })}
         </nav>
 
         <div className="sidebar-foot">
-          <div className="server-mini">
-            <span className="dot" />
-            <div>
-              <strong>Server intranet</strong>
-              <span>{window.location.host || '192.168.1.123:8081'}</span>
+          <div className="sidebar-profile">
+            <div className="admin-row">
+              <span className="av">AD</span>
+              <div>
+                <strong>Admin HR</strong>
+                <span>admin@karyamas.co.id</span>
+              </div>
             </div>
-          </div>
-          <div className="admin-row">
-            <span className="av">AD</span>
-            <div>
-              <strong>Admin HR</strong>
-              <span>Super Admin</span>
-            </div>
-            <Icon name="shield" size={15} />
+            <button type="button" className="btn ghost sm logout-btn" onClick={handleLogout}>
+              <Icon name="logout" size={13} />
+              Keluar
+            </button>
           </div>
         </div>
       </aside>
@@ -381,12 +423,8 @@ export default function AdminApp() {
       <div className="admin-main">
         <header className="admin-topbar">
           <div className="crumb">
-            <h1>{tab === 'users' ? 'Pengguna & Pendaftaran Wajah' : 'Log Kehadiran'}</h1>
-            <p>
-              {tab === 'users'
-                ? 'Daftarkan pengguna baru sekaligus wajahnya untuk dikenali sistem'
-                : 'Riwayat absen masuk & pulang yang dikirim aplikasi mobile'}
-            </p>
+            <h1>{title}</h1>
+            <p>{subtitle}</p>
           </div>
           <div className="top-right">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
@@ -401,234 +439,25 @@ export default function AdminApp() {
         </header>
 
         <main className="admin-content">
-          <div className="stat-grid">
-            <div className="stat card">
-              <div className="stat-top">
-                <span className="stat-ic blue">
-                  <Icon name="users" size={16} />
-                </span>
-              </div>
-              <b>{stats.users}</b>
-              <span>Total pengguna</span>
-            </div>
-            <div className="stat card">
-              <div className="stat-top">
-                <span className="stat-ic green">
-                  <Icon name="camera" size={16} />
-                </span>
-              </div>
-              <b>{stats.withFace}</b>
-              <span>Wajah terdaftar</span>
-            </div>
-            <div className="stat card">
-              <div className="stat-top">
-                <span className="stat-ic amber">
-                  <Icon name="clock" size={16} />
-                </span>
-              </div>
-              <b>{stats.todayAttendance}</b>
-              <span>Log absensi hari ini</span>
-            </div>
-            <div className="stat card">
-              <div className="stat-top">
-                <span className="stat-ic purple">
-                  <Icon name="grid" size={16} />
-                </span>
-              </div>
-              <b>{stats.totalAttendance}</b>
-              <span>Total log absensi</span>
-            </div>
-          </div>
-
-          {tab === 'users' && (
-            <>
-              <div className="card card-pad filters">
-                <label className="control grow-control">
-                  <Icon name="search" size={14} />
-                  <input
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Cari nama, username, NIP..."
-                    aria-label="Cari pengguna"
-                  />
-                </label>
-                <button className="btn primary" type="button" onClick={() => setModal({ type: 'create' })}>
-                  <Icon name="userPlus" size={15} />
-                  Tambah Pengguna
-                </button>
-              </div>
-
-              <div className="card">
-                <div className="card-head card-pad-b">
-                  <div>
-                    <h3>Master data pengguna</h3>
-                    <p>{filteredUsers.length} pengguna ditampilkan · data wajah disimpan sebagai face descriptor</p>
-                  </div>
-                  <span className="badge ok">{stats.withFace} wajah aktif</span>
-                </div>
-                <div className="table-wrap">
-                  {filteredUsers.length === 0 ? (
-                    <div className="table-empty">
-                      {loading ? (
-                        <>
-                          <span className="spinner dark" />
-                          <span>Memuat data...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Icon name="users" size={26} />
-                          <strong>Belum ada pengguna</strong>
-                          <span>Klik "Tambah Pengguna" untuk membuat akun dan mendaftarkan wajah.</span>
-                        </>
-                      )}
-                    </div>
-                  ) : (
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>Pengguna</th>
-                          <th>NIP</th>
-                          <th>Jabatan / Departemen</th>
-                          <th>Jenis Akun</th>
-                          <th>Wajah</th>
-                          <th style={{ textAlign: 'right' }}>Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredUsers.map((u, idx) => (
-                          <tr key={u.id}>
-                            <td>
-                              <div className="emp">
-                                <span className={`av ${AV_COLORS[idx % AV_COLORS.length]}`}>
-                                  {u.avatar ? <img src={u.avatar} alt={u.name} /> : initials(u.name)}
-                                </span>
-                                <div>
-                                  <strong>{u.name}</strong>
-                                  <span>@{u.username}</span>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="num">{u.nip || '—'}</td>
-                            <td>
-                              <div className="emp-sub">
-                                <strong>{u.position || '—'}</strong>
-                                <span>{u.department || '—'}</span>
-                              </div>
-                            </td>
-                            <td>
-                              <span className={`badge ${u.role === 'petugas' ? 'wfa' : 'leave'}`}>
-                                {u.role === 'petugas' ? 'Petugas Absen' : 'Personal'}
-                              </span>
-                            </td>
-                            <td>
-                              {u.hasFace ? (
-                                <span className="badge ok">Terdaftar · {u.faceCount}</span>
-                              ) : (
-                                <span className="badge no">Belum</span>
-                              )}
-                            </td>
-                            <td>
-                              <div className="row-actions">
-                                <button
-                                  type="button"
-                                  className="btn sm ghost"
-                                  onClick={() => setModal({ type: 'face', user: u })}
-                                  title="Daftarkan / perbarui wajah"
-                                >
-                                  <Icon name="camera" size={13} />
-                                  {u.hasFace ? 'Perbarui Wajah' : 'Daftarkan Wajah'}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn sm ghost"
-                                  onClick={() => setModal({ type: 'edit', user: u })}
-                                  title="Edit pengguna"
-                                >
-                                  <Icon name="edit" size={13} />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn sm danger"
-                                  onClick={() => handleDelete(u)}
-                                  title="Hapus pengguna"
-                                >
-                                  <Icon name="trash" size={13} />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              </div>
-            </>
+          {tab === 'overview' && <OverviewPage users={users} attendance={attendance} stats={stats} today={today} />}
+          {tab === 'attendance' && <AttendancePage users={users} attendance={attendance} onReload={loadAll} />}
+          {tab === 'employees' && (
+            <EmployeesPage
+              users={filteredUsers}
+              stats={stats}
+              deviceCount={deviceCount}
+              loading={loading}
+              search={search}
+              onSearch={setSearch}
+              onAdd={() => setModal({ type: 'create' })}
+              onFace={(user) => setModal({ type: 'face', user })}
+              onEdit={(user) => setModal({ type: 'edit', user })}
+              onDelete={handleDelete}
+            />
           )}
-
-          {tab === 'attendance' && (
-            <div className="card">
-              <div className="card-head card-pad-b">
-                <div>
-                  <h3>Log kehadiran</h3>
-                  <p>{attendance.length} record terbaru dari aplikasi mobile</p>
-                </div>
-                <button className="btn ghost sm" type="button" onClick={loadAll}>
-                  <Icon name="refresh" size={13} />
-                  Muat ulang
-                </button>
-              </div>
-              <div className="table-wrap">
-                {attendance.length === 0 ? (
-                  <div className="table-empty">
-                    <Icon name="clock" size={26} />
-                    <strong>Belum ada log kehadiran</strong>
-                    <span>Absensi dari aplikasi mobile akan muncul di sini setelah login & scan wajah.</span>
-                  </div>
-                ) : (
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Pengguna</th>
-                        <th>Jenis</th>
-                        <th>Tanggal</th>
-                        <th>Waktu</th>
-                        <th>Skor Wajah</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {attendance.map((a) => (
-                        <tr key={a.id}>
-                          <td>
-                            <div className="emp">
-                              <span className="av green">{initials(a.name)}</span>
-                              <div>
-                                <strong>{a.name}</strong>
-                                <span>@{a.username}</span>
-                              </div>
-                            </div>
-                          </td>
-                          <td>
-                            <span className={`badge ${a.type === 'in' ? 'ok' : 'wfa'}`}>
-                              {a.type === 'in' ? 'Masuk' : 'Pulang'}
-                            </span>
-                          </td>
-                          <td className="num">{a.date === today ? `${a.date} (hari ini)` : a.date}</td>
-                          <td className="num">{formatTime(a.timestamp)}</td>
-                          <td className="num">{a.matchScore != null ? `${a.matchScore}%` : '—'}</td>
-                          <td>
-                            <span className="badge ok">Tersimpan</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </div>
-          )}
+          {tab === 'sites' && <SitesPage userCount={users.length} notify={notify} />}
+          {tab === 'recap' && <RecapPage users={users} attendance={attendance} notify={notify} />}
+          {tab === 'settings' && <SettingsPage notify={notify} />}
         </main>
       </div>
 
