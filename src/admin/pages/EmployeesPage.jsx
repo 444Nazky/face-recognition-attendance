@@ -43,8 +43,8 @@ export default function EmployeesPage({ users, stats, deviceCount, loading, sear
                 {users.map((u, idx) => (
                   <tr key={u.id}>
                     <td><div className="emp"><span className={`av ${AV_COLORS[idx % AV_COLORS.length]}`}>{u.avatar ? <img src={u.avatar} alt={u.name} /> : initials(u.name)}</span><div><strong>{u.name}</strong><span>@{u.username}</span></div></div></td>
-                    <td className="num">{u.nip || '—'}</td>
-                    <td><div className="emp-sub"><strong>{u.position || '—'}</strong><span>{u.department || '—'}</span></div></td>
+                    <td className="num">{u.nip || '-'}</td>
+                    <td><div className="emp-sub"><strong>{u.position || '-'}</strong><span>{u.department || '-'}</span></div></td>
                     <td><span className={`badge ${u.role === 'petugas' ? 'wfa' : 'leave'}`}>{u.role === 'petugas' ? 'Petugas Absen' : 'Personal'}</span></td>
                     <td>
                       <div className="row-actions">

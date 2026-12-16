@@ -84,7 +84,7 @@ export default function RecapPage({ users, attendance, notify }) {
                 {rows.map((r) => (
                   <tr key={r.user.id}>
                     <td><strong>{r.user.name}</strong></td>
-                    <td className="num">{r.user.nip || '—'}</td>
+                    <td className="num">{r.user.nip || '-'}</td>
                     <td className="num">{r.days}</td>
                     <td className="num">{r.logs}</td>
                   </tr>

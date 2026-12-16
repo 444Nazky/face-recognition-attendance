@@ -25,7 +25,7 @@ function initials(name = '') {
 }
 
 function formatDate(iso) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const d = new Date(iso);
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 }
@@ -128,7 +128,7 @@ function UserModal({ modal, onClose, onSaved, notify }) {
         <div className="modal-head">
           <div>
             <h3>{title}</h3>
-            <p>{step === 'form' ? 'Lengkapi data akun karyawan.' : 'Daftarkan wajah menggunakan kamera dalam aplikasi (tanpa aplikasi kamera bawaan).'}</p>
+            {step === 'form' && <p>Lengkapi data akun karyawan.</p>}
           </div>
           <button className="icon-btn" type="button" onClick={onClose} disabled={saving} aria-label="Tutup">
             <Icon name="x" size={16} />
@@ -243,9 +243,7 @@ function UserModal({ modal, onClose, onSaved, notify }) {
                   <span className="av">{initials(existing?.name)}</span>
                   <div>
                     <strong>{existing?.name}</strong>
-                    <span>
-                      @{existing?.username} · {existing?.hasFace ? `${existing.faceCount} sampel tersimpan` : 'Belum ada wajah'}
-                    </span>
+                    <span>@{existing?.username}</span>
                   </div>
                 </div>
               )}

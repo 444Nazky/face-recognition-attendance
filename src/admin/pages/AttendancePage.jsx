@@ -3,7 +3,7 @@ import Icon from '../../components/Icon.jsx';
 import './attendance-photo.css';
 
 function formatTime(iso) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   return new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
@@ -98,7 +98,7 @@ export default function AttendancePage({ users, attendance }) {
                     <td><strong>{a.name}</strong><span className="mono" style={{ display: 'block', fontSize: 10.5, color: 'var(--mut)' }}>@{a.username}</span></td>
                     <td><span className={`badge ${a.type === 'in' ? 'ok' : 'wfa'}`}>{a.type === 'in' ? 'Masuk' : 'Pulang'}</span></td>
                     <td className="num">{formatTime(a.timestamp)}</td>
-                    <td className="num">{a.matchScore != null ? `${a.matchScore}%` : '—'}</td>
+                    <td className="num">{a.matchScore != null ? `${a.matchScore}%` : '-'}</td>
                     <td><div className="row-actions" style={{ justifyContent: 'flex-end' }}><button type="button" className="btn sm ghost" onClick={() => { setDetail(a); setPreviewPhoto(false); }}><Icon name="eye" size={13} /> Detail</button></div></td>
                   </tr>
                 ))}
@@ -145,8 +145,8 @@ export default function AttendancePage({ users, attendance }) {
               <div className="status-row"><span>Jenis</span><span className="num">{detail.type === 'in' ? 'Masuk' : 'Pulang'}</span></div>
               <div className="status-row"><span>Tanggal</span><span className="num">{detail.date}</span></div>
               <div className="status-row"><span>Waktu</span><span className="num">{formatTime(detail.timestamp)}</span></div>
-              <div className="status-row"><span>Skor wajah</span><span className="num">{detail.matchScore != null ? `${detail.matchScore}%` : '—'}</span></div>
-              <div className="status-row"><span>Perangkat</span><span className="num">{detail.device || '—'}</span></div>
+              <div className="status-row"><span>Skor wajah</span><span className="num">{detail.matchScore != null ? `${detail.matchScore}%` : '-'}</span></div>
+              <div className="status-row"><span>Perangkat</span><span className="num">{detail.device || '-'}</span></div>
             </div>
           </div>
         </div>

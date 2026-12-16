@@ -104,7 +104,7 @@ export default function OverviewPage({ users, attendance, stats, today }) {
                       <td><strong>{a.name}</strong></td>
                       <td><span className={`badge ${a.type === 'in' ? 'ok' : 'wfa'}`}>{a.type === 'in' ? 'Masuk' : 'Pulang'}</span></td>
                       <td className="num">{new Date(a.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td>
-                      <td className="num">{a.matchScore != null ? `${a.matchScore}%` : '—'}</td>
+                      <td className="num">{a.matchScore != null ? `${a.matchScore}%` : '-'}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -2,6 +2,8 @@ import * as faceapi from '@vladmandic/face-api';
 
 export const MATCH_SCORE_THRESHOLD = 90;
 export const GOOD_FRAMES_REQUIRED = 3;
+// Ambang kecocokan uji live pendaftaran wajah dibuat lebih ketat.
+export const ENROLL_MATCH_THRESHOLD = 98;
 // Pendaftaran wajah memakai perekaman beruntun (burst capture) frontal,
 // minimal 100 sampel gambar seperti panel Image Samples Teachable Machine.
 export const ENROLL_TARGET_SAMPLES = 100;
