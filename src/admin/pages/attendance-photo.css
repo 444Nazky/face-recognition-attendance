@@ -60,7 +60,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: min(92vw, 760px);
+  width: min(92vw, 720px);
   max-height: 92vh;
   padding: 14px;
   border: 1px solid var(--line);
