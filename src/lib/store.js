@@ -3,7 +3,6 @@ import { Capacitor } from '@capacitor/core';
 const KEYS = {
   endpoint: 'absensi.endpoint',
   sync: 'absensi.sync',
-  session: 'absensi.session',
   attendance: 'absensi.attendance',
 };
 
@@ -67,15 +66,6 @@ export function setSyncData(serverTime, users) {
   };
   write(KEYS.sync, data);
   return data;
-}
-
-export function getSession() {
-  return read(KEYS.session, { mode: 'guest', username: null });
-}
-
-export function setSession(session) {
-  write(KEYS.session, session);
-  return session;
 }
 
 export function getAttendance() {
