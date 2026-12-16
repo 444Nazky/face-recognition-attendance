@@ -37,11 +37,12 @@ export default function EmployeesPage({ users, stats, loading, search, onSearch,
             </div>
           ) : (
             <table className="table">
-              <thead><tr><th>Karyawan</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
+              <thead><tr><th>Karyawan</th><th>NIP</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
               <tbody>
                 {users.map((u, idx) => (
                   <tr key={u.id}>
                     <td><div className="emp"><span className={`av ${AV_COLORS[idx % AV_COLORS.length]}`}>{u.avatar ? <img src={u.avatar} alt={u.name} /> : initials(u.name)}</span><div><strong>{u.name}</strong><span>@{u.username}</span></div></div></td>
+                    <td className="num">{u.nip || '-'}</td>
                     <td>
                       <div className="row-actions">
                         <button type="button" className="btn sm ghost" onClick={() => onFace(u)} title="Daftarkan / perbarui wajah"><Icon name="camera" size={13} />{u.hasFace ? 'Perbarui Wajah' : 'Daftarkan Wajah'}</button>
