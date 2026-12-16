@@ -343,12 +343,6 @@ export default function AdminApp() {
     );
   }, [users, search]);
 
-  const deviceCount = useMemo(() => {
-    const set = new Set();
-    for (const r of attendance) if (r.device) set.add(r.device);
-    return set.size;
-  }, [attendance]);
-
   async function handleDelete(user) {
     if (!window.confirm(`Hapus karyawan "${user.name}"? Data absensinya juga akan terhapus.`)) return;
     try {
@@ -443,7 +437,6 @@ export default function AdminApp() {
             <EmployeesPage
               users={filteredUsers}
               stats={stats}
-              deviceCount={deviceCount}
               loading={loading}
               search={search}
               onSearch={setSearch}

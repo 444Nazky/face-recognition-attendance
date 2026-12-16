@@ -6,13 +6,12 @@ function initials(name = '') {
 
 const AV_COLORS = ['', 'green', 'amber', 'purple', 'teal', 'pink'];
 
-export default function EmployeesPage({ users, stats, deviceCount, loading, search, onSearch, onAdd, onFace, onEdit, onDelete }) {
+export default function EmployeesPage({ users, stats, loading, search, onSearch, onAdd, onFace, onEdit, onDelete }) {
   return (
     <>
       <div className="kpi-grid">
         <div className="card card-pad kpi"><b>{stats.users}</b><span>Total karyawan</span></div>
         <div className="card card-pad kpi"><b>{stats.users}</b><span>Akun aktif</span></div>
-        <div className="card card-pad kpi"><b>{deviceCount}</b><span>Perangkat terikat</span></div>
         <div className="card card-pad kpi"><b>{stats.withFace}</b><span>Wajah terdaftar</span></div>
       </div>
 
