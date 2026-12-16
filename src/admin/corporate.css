@@ -547,6 +547,63 @@ input[type='range'].radius-slider {
     padding: 12px 16px;
   }
 }
+
+.admin-app .offline-map {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.admin-app .offline-map-canvas {
+  display: block;
+  width: 100%;
+  height: 260px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.admin-app .offline-map-canvas:active {
+  cursor: grabbing;
+}
+
+.admin-app .offline-map-badge {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--sec);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 8px;
+  pointer-events: none;
+}
+
+.admin-app .offline-map-tools {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.admin-app .offline-map-tools .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.admin-app .offline-map-credit {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  font-size: 9px;
+  color: var(--mut);
+  pointer-events: none;
+}
+
 /* Skala tipografi dashboard: sedikit diperbesar agar mudah dibaca. */
 .admin-app .brand strong {
   font-size: 15px;

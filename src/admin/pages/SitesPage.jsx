@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
+import OfflineMapPreview from '../components/OfflineMapPreview.jsx';
 import {
   getLocations,
   getShifts,
@@ -17,50 +18,6 @@ function clampRadius(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return 100;
   return Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, Math.round(n)));
-}
-
-// Peta skematis: titik operasional digambar pada grid, radius aktif
-// diskalakan("1 m = 0,9 px") dan berubah mengikuti slider radius.
-function GeoMap({ locations, activeId, radius }) {
-  const W = 640;
-  const H = 380;
-  const pts = useMemo(() => {
-    const lats = locations.map((l) => l.lat);
-    const lngs = locations.map((l) => l.lng);
-    const minLat = Math.min(...lats);
-    const maxLat = Math.max(...lats, minLat + 0.0001);
-    const minLng = Math.min(...lngs);
-    const maxLng = Math.max(...lngs, minLng + 0.0001);
-    const pad = 60;
-    return locations.map((l) => ({
-      ...l,
-      x: pad + ((l.lng - minLng) / (maxLng - minLng)) * (W - pad * 2),
-      y: pad + (1 - (l.lat - minLat) / (maxLat - minLat)) * (H - pad * 2),
-    }));
-  }, [locations]);
-  const active = pts.find((p) => p.id === activeId) || pts[0];
-  const pxPerMeter = 0.9;
-
-  return (
-    <svg className="geo-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Peta geofence operasional">
-      {Array.from({ length: 7 }, (_, i) => (
-        <line key={`v${i}`} x1={(W / 6) * i} y1="0" x2={(W / 6) * i} y2={H} stroke="var(--line)" strokeWidth="1" />
-      ))}
-      {Array.from({ length: 5 }, (_, i) => (
-        <line key={`h${i}`} x1="0" y1={(H / 4) * i} x2={W} y2={(H / 4) * i} stroke="var(--line)" strokeWidth="1" />
-      ))}
-      {active && (
-        <circle cx={active.x} cy={active.y} r={clampRadius(radius) * pxPerMeter} fill="rgba(37,99,235,0.10)" stroke="var(--primary)" strokeWidth="2" strokeDasharray="7 5" />
-      )}
-      {pts.map((p) => (
-        <g key={p.id}>
-          <circle cx={p.x} cy={p.y} r={p.id === active?.id ? 8 : 6} fill={p.id === active?.id ? 'var(--primary)' : 'var(--mut)'} />
-          <text x={p.x} y={p.y - 14} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">{p.name}</text>
-          <text x={p.x} y={p.y + 22} textAnchor="middle" fontSize="9" fill="var(--mut)" fontFamily="ui-monospace,monospace">{Number(p.lat).toFixed(4)}, {Number(p.lng).toFixed(4)}</text>
-        </g>
-      ))}
-    </svg>
-  );
 }
 
 function SiteModal({ initial, onClose, onSave }) {
@@ -193,7 +150,8 @@ export default function SitesPage({ userCount, notify }) {
           <h3>Lokasi &amp; geofence</h3>
           <p className="panel-sub">{locations.length} titik operasional · {userCount} karyawan terdaftar</p>
           <div style={{ marginTop: 12 }}>
-            <GeoMap locations={locations} activeId={active?.id} radius={shownRadius} />
+            <OfflineMapPreview sites={locations} activeId={active?.id} radius={clampRadius(shownRadius)} />
+            <p className="panel-sub" style={{ marginTop: 8 }}>Titik biru = titik aktif, lingkaran hijau = batas geofence {clampRadius(shownRadius)} m.</p>
           </div>
           {active && (
             <div style={{ marginTop: 12 }}>
