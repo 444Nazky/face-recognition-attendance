@@ -1,0 +1,16 @@
+# --- GitHub language stats (Linguist) ---
+
+# Design mockups / docs / generated output: don't count as project languages
+design/** linguist-documentation
+graphify-out/** linguist-documentation
+dist/** linguist-vendored
+android/app/src/main/assets/** linguist-vendored
+.playwright-mcp/** linguist-vendored
+
+# Keep HTML/CSS out of the language bar
+*.html linguist-detectable=false
+*.css linguist-detectable=false
+
+# Report the web code as TypeScript
+*.js linguist-language=TypeScript
+*.jsx linguist-language=TypeScript
