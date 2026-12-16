@@ -1,0 +1,12 @@
+{
+  "appId": "com.karyamas.absensi",
+  "appName": "Absensi Karyamas",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

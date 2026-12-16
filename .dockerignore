@@ -1,0 +1,11 @@
+node_modules
+dist
+data
+release
+android
+design
+prompts
+assets
+.playwright-mcp
+.git
+*.log
