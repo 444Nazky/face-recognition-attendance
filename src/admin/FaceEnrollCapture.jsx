@@ -139,7 +139,7 @@ export default function FaceEnrollCapture({ onReady }) {
                   setRecording(false);
                   goPhase('collected');
                   setStatus(
-                    `${ENROLL_TARGET_SAMPLES} sampel terkumpul. Tekan "Latih Embedding Wajah" untuk memproses data wajah.`
+                    `${ENROLL_TARGET_SAMPLES} sampel terkumpul. Tekan "Next" untuk memproses data wajah.`
                   );
                 }
               }
@@ -151,7 +151,7 @@ export default function FaceEnrollCapture({ onReady }) {
                 setStatus(
                   isRecording
                     ? 'Merekam... tahan posisi wajah lurus ke kamera'
-                    : 'Wajah terdeteksi — wajah lurus ke kamera, tekan Rekam Otomatis untuk mulai menangkap sampel'
+                    : 'Wajah terdeteksi — wajah lurus ke kamera, tekan Start untuk mulai menangkap sampel'
                 );
               }
             }
@@ -244,8 +244,8 @@ export default function FaceEnrollCapture({ onReady }) {
       if (phaseRef.current === 'capture' && samplesRef.current.length < ENROLL_TARGET_SAMPLES) {
         setStatus(
           samplesRef.current.length
-            ? `Perekaman dijeda — ${samplesRef.current.length} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul. Tekan Rekam Otomatis untuk melanjutkan.`
-            : 'Wajah terdeteksi — wajah lurus ke kamera, tekan Rekam Otomatis untuk mulai menangkap sampel'
+            ? `Perekaman dijeda — ${samplesRef.current.length} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul. Tekan Start untuk melanjutkan.`
+            : 'Wajah terdeteksi — wajah lurus ke kamera, tekan Start untuk mulai menangkap sampel'
         );
       }
       return;
@@ -423,7 +423,7 @@ export default function FaceEnrollCapture({ onReady }) {
             <div className="enroll-progress-head">
               <div>
                 <strong>Perekaman sampel wajah (frontal)</strong>
-                <span>Hadap lurus ke kamera — tekan Rekam Otomatis untuk menangkap sampel beruntun</span>
+                <span>Hadap lurus ke kamera — tekan Start untuk menangkap sampel beruntun</span>
               </div>
               <span className={`pill sm ${count >= ENROLL_TARGET_SAMPLES ? 'success' : 'neutral-pill'}`}>
                 Terkumpul: {count} / {ENROLL_TARGET_SAMPLES}
@@ -452,7 +452,7 @@ export default function FaceEnrollCapture({ onReady }) {
             {count === 0 ? (
               <div className="enroll-samples-empty">
                 <Icon name="camera" size={18} />
-                <span>Belum ada sampel — tekan Rekam Otomatis untuk menangkap gambar wajah secara beruntun.</span>
+                <span>Belum ada sampel — tekan Start untuk menangkap gambar wajah secara beruntun.</span>
               </div>
             ) : (
               <div className="enroll-samples-grid">
@@ -478,7 +478,7 @@ export default function FaceEnrollCapture({ onReady }) {
                 disabled={!canRecord && !recording}
               >
                 <Icon name="camera" size={14} />
-                {recording ? 'Jeda Rekam' : 'Rekam Otomatis'}
+                {recording ? 'Stop' : 'Start'}
               </button>
             )}
             {count > 0 && phase !== 'training' && (
@@ -488,7 +488,7 @@ export default function FaceEnrollCapture({ onReady }) {
             )}
             <button type="button" className="btn primary" onClick={train} disabled={!canTrain}>
               <Icon name="check" size={14} />
-              {phase === 'training' ? 'Melatih Embedding...' : 'Latih Embedding Wajah'}
+              Next
             </button>
           </div>
           {count < ENROLL_TARGET_SAMPLES && (
