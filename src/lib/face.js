@@ -1,6 +1,6 @@
 import * as faceapi from '@vladmandic/face-api';
 
-export const MATCH_SCORE_THRESHOLD = 90;
+export const MATCH_SCORE_THRESHOLD = 98;
 export const GOOD_FRAMES_REQUIRED = 3;
 // Ambang kecocokan uji live pendaftaran wajah dibuat lebih ketat.
 export const ENROLL_MATCH_THRESHOLD = 98;
