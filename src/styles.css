@@ -1,12 +1,12 @@
 /* Tema gelap adalah default; tema terang diaktifkan lewat data-theme="light". */
 :root {
   color-scheme: dark;
-  --bg: #101312;
-  --surface: #171b19;
-  --primary: #2f8a74;
+  --bg: #0b1424;
+  --surface: #111c30;
+  --primary: #2563eb;
   --primary-dark: #1d4ed8;
-  --primary-soft: #16302a;
-  --primary-text: #7cc7b4;
+  --primary-soft: #14274a;
+  --primary-text: #60a5fa;
   --success: #10b981;
   --success-soft: #0e2a22;
   --success-ink: #6ee7b7;
@@ -24,12 +24,12 @@
   --ink: #f1f5f9;
   --sec: #a9b6cb;
   --mut: #7c8ca5;
-  --line: #2a302d;
-  --slate: #1c211e;
-  --canvas: #0b0e0d;
-  --tabs: #1c211e;
-  --track: #2a302d;
-  --thumb: #222824;
+  --line: #24324d;
+  --slate: #16233a;
+  --canvas: #060b14;
+  --tabs: #16233a;
+  --track: #24324d;
+  --thumb: #1b2a41;
   --brand-navy: #0f294a;
   --brand-yellow: #fbc02d;
   --shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8), 0 4px 12px -4px rgba(0, 0, 0, 0.5),
@@ -38,26 +38,23 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --primary: #1e5b4f;
-  --primary-dark: #17483e;
-  --bg: #f3f4f2;
+  --bg: #f8fafc;
   --surface: #ffffff;
-  --primary-soft: #e6f0ec;
-  --primary-text: #1e5b4f;
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --primary-soft: #eff4ff;
+  --primary-text: #2563eb;
   --success-soft: #e9f9f1;
   --success-ink: #047857;
   --warning-soft: #fef6e7;
   --warning-ink: #b45309;
-}
-
-:root[data-theme='light'] {
   --danger: #dc2626;
-  --danger-soft: #fef2f2;
+  --danger-soft: #fdecec;
   --purple-soft: #f3eeff;
-  --purple-ink: #6d28d9;
-  --pink-soft: #fdf2f8;
-  --pink-ink: #be185d;
-  --teal-soft: #ecfdf5;
+  --purple-ink: #7c3aed;
+  --pink-soft: #fdeef4;
+  --pink-ink: #db2777;
+  --teal-soft: #e6f7f6;
   --teal-ink: #0f766e;
   --ink: #0f172a;
   --sec: #475569;
@@ -2674,7 +2671,7 @@ body:has(.m-shell) {
 
 /* Unslop: tenang di chrome, angka yang jujur, tanda punch sebagai signature. */
 .card { border-radius: 14px; padding: 20px; }
-.pill { background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-weight: 500; letter-spacing: 0; }
+.pill { border-radius: 6px; padding: 2px 8px; font-weight: 500; letter-spacing: 0; }
 .nav-label { text-transform: none; letter-spacing: 0; font-size: 10.5px; padding: 20px 10px 6px; }
 .btn { border-radius: 10px; }
 .clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 30px; font-weight: 500; letter-spacing: 0; }
@@ -2683,7 +2680,3 @@ body:has(.m-shell) {
 .stat { gap: 2px; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .admin-content { padding: 24px; }
-:root[data-theme='dark'] .btn.primary:not(.locked) { background: #eef0ec; color: #141614; border-color: transparent; }
-:root[data-theme='dark'] .btn.primary:hover:not(:disabled) { background: #dde1da; }
-.nav-item.active { background: var(--slate); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
-:root[data-theme='dark'] .btn.primary.locked { background: var(--slate); color: var(--mut); }
