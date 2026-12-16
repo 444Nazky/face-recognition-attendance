@@ -5,7 +5,6 @@ release
 android
 design
 prompts
-assets
 .playwright-mcp
 .git
 *.log
