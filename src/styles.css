@@ -1447,6 +1447,27 @@ body:has(.m-shell) {
   background: transparent;
   z-index: 0;
 }
+.scan-guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+.scan-guide-arc {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.35));
+  transition: stroke 0.2s ease;
+}
+.scan-guide.is-ok .scan-guide-arc {
+  stroke: var(--success);
+  filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.7));
+}
 .scan-live-scrim {
   position: absolute;
   inset: 0;

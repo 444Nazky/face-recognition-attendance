@@ -19,6 +19,18 @@ import { getDailyState, todayStr } from '../lib/store.js';
 const SCAN_SAMPLE_WINDOW = 8;
 const SCAN_STABLE_FRAMES = Math.max(GOOD_FRAMES_REQUIRED, 4);
 const SCAN_MISMATCH_LIMIT = 22;
+// Area panduan ( ) di tengah layar. Wajah di luar area ini tidak dipindai.
+const GUIDE_RX = 0.24;
+const GUIDE_RY = 0.16;
+
+function isFaceInGuide(mapped) {
+  if (!mapped?.box || !mapped.width || !mapped.height) return false;
+  const cx = mapped.box.x + mapped.box.w / 2;
+  const cy = mapped.box.y + mapped.box.h / 2;
+  const nx = (cx - mapped.width / 2) / (mapped.width * GUIDE_RX);
+  const ny = (cy - mapped.height / 2) / (mapped.height * GUIDE_RY);
+  return nx * nx + ny * ny <= 1;
+}
 
 function formatTime(ts) {
   return new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -166,7 +178,21 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       try {
         const det = await detectFace(video);
         if (!runRef.current || cancelled) return;
-        if (det) {
+        const mapped = det ? mapDetectionToScreen(det, video, stageRef.current) : null;
+        if (det && !isFaceInGuide(mapped)) {
+          setDetected(false);
+          setScore(0);
+          setOverlay(
+            mapped
+              ? { ...mapped, matched: false, guessName: '', guessUsername: '', guessScore: 0 }
+              : null
+          );
+          samplesRef.current = [];
+          stableRef.current = 0;
+          badRef.current = 0;
+          setProgress({ samples: 0, stable: 0 });
+          setStatus('Posisikan wajah di tengah bingkai ( )');
+        } else if (det) {
           setDetected(true);
           samplesRef.current.push(Array.from(det.descriptor));
           if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
@@ -174,7 +200,6 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           const descriptor =
             sampleCount >= 3 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
           const match = identifyBestMatch(descriptor, registeredUsers);
-          const mapped = mapDetectionToScreen(det, video, stageRef.current);
           const currentScore = match ? match.score : 0;
           const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
           setScore(currentScore);
@@ -451,6 +476,15 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       <video ref={bgVideoRef} className="scan-video-bg" autoPlay playsInline muted aria-hidden="true" />
       <video ref={videoRef} className="scan-video-full" autoPlay playsInline muted />
       <div className="scan-live-scrim" />
+      <svg
+        className={`scan-guide${detected ? ' is-ok' : ''}`}
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path className="scan-guide-arc" d="M 38 34 C 25 40, 25 60, 38 66" />
+        <path className="scan-guide-arc" d="M 62 34 C 75 40, 75 60, 62 66" />
+      </svg>
       {phase === 'starting' && (
         <div className="scan-loader">
           <span className="spinner" />
