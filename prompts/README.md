@@ -7,3 +7,5 @@ setelah tombol sinkronisasi di klik dan data berhasil di tarik dari server 192.1
 tiap mulai hari maka tombol di reset ke "absen masuk", kalau hari itu udah absen jam masuk 1x, maka tombol berikutnya berubah jadi "absen pulang" dan kalau tombol "absen" pulang di klik, dia gak berubah otomatis ke "absen masuk", absen masuk itu auto aja kalau sistem mendeteksi udah ganti/beda hari kayak tanggal 1 ke tanggal 2.
 
 untuk saat ini aplikasinya jangan langsung di buat full dulu. yang saya targetkan hari ini adalah aplikasi mobile khusus pengguna dulu yang 1 orang, bukan petugas untuk cek sistem face recognition scanning, dan admin dashboard untuk emndaftarkan pengguna baru sekaligus mendaftarkan wajah baru untuk dikenali sistem
+
+untuk sistem face tracking di bagian pendaftaran dan untuk absen di aplikasi mobile jangan gunakan aplikasi kamera bawaan hp, aplikasi membuka kamera sendiri aja soalnya hp inventaris  aplikasi kameranya di disable, dan absen via wajah ini juga harus on time deteksinya, buka selfie baru dibaca. 
