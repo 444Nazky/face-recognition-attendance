@@ -4,8 +4,8 @@
   --bg: #0a101e;
   --surface: #131c31;
   --primary: #2563eb;
-  --primary-hover: #3b82f6;
-  --primary-dark: #3b82f6;
+  --primary-hover: #1d4ed8;
+  --primary-dark: #1d4ed8;
   --primary-soft: rgba(37, 99, 235, 0.16);
   --primary-text: #60a5fa;
   --success: #10b981;
@@ -28,8 +28,8 @@
   --teal-soft: #0f2b29;
   --teal-ink: #5eead4;
   --ink: #f8fafc;
-  --sec: #a9b6cb;
-  --mut: #7c8ca5;
+  --sec: #94a3b8;
+  --mut: #94a3b8;
   --line: #1e293b;
   --slate: #0f172a;
   --canvas: #070d19;
@@ -47,8 +47,8 @@
   --bg: #f8fafc;
   --surface: #ffffff;
   --primary: #2563eb;
-  --primary-hover: #3b82f6;
-  --primary-dark: #3b82f6;
+  --primary-hover: #1d4ed8;
+  --primary-dark: #1d4ed8;
   --primary-soft: rgba(37, 99, 235, 0.1);
   --primary-text: #2563eb;
   --success: #10b981;
@@ -71,7 +71,7 @@
   --teal-soft: #e6f7f6;
   --teal-ink: #0f766e;
   --ink: #0f172a;
-  --sec: #475569;
+  --sec: #64748b;
   --mut: #64748b;
   --line: #e2e8f0;
   --slate: #f1f5f9;
@@ -3011,7 +3011,7 @@ body:has(.m-shell) {
   background: var(--danger-soft);
 }
 .clock {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 36px;
   font-weight: 600;
   line-height: 1.1;
@@ -3048,7 +3048,7 @@ body:has(.m-shell) {
   color: var(--mut);
 }
 .local-card .today-cell strong {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 26px;
   font-weight: 600;
   line-height: 1.15;
@@ -3239,7 +3239,7 @@ body:has(.m-shell) {
 .history-time {
   flex: none;
   color: var(--ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -3268,7 +3268,7 @@ body:has(.m-shell) {
   margin-left: -6px;
   border: 0;
   border-radius: 50%;
-  background: transparent;
+  background: #f1f5f9;
   color: #0f172a;
   display: grid;
   place-items: center;
@@ -3282,7 +3282,7 @@ body:has(.m-shell) {
   text-align: center;
   font-size: 15px;
   font-weight: 600;
-  color: #0f172a;
+  color: #64748b;
   letter-spacing: -0.01em;
 }
 .scan-topbar-spacer {
@@ -3296,8 +3296,8 @@ body:has(.m-shell) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 0 24px calc(24px + env(safe-area-inset-bottom));
+  justify-content: flex-start;
+  padding: 8px 24px calc(24px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 .scan-feedback-slot {
@@ -3340,7 +3340,7 @@ body:has(.m-shell) {
 }
 .scan-circle-wrap {
   position: relative;
-  width: min(78vw, 340px);
+  width: min(260px, calc(100vw - 48px));
   aspect-ratio: 1;
   flex: none;
 }
@@ -3372,14 +3372,14 @@ body:has(.m-shell) {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  border: 4px solid #334155;
+  border: 3px solid transparent;
   overflow: hidden;
-  background: #555555;
+  background: transparent;
   box-sizing: border-box;
   transition: border-color 200ms ease, box-shadow 200ms ease;
 }
 .scan-circle.state-ready {
-  border-color: #334155;
+  border-color: transparent;
   box-shadow: none;
 }
 .scan-circle.state-scanning {
@@ -3505,7 +3505,7 @@ body:has(.m-shell) {
   background: #ef4444;
 }
 .scan-status-text {
-  margin: 28px 0 0;
+  margin: 24px 0 0;
   min-height: 28px;
   max-width: 320px;
   font-size: 20px;
@@ -3525,7 +3525,7 @@ body:has(.m-shell) {
   color: #059669;
 }
 .scan-status-text.state-error {
-  color: #ef4444;
+  color: #dc2626;
 }
 .scan-progress-wrap {
   width: 180px;

@@ -69,7 +69,7 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
 
       <div className="clock-card">
         <div className="clock-card-head">
-          <span className="lbl">Waktu Server</span>
+          <span className="lbl">Waktu server</span>
           <span className={`connection-pill ${online ? 'online' : 'offline'}`}>
             <i />
             {online ? 'Online' : 'Offline'}
