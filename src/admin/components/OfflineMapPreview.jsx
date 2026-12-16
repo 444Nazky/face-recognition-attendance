@@ -10,12 +10,17 @@ import {
   project,
 } from '../../lib/offlineMap.js';
 
-const HEIGHT = 260;
+// Rasio A4 landscape (297 × 210 mm) agar peta tidak gepeng di layar lebar.
+const A4_LANDSCAPE_RATIO = 297 / 210;
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 17;
 // Zoom bingkai dibatasi 16 agar konteks sekitar (jalan/label) ikut terlihat;
 // pengguna tetap bisa memperbesar manual sampai 17.
 const FIT_MAX_ZOOM = 16;
+
+function mapHeight(width) {
+  return Math.max(1, Math.round(width / A4_LANDSCAPE_RATIO));
+}
 
 function clampZoom(z) {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
@@ -24,7 +29,8 @@ function clampZoom(z) {
 // Pilih zoom agar lingkaran geofence muat di kanvas dengan margin.
 function fitZoom(lat, radiusMeters, width) {
   const span = Math.max(radiusMeters * 2 + 80, 200);
-  const mpp = Math.max(span / HEIGHT, width > 0 ? span / width : 0);
+  const height = mapHeight(width);
+  const mpp = Math.max(span / height, width > 0 ? span / width : 0);
   const raw = Math.log2(metersPerPixelAt(lat, 0) / mpp);
   return clampZoom(Math.min(Math.round(raw), FIT_MAX_ZOOM));
 }
@@ -72,11 +78,12 @@ export default function OfflineMapPreview({ sites = [], activeId, radius }) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const height = mapHeight(width);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(HEIGHT * dpr);
+    canvas.height = Math.round(height * dpr);
     canvas.style.width = `${width}px`;
-    canvas.style.height = `${HEIGHT}px`;
+    canvas.style.height = `${height}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const zoom = clampZoom(fitZoom(active.lat, radius, width) + zoomAdjust);
@@ -86,16 +93,16 @@ export default function OfflineMapPreview({ sites = [], activeId, radius }) {
     const center = project(active.lng, active.lat, worldSize);
     const pan = panRef.current;
     const left = center.x - width / 2 + pan.x;
-    const top = center.y - HEIGHT / 2 + pan.y;
+    const top = center.y - height / 2 + pan.y;
 
-    ctx.clearRect(0, 0, width, HEIGHT);
+    ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#eef2f6';
-    ctx.fillRect(0, 0, width, HEIGHT);
+    ctx.fillRect(0, 0, width, height);
 
     const startX = Math.floor(left / TILE_SIZE);
     const endX = Math.floor((left + width) / TILE_SIZE);
     const startY = Math.floor(top / TILE_SIZE);
-    const endY = Math.floor((top + HEIGHT) / TILE_SIZE);
+    const endY = Math.floor((top + height) / TILE_SIZE);
     const maxIndex = 2 ** zoom - 1;
     let drawn = 0;
     for (let tx = startX; tx <= endX; tx += 1) {
@@ -118,7 +125,7 @@ export default function OfflineMapPreview({ sites = [], activeId, radius }) {
       ctx.lineWidth = 1;
       for (let ring = 1; ring <= 3; ring += 1) {
         ctx.beginPath();
-        ctx.arc(width / 2, HEIGHT / 2, ring * 42, 0, Math.PI * 2);
+        ctx.arc(width / 2, height / 2, ring * 42, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -130,7 +137,7 @@ export default function OfflineMapPreview({ sites = [], activeId, radius }) {
       const p = project(site.lng, site.lat, worldSize);
       const x = p.x - left;
       const y = p.y - top;
-      if (x < -80 || y < -20 || x > width + 80 || y > HEIGHT + 20) continue;
+      if (x < -80 || y < -20 || x > width + 80 || y > height + 20) continue;
       ctx.beginPath();
       ctx.arc(x, y, 5, 0, Math.PI * 2);
       ctx.fillStyle = '#64748b';
@@ -174,7 +181,7 @@ export default function OfflineMapPreview({ sites = [], activeId, radius }) {
 
     // Skala
     const scale = pickScale(mpp);
-    const scaleY = HEIGHT - 14;
+    const scaleY = height - 14;
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
