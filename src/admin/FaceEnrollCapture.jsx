@@ -13,17 +13,45 @@ import {
   stopStream,
 } from '../lib/face.js';
 
+function mapDetectionToScreen(det, video, stage) {
+  if (!det?.detection?.box || !video || !stage) return null;
+  const rect = stage.getBoundingClientRect();
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh || !rect.width || !rect.height) return null;
+  const scale = Math.max(rect.width / vw, rect.height / vh);
+  const offsetX = (rect.width - vw * scale) / 2;
+  const offsetY = (rect.height - vh * scale) / 2;
+  // Video ditampilkan mirror (scaleX(-1)), jadi koordinat x dibalik.
+  const mapX = (x) => rect.width - (offsetX + x * scale);
+  const mapY = (y) => offsetY + y * scale;
+  const b = det.detection.box;
+  const x1 = mapX(b.x + b.width);
+  const x2 = mapX(b.x);
+  const y1 = mapY(b.y);
+  const y2 = mapY(b.y + b.height);
+  const points = (det.landmarks?.positions || []).map((p) => ({ x: mapX(p.x), y: mapY(p.y) }));
+  return {
+    width: rect.width,
+    height: rect.height,
+    box: { x: x1, y: y1, w: Math.max(1, x2 - x1), h: Math.max(1, y2 - y1) },
+    points,
+  };
+}
+
 export default function FaceEnrollCapture({ onReady }) {
   const [phase, setPhase] = useState('starting'); // starting | scanning | complete | error
   const [status, setStatus] = useState('Menyiapkan model pengenalan wajah...');
   const [detected, setDetected] = useState(false);
   const [poseOk, setPoseOk] = useState(false);
+  const [box, setBox] = useState(null);
   const [step, setStep] = useState(0);
   const [captures, setCaptures] = useState([]);
   const [errorMsg, setErrorMsg] = useState('');
   const [retryKey, setRetryKey] = useState(0);
 
   const videoRef = useRef(null);
+  const stageRef = useRef(null);
   const streamRef = useRef(null);
   const timerRef = useRef(null);
   const runRef = useRef(false);
@@ -47,6 +75,7 @@ export default function FaceEnrollCapture({ onReady }) {
     setCaptures([]);
     setDetected(false);
     setPoseOk(false);
+    setBox(null);
     setPhase('starting');
     setStatus('Menyiapkan model pengenalan wajah...');
     setErrorMsg('');
@@ -70,6 +99,8 @@ export default function FaceEnrollCapture({ onReady }) {
           setDetected(true);
           const angle = ENROLL_ANGLES[stepRef.current];
           const pose = checkEnrollPose(det, angle?.key);
+          const mapped = mapDetectionToScreen(det, video, stageRef.current);
+          setBox(mapped ? { ...mapped, matched: pose.ok } : null);
           if (Date.now() < cooldownRef.current) {
             stableRef.current = 0;
             samplesRef.current = [];
@@ -119,6 +150,7 @@ export default function FaceEnrollCapture({ onReady }) {
         } else {
           setDetected(false);
           setPoseOk(false);
+          setBox(null);
           stableRef.current = 0;
           samplesRef.current = [];
           if (Date.now() >= cooldownRef.current) setStatus('Posisikan wajah di dalam bingkai');
@@ -229,8 +261,48 @@ export default function FaceEnrollCapture({ onReady }) {
 
   return (
     <div className="enroll-box">
-      <div className={`enroll-camera ${poseOk ? 'is-detected' : ''}`}>
+      <div className={`enroll-camera ${poseOk ? 'is-detected' : ''}`} ref={stageRef}>
         <video ref={videoRef} className="enroll-video" autoPlay playsInline muted />
+        {box && (
+          <>
+            <svg
+              className="face-box-layer"
+              viewBox={`0 0 ${box.width} ${box.height}`}
+              preserveAspectRatio="none"
+            >
+              <rect
+                className={`face-box-rect ${box.matched ? 'is-ok' : ''}`}
+                x={box.box.x}
+                y={box.box.y}
+                width={box.box.w}
+                height={box.box.h}
+                rx="10"
+              />
+              {box.points.map((p, idx) => (
+                <circle
+                  key={idx}
+                  className={`face-box-dot ${box.matched ? 'is-ok' : ''}`}
+                  cx={p.x}
+                  cy={p.y}
+                  r="1.7"
+                />
+              ))}
+            </svg>
+            <div
+              className={`face-tag ${box.matched ? 'is-ok' : ''}`}
+              style={{
+                left: Math.max(10, Math.min(box.width - 150, box.box.x)),
+                top: box.box.y > 60 ? box.box.y - 8 : box.box.y + box.box.h + 12,
+                transform: box.box.y > 60 ? 'translateY(-100%)' : 'none',
+              }}
+            >
+              <strong>{angle.label}</strong>
+              <span>
+                {stableRef.current}/{ENROLL_SAMPLES_PER_ANGLE} bingkai
+              </span>
+            </div>
+          </>
+        )}
         {phase === 'starting' && (
           <div className="enroll-loading">
             <span className="spinner" />
