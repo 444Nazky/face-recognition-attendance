@@ -22,6 +22,16 @@ npm start
 - Ganti port: `PORT=8081 npm start`
 - Database SQLite otomatis dibuat di `data/absensi.db`. Hapus file itu untuk reset semua data.
 
+### Demo Web Tanpa HP (kamera laptop)
+
+Versi mobile yang sama bisa dicoba langsung di browser laptop tanpa APK/HP:
+
+```bash
+npm run demo
+```
+
+Buka `http://localhost:5173/` — tampil dalam bingkai ponsel dan tombol scan wajah memakai kamera laptop (browser mengizinkan kamera di `localhost`). Request `/api` diteruskan ke server Ubuntu `http://192.168.1.123:8081`; ganti target dengan `VITE_API_TARGET=http://IP:8081 npm run demo` bila IP server berubah. Membuka lewat `http://192.168.x.x:5173` dari perangkat lain tidak bisa membuka kamera karena bukan HTTPS/localhost — untuk itu gunakan APK, atau tunnel SSH `ssh -L 8081:localhost:8081 nazky@192.168.1.123` lalu buka `http://localhost:8081`.
+
 ### Akses dari HP di Wi-Fi kantor
 
 Jalankan server di Ubuntu `192.168.1.123` (port 8081, container/host Node 22+), lalu buka `http://192.168.1.123:8081/`. Endpoint default mobile otomatis `http://192.168.1.123:8081/api` dan tetap bisa diubah di halaman **Server**.
