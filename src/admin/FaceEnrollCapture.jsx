@@ -49,7 +49,6 @@ export default function FaceEnrollCapture({ onReady }) {
   const [box, setBox] = useState(null);
   const [samples, setSamples] = useState([]); // { descriptor, thumb }
   const [recording, setRecording] = useState(false);
-  const [autoMode, setAutoMode] = useState(false);
   const [trained, setTrained] = useState([]);
   const [trainedCount, setTrainedCount] = useState(0);
   const [testScore, setTestScore] = useState(0);
@@ -68,8 +67,6 @@ export default function FaceEnrollCapture({ onReady }) {
   const trainedRef = useRef([]);
   const scoresRef = useRef([]);
   const recordingRef = useRef(false);
-  const holdRef = useRef(false);
-  const autoRef = useRef(false);
   const avatarRef = useRef('');
 
   function goPhase(next) {
@@ -85,8 +82,6 @@ export default function FaceEnrollCapture({ onReady }) {
     trainedRef.current = [];
     scoresRef.current = [];
     recordingRef.current = false;
-    holdRef.current = false;
-    autoRef.current = false;
     avatarRef.current = '';
     phaseRef.current = 'starting';
     setSamples([]);
@@ -94,7 +89,6 @@ export default function FaceEnrollCapture({ onReady }) {
     setTrainedCount(0);
     setTestScore(0);
     setRecording(false);
-    setAutoMode(false);
     setDetected(false);
     setQualityOk(false);
     setBox(null);
@@ -142,10 +136,7 @@ export default function FaceEnrollCapture({ onReady }) {
                 setStatus(`Merekam otomatis... ${count} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul`);
                 if (count >= ENROLL_TARGET_SAMPLES) {
                   recordingRef.current = false;
-                  holdRef.current = false;
-                  autoRef.current = false;
                   setRecording(false);
-                  setAutoMode(false);
                   goPhase('collected');
                   setStatus(
                     `${ENROLL_TARGET_SAMPLES} sampel terkumpul. Tekan "Latih Embedding Wajah" untuk memproses data wajah.`
@@ -160,7 +151,7 @@ export default function FaceEnrollCapture({ onReady }) {
                 setStatus(
                   isRecording
                     ? 'Merekam... tahan posisi wajah lurus ke kamera'
-                    : 'Wajah terdeteksi — wajah lurus ke kamera, tahan tombol rekam atau aktifkan rekam otomatis'
+                    : 'Wajah terdeteksi — wajah lurus ke kamera, tekan Rekam Otomatis untuk mulai menangkap sampel'
                 );
               }
             }
@@ -242,57 +233,27 @@ export default function FaceEnrollCapture({ onReady }) {
   const count = samples.length;
   const progressPct = Math.min(100, Math.round((count / ENROLL_TARGET_SAMPLES) * 100));
   const canTrain = count >= ENROLL_TARGET_SAMPLES && (phase === 'capture' || phase === 'collected');
-  const showCaptureControls = phase === 'capture' || phase === 'collected' || phase === 'training';
   const testReady = detected && qualityOk && testScore >= MATCH_SCORE_THRESHOLD;
   const isRecording = phase === 'capture' && recording;
   const canRecord = phase === 'capture' && count < ENROLL_TARGET_SAMPLES;
 
-  function startHold(e) {
-    if (!canRecord) return;
-    if (e?.pointerId != null && e.currentTarget?.setPointerCapture) {
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // abaikan
+  function toggleRecording() {
+    if (recordingRef.current) {
+      recordingRef.current = false;
+      setRecording(false);
+      if (phaseRef.current === 'capture' && samplesRef.current.length < ENROLL_TARGET_SAMPLES) {
+        setStatus(
+          samplesRef.current.length
+            ? `Perekaman dijeda — ${samplesRef.current.length} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul. Tekan Rekam Otomatis untuk melanjutkan.`
+            : 'Wajah terdeteksi — wajah lurus ke kamera, tekan Rekam Otomatis untuk mulai menangkap sampel'
+        );
       }
+      return;
     }
-    holdRef.current = true;
-    autoRef.current = false;
-    setAutoMode(false);
+    if (!canRecord) return;
     scoresRef.current = [];
     setTestScore(0);
     recordingRef.current = true;
-    setRecording(true);
-  }
-
-  function stopHold() {
-    if (!holdRef.current) return;
-    holdRef.current = false;
-    recordingRef.current = false;
-    setRecording(false);
-    if (phaseRef.current === 'capture' && samplesRef.current.length < ENROLL_TARGET_SAMPLES) {
-      setStatus(
-        samplesRef.current.length
-          ? `Perekaman dijeda — ${samplesRef.current.length} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul. Lanjutkan menekan tombol rekam.`
-          : 'Wajah terdeteksi — wajah lurus ke kamera, tahan tombol rekam atau aktifkan rekam otomatis'
-      );
-    }
-  }
-
-  function toggleAuto() {
-    if (!canRecord) return;
-    if (recordingRef.current && autoRef.current) {
-      autoRef.current = false;
-      recordingRef.current = false;
-      setAutoMode(false);
-      setRecording(false);
-      setStatus(`Rekam otomatis dijeda — ${samplesRef.current.length} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul.`);
-      return;
-    }
-    holdRef.current = false;
-    autoRef.current = true;
-    recordingRef.current = true;
-    setAutoMode(true);
     setRecording(true);
     setStatus('Merekam otomatis dimulai — wajah lurus ke kamera');
   }
@@ -301,10 +262,7 @@ export default function FaceEnrollCapture({ onReady }) {
     samplesRef.current = [];
     setSamples([]);
     recordingRef.current = false;
-    holdRef.current = false;
-    autoRef.current = false;
     setRecording(false);
-    setAutoMode(false);
     avatarRef.current = '';
     if (phaseRef.current === 'collected' || phaseRef.current === 'capture') {
       goPhase('capture');
@@ -315,10 +273,7 @@ export default function FaceEnrollCapture({ onReady }) {
   function train() {
     if (samplesRef.current.length < ENROLL_TARGET_SAMPLES) return;
     recordingRef.current = false;
-    holdRef.current = false;
-    autoRef.current = false;
     setRecording(false);
-    setAutoMode(false);
     goPhase('training');
     setStatus(`Melatih embedding wajah dari ${samplesRef.current.length} sampel...`);
     setTimeout(() => {
@@ -341,15 +296,12 @@ export default function FaceEnrollCapture({ onReady }) {
     trainedRef.current = [];
     scoresRef.current = [];
     recordingRef.current = false;
-    holdRef.current = false;
-    autoRef.current = false;
     avatarRef.current = '';
     setSamples([]);
     setTrained([]);
     setTrainedCount(0);
     setTestScore(0);
     setRecording(false);
-    setAutoMode(false);
     goPhase('capture');
     setStatus('Posisikan wajah lurus ke kamera di dalam bingkai');
   }
@@ -471,7 +423,7 @@ export default function FaceEnrollCapture({ onReady }) {
             <div className="enroll-progress-head">
               <div>
                 <strong>Perekaman sampel wajah (frontal)</strong>
-                <span>Hadap lurus ke kamera — tahan tombol rekam atau aktifkan rekam otomatis</span>
+                <span>Hadap lurus ke kamera — tekan Rekam Otomatis untuk menangkap sampel beruntun</span>
               </div>
               <span className={`pill sm ${count >= ENROLL_TARGET_SAMPLES ? 'success' : 'neutral-pill'}`}>
                 Terkumpul: {count} / {ENROLL_TARGET_SAMPLES}
@@ -500,7 +452,7 @@ export default function FaceEnrollCapture({ onReady }) {
             {count === 0 ? (
               <div className="enroll-samples-empty">
                 <Icon name="camera" size={18} />
-                <span>Belum ada sampel — mulai rekam untuk menangkap gambar wajah secara beruntun.</span>
+                <span>Belum ada sampel — tekan Rekam Otomatis untuk menangkap gambar wajah secara beruntun.</span>
               </div>
             ) : (
               <div className="enroll-samples-grid">
@@ -519,29 +471,15 @@ export default function FaceEnrollCapture({ onReady }) {
 
           <div className="enroll-actions">
             {phase !== 'collected' && phase !== 'training' && (
-              <>
-                <button
-                  type="button"
-                  className={`btn primary enroll-hold-btn${recording && holdRef.current ? ' is-recording' : ''}`}
-                  onPointerDown={startHold}
-                  onPointerUp={stopHold}
-                  onPointerCancel={stopHold}
-                  onPointerLeave={stopHold}
-                  onContextMenu={(e) => e.preventDefault()}
-                  disabled={!canRecord}
-                >
-                  <Icon name="camera" size={14} />
-                  {recording && holdRef.current ? 'Merekam... lepaskan untuk berhenti' : 'Tahan & Rekam'}
-                </button>
-                <button
-                  type="button"
-                  className={`btn ghost${autoMode && recording ? ' is-active' : ''}`}
-                  onClick={toggleAuto}
-                  disabled={!canRecord && !(autoMode && recording)}
-                >
-                  {autoMode && recording ? 'Jeda Rekam Otomatis' : 'Rekam Otomatis'}
-                </button>
-              </>
+              <button
+                type="button"
+                className={`btn primary enroll-hold-btn${recording ? ' is-recording' : ''}`}
+                onClick={toggleRecording}
+                disabled={!canRecord && !recording}
+              >
+                <Icon name="camera" size={14} />
+                {recording ? 'Jeda Rekam' : 'Rekam Otomatis'}
+              </button>
             )}
             {count > 0 && phase !== 'training' && (
               <button type="button" className="btn ghost sm" onClick={clearSamples}>
