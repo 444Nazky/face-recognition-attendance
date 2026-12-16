@@ -17,7 +17,6 @@ import './enroll.css';
 
 const DIRECTIONS = ['Hadap lurus ke kamera', 'Toleh sedikit ke kiri', 'Toleh sedikit ke kanan', 'Angkat dagu sedikit'];
 const SAMPLES_PER_DIRECTION = Math.ceil(ENROLL_TARGET_SAMPLES / DIRECTIONS.length);
-const PROGRESS_STEPS = [0, 25, 50, 75, 100];
 
 // Area panduan wajah di tengah kamera (oval putus-putus).
 const GUIDE_RX = 0.27;
@@ -408,45 +407,53 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
       </div>
 
       <div className="enroll-fill">
-        <div className={`enroll-circle${recording ? ' is-capturing' : ''}`} ref={stageRef}>
-          <video ref={videoRef} className="enroll-video" autoPlay playsInline muted />
-          {mesh && (
-            <svg
-              className="enroll-mesh-layer"
-              viewBox={`0 0 ${mesh.width} ${mesh.height}`}
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <ellipse
-                className="enroll-oval-guide"
-                cx={mesh.width / 2}
-                cy={mesh.height / 2}
-                rx={mesh.width * GUIDE_RX}
-                ry={mesh.height * GUIDE_RY}
-              />
-              <g className={`enroll-mesh${recording ? ' is-capturing' : ''}`}>
-                {mesh.points.map((p, idx) => (
-                  <circle key={idx} className="enroll-mesh-dot" cx={p.x} cy={p.y} r="1.7" />
-                ))}
-              </g>
-            </svg>
-          )}
-          {phase === 'starting' && (
-            <div className="enroll-circle-loading">
-              <span className="spinner dark" />
-              <span>{status}</span>
-            </div>
-          )}
+        <div className="enroll-circle-wrap">
+          <svg className="enroll-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle className="enroll-ring-track" cx="50" cy="50" r="47" />
+            <circle
+              className={`enroll-ring-progress${(isTest ? testReady : complete) ? ' is-done' : ''}`}
+              cx="50"
+              cy="50"
+              r="47"
+              strokeDasharray="295.31"
+              strokeDashoffset={295.31 * (1 - Math.min(100, Math.max(0, isTest ? testScore : progressPct)) / 100)}
+            />
+          </svg>
+          <div className={`enroll-circle${recording ? ' is-capturing' : ''}`} ref={stageRef}>
+            <video ref={videoRef} className="enroll-video" autoPlay playsInline muted />
+            {mesh && (
+              <svg
+                className="enroll-mesh-layer"
+                viewBox={`0 0 ${mesh.width} ${mesh.height}`}
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <ellipse
+                  className="enroll-oval-guide"
+                  cx={mesh.width / 2}
+                  cy={mesh.height / 2}
+                  rx={mesh.width * GUIDE_RX}
+                  ry={mesh.height * GUIDE_RY}
+                />
+                <g className={`enroll-mesh${recording ? ' is-capturing' : ''}`}>
+                  {mesh.points.map((p, idx) => (
+                    <circle key={idx} className="enroll-mesh-dot" cx={p.x} cy={p.y} r="1.7" />
+                  ))}
+                </g>
+              </svg>
+            )}
+            {phase === 'starting' && (
+              <div className="enroll-circle-loading">
+                <span className="spinner dark" />
+                <span>{status}</span>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="enroll-direction">
           <Icon name={complete ? 'check' : 'target'} size={15} />
           <strong>{complete ? 'Sampel lengkap' : isTest ? 'Uji live kecocokan wajah' : direction}</strong>
-        </div>
-        <div className="enroll-direction-track">
-          {PROGRESS_STEPS.map((step) => (
-            <i key={step} className={count >= step && step > 0 ? 'on' : ''} />
-          ))}
         </div>
         <p className="enroll-direction-sub">
           {isTest
@@ -465,15 +472,6 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
             <span className={`enroll-counter sm${complete ? ' is-done' : ''}`}>
               {count}/{ENROLL_TARGET_SAMPLES}
             </span>
-          </div>
-          <div
-            className={`enroll-bar${complete ? ' is-done' : ''}`}
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={ENROLL_TARGET_SAMPLES}
-            aria-valuenow={count}
-          >
-            <i style={{ width: `${progressPct}%` }} />
           </div>
           {complete && (
             <p className="enroll-done-label">
@@ -520,14 +518,6 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
               {status}
             </p>
             <span className="enroll-counter sm">{testScore}%</span>
-          </div>
-          <div className="enroll-bar">
-            <i
-              style={{
-                width: `${Math.max(4, Math.min(100, testScore))}%`,
-                background: testReady ? '#10B981' : '#F59E0B',
-              }}
-            />
           </div>
           <p className="enroll-direction-sub">
             Pembanding: {trainedCount} sampel menjadi {trained.length} centroid embedding.
