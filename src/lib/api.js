@@ -34,4 +34,5 @@ export const api = {
   deleteUser: (id) => request(`/api/users/${id}`, { method: 'DELETE' }),
   listAttendance: (query = '') => request(`/api/attendance${query}`),
   stats: () => request('/api/stats'),
+  appVersion: (endpoint) => request(`${endpoint}/app-version`),
 };

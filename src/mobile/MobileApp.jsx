@@ -32,7 +32,6 @@ function formatTimeShort(ts) {
 function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) {
   const users = syncData.users || [];
   const withFace = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
-  const synced = Boolean(syncData.syncedAt);
   const todayLogs = records.filter((r) => r.date === todayStr()).length;
 
   return (
@@ -48,9 +47,6 @@ function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) 
           </div>
         </div>
         <div className="head-actions">
-          <span className={`pill ${withFace ? 'success' : 'warn-pill'}`}>
-            {withFace ? `${withFace} wajah` : 'Belum sinkron'}
-          </span>
           <ThemeToggle compact theme={theme} onToggle={onToggleTheme} />
         </div>
       </div>
@@ -60,10 +56,6 @@ function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) 
           <span className="lbl">Waktu server</span>
           <div className="clock">{formatClock(clockMs)}</div>
         </div>
-        <span className={`pill ${synced ? 'success' : 'warn-pill'}`}>
-          <i className="dot" />
-          {synced ? 'Tersinkron' : 'Belum sinkron'}
-        </span>
       </div>
 
       {!withFace && (
@@ -81,9 +73,6 @@ function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) 
       <div className="card today-card">
         <div className="row between">
           <span className="lbl">Data lokal · {formatDateLong(todayStr())}</span>
-          <span className={`pill sm ${withFace ? 'success' : 'warn-pill'}`}>
-            {withFace ? 'Siap dipakai' : 'Menunggu data'}
-          </span>
         </div>
         <div className="today-grid">
           <div className="today-cell">
@@ -106,7 +95,6 @@ function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) 
             <span className="lbl">Pengenalan wajah</span>
             <strong className="shift">{withFace ? 'Siap memindai' : 'Belum ada wajah'}</strong>
           </div>
-          <span className={`pill ${withFace ? 'success' : 'warn-pill'}`}>{withFace ? 'Aktif' : 'Terkunci'}</span>
         </div>
         <div className="row between tiny">
           <span>Absensi lokal hari ini: {todayLogs} catatan</span>
@@ -130,13 +118,10 @@ function HomePage({ syncData, records, clockMs, theme, onToggleTheme, onScan }) 
 }
 
 /* ---------------- Server ---------------- */
-function ServerPage({ endpoint, onSaveEndpoint, syncData, records, syncing, onSync }) {
+function ServerPage({ endpoint, onSaveEndpoint, syncing, onSync, onUpdate }) {
   const [draft, setDraft] = useState(endpoint);
   useEffect(() => setDraft(endpoint), [endpoint]);
 
-  const users = syncData.users || [];
-  const withFace = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
-  const pending = records.filter((r) => r.pending).length;
   const dirty = normalizeEndpoint(draft) !== endpoint;
 
   return (
@@ -152,7 +137,6 @@ function ServerPage({ endpoint, onSaveEndpoint, syncData, records, syncing, onSy
           <div className="endpoint-body">
             <div className="endpoint-title">
               <strong>Intranet Kantor (LAN)</strong>
-              <span className="pill info-pill tiny-pill">Aktif</span>
             </div>
             <input
               className="endpoint-url"
@@ -179,6 +163,10 @@ function ServerPage({ endpoint, onSaveEndpoint, syncData, records, syncing, onSy
           >
             Simpan &amp; Terapkan
           </button>
+          <button className="btn ghost sm-btn" onClick={onUpdate}>
+            <Icon name="download" size={14} />
+            Update
+          </button>
         </div>
         <p className="server-note">
           Aplikasi berbasis manual: tidak ada sinkronisasi otomatis. Semua data ditarik saat tombol Sinkronisasi ditekan.
@@ -189,41 +177,6 @@ function ServerPage({ endpoint, onSaveEndpoint, syncData, records, syncing, onSy
         {syncing ? <span className="spinner dark" /> : <Icon name="cloud" size={18} />}
         <span>{syncing ? 'Menyinkronkan...' : 'Sinkronisasi'}</span>
       </button>
-
-      <div className="card sync-info">
-        <div className="card-head-inline">
-          <strong>Data tersimpan lokal</strong>
-          <span className={`pill sm ${syncData.syncedAt ? 'success' : 'warn-pill'}`}>
-            {syncData.syncedAt ? 'Sudah sinkron' : 'Belum sinkron'}
-          </span>
-        </div>
-        <div className="sync-stats">
-          <div>
-            <b>{users.length}</b>
-            <span>Pengguna</span>
-          </div>
-          <div>
-            <b>{withFace}</b>
-            <span>Wajah terdaftar</span>
-          </div>
-          <div>
-            <b>{pending}</b>
-            <span>Absensi tertunda</span>
-          </div>
-        </div>
-        <div className="hr" />
-        <div className="sync-time">
-          <span>Terakhir sinkron</span>
-          <strong>{syncData.syncedAt ? new Date(syncData.syncedAt).toLocaleString('id-ID') : '—'}</strong>
-        </div>
-        <div className="sync-time">
-          <span>Waktu server</span>
-          <strong>{syncData.serverTime ? new Date(syncData.serverTime).toLocaleString('id-ID') : '—'}</strong>
-        </div>
-        <p className="server-note">
-          Sinkronisasi menarik data pengguna dan face ID dari server. Absensi lokal yang tertunda ikut dikirim ke server.
-        </p>
-      </div>
     </div>
   );
 }
@@ -275,30 +228,12 @@ function HistoryPage({ records }) {
       ) : (
         <div className="logs">
           {logs.map((rec) => {
-            const isIn = rec.type === 'in';
-            const late = isIn && new Date(rec.timestamp).getHours() >= 8;
-            const who = rec.name || rec.username;
+            const who = rec.name || rec.username || 'Tanpa nama';
             return (
               <div className="logrow" key={rec.id}>
-                <div className="datebox">
-                  <b>{new Date(`${rec.date}T00:00:00`).getDate()}</b>
-                  <span>{new Date(`${rec.date}T00:00:00`).toLocaleDateString('id-ID', { month: 'short' })}</span>
-                </div>
                 <div className="logmid">
-                  <b>
-                    {isIn ? 'Absen Masuk' : 'Absen Pulang'} · {formatTimeShort(rec.timestamp)}
-                  </b>
-                  <span>
-                    {who ? `${who} · ` : ''}
-                    {formatDateLong(rec.date)}
-                    {rec.pending ? ' · menunggu sinkron' : ''}
-                  </span>
+                  <b>{who} - {formatTimeShort(rec.timestamp)}</b>
                 </div>
-                {isIn ? (
-                  <span className={`badge ${late ? 'late' : 'ok'}`}>{late ? 'Terlambat' : 'Tepat waktu'}</span>
-                ) : (
-                  <span className="badge wfa">Pulang</span>
-                )}
               </div>
             );
           })}
@@ -351,8 +286,8 @@ function ProfilePage({ syncData, onGoServer }) {
 
       <div className="menu">
         <button className="menu-item" onClick={onGoServer}>
-          <Icon name="server" size={17} />
-          Server &amp; endpoint
+          <Icon name="settings" size={17} />
+          Setting &amp; endpoint
           <span className="val">Atur</span>
           <Icon name="chev" size={14} className="chev" />
         </button>
@@ -383,7 +318,7 @@ function TabBar({ page, onNavigate }) {
   const items = [
     { key: 'home', label: 'Beranda', icon: 'home' },
     { key: 'history', label: 'Riwayat', icon: 'history' },
-    { key: 'server', label: 'Server', icon: 'server' },
+    { key: 'server', label: 'Setting', icon: 'settings' },
     { key: 'profile', label: 'Profil', icon: 'user' },
   ];
   return (
@@ -482,6 +417,18 @@ export default function MobileApp() {
     }
   }
 
+  async function handleUpdate() {
+    try {
+      const info = await api.appVersion(endpoint);
+      if (!info?.url) throw new Error('Belum ada berkas aplikasi di server.');
+      const base = endpoint.replace(/\/api\/?$/, '');
+      window.open(`${base}${info.url}`, '_blank');
+      notify(`Membuka unduhan aplikasi versi ${info.latest}...`, 'success');
+    } catch (err) {
+      notify(`Gagal memeriksa update: ${err.message}`, 'error');
+    }
+  }
+
   function handleSaveEndpoint(url) {
     const normalized = normalizeEndpoint(url);
     persistEndpoint(normalized);
@@ -552,10 +499,9 @@ export default function MobileApp() {
           <ServerPage
             endpoint={endpoint}
             onSaveEndpoint={handleSaveEndpoint}
-            syncData={syncData}
-            records={records}
             syncing={syncing}
             onSync={handleSync}
+            onUpdate={handleUpdate}
           />
         )}
 

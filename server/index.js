@@ -375,6 +375,31 @@ if (fs.existsSync(releaseDir)) {
   app.use('/release', express.static(releaseDir));
 }
 
+// Versi aplikasi terbaru yang tersedia untuk diunduh dari folder release.
+app.get('/api/app-version', (_req, res) => {
+  try {
+    const files = fs.existsSync(releaseDir) ? fs.readdirSync(releaseDir) : [];
+    const apks = files
+      .map((file) => {
+        const m = file.match(/^absensi-karyamas-(\d+\.\d+\.\d+)\.apk$/);
+        return m ? { file, version: m[1] } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => {
+        const pa = a.version.split('.').map(Number);
+        const pb = b.version.split('.').map(Number);
+        for (let i = 0; i < 3; i += 1) {
+          if (pa[i] !== pb[i]) return pa[i] - pb[i];
+        }
+        return 0;
+      });
+    const latest = apks[apks.length - 1] || null;
+    res.json({ latest: latest?.version || null, url: latest ? `/release/${latest.file}` : null });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir));
   app.get(/^\/(?!api\/).*/, (_req, res) => {
