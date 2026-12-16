@@ -1070,10 +1070,6 @@ body:has(.m-shell) {
   background: var(--success-soft);
   color: var(--success-ink);
 }
-.badge.late {
-  background: var(--warning-soft);
-  color: var(--warning-ink);
-}
 .badge.wfa {
   background: var(--primary-soft);
   color: var(--primary-text);

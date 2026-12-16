@@ -229,7 +229,6 @@ function HistoryPage({ records }) {
         <div className="logs">
           {logs.map((rec) => {
             const isIn = rec.type === 'in';
-            const late = isIn && new Date(rec.timestamp).getHours() >= 8;
             const who = rec.name || rec.username || 'Tanpa nama';
             return (
               <div className="logrow" key={rec.id}>
@@ -247,7 +246,7 @@ function HistoryPage({ records }) {
                   </span>
                 </div>
                 {isIn ? (
-                  <span className={`badge ${late ? 'late' : 'ok'}`}>{late ? 'Terlambat' : 'Tepat waktu'}</span>
+                  <span className="badge ok">Masuk</span>
                 ) : (
                   <span className="badge wfa">Pulang</span>
                 )}
