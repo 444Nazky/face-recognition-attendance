@@ -3,6 +3,7 @@ import Icon from '../components/Icon.jsx';
 import {
   GOOD_FRAMES_REQUIRED,
   MATCH_SCORE_THRESHOLD,
+  averageDescriptors,
   cameraErrorMessage,
   captureSnapshot,
   detectFace,
@@ -13,7 +14,11 @@ import {
 } from '../lib/face.js';
 import { getDailyState, todayStr } from '../lib/store.js';
 
-const MAX_MISMATCH_FRAMES = 14;
+// Tahap pengujian: pemindaian dibuat lebih lama dengan merata-rata banyak
+// bingkai agar descriptor lebih stabil dan akurat.
+const SCAN_SAMPLE_WINDOW = 8;
+const SCAN_STABLE_FRAMES = Math.max(GOOD_FRAMES_REQUIRED, 4);
+const SCAN_MISMATCH_LIMIT = 22;
 
 function formatTime(ts) {
   return new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -30,7 +35,7 @@ function mapDetectionToScreen(det, video, stage) {
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (!vw || !vh || !rect.width || !rect.height) return null;
-  const scale = Math.max(rect.width / vw, rect.height / vh);
+  const scale = Math.min(rect.width / vw, rect.height / vh);
   const offsetX = (rect.width - vw * scale) / 2;
   const offsetY = (rect.height - vh * scale) / 2;
   const mapX = (x) => rect.width - (offsetX + x * scale);
@@ -56,6 +61,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
   const [detected, setDetected] = useState(false);
   const [score, setScore] = useState(0);
   const [overlay, setOverlay] = useState(null);
+  const [progress, setProgress] = useState({ samples: 0, stable: 0 });
   const [result, setResult] = useState(null);
   const [failInfo, setFailInfo] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -63,12 +69,14 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
 
   const stageRef = useRef(null);
   const videoRef = useRef(null);
+  const bgVideoRef = useRef(null);
   const streamRef = useRef(null);
   const timerRef = useRef(null);
   const runRef = useRef(false);
   const busyRef = useRef(false);
   const stableRef = useRef(0);
   const badRef = useRef(0);
+  const samplesRef = useRef([]);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
   usersRef.current = users;
@@ -80,11 +88,13 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     busyRef.current = false;
     stableRef.current = 0;
     badRef.current = 0;
+    samplesRef.current = [];
     setPhase('starting');
     setStatus('Menyiapkan model pengenalan wajah...');
     setDetected(false);
     setScore(0);
     setOverlay(null);
+    setProgress({ samples: 0, stable: 0 });
     setResult(null);
     setFailInfo(null);
     setErrorMsg('');
@@ -96,11 +106,17 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       return undefined;
     }
 
+    const releaseStream = () => {
+      stopStream(streamRef.current);
+      streamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
+      if (bgVideoRef.current) bgVideoRef.current.srcObject = null;
+    };
+
     const finishSuccess = async (match) => {
       const video = videoRef.current;
       const snapshot = captureSnapshot(video, 320);
-      stopStream(streamRef.current);
-      streamRef.current = null;
+      releaseStream();
       const now = new Date();
       const date = todayStr(now);
       const mode = getDailyState(match.username, recordsRef.current, date).nextType;
@@ -124,8 +140,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     };
 
     const finishFail = (match) => {
-      stopStream(streamRef.current);
-      streamRef.current = null;
+      releaseStream();
       setFailInfo({
         score: match ? match.score : 0,
         distance: match ? Number(match.distance.toFixed(3)) : null,
@@ -152,29 +167,45 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         if (!runRef.current || cancelled) return;
         if (det) {
           setDetected(true);
-          const match = identifyBestMatch(det.descriptor, registeredUsers);
+          samplesRef.current.push(Array.from(det.descriptor));
+          if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
+          const sampleCount = samplesRef.current.length;
+          const descriptor =
+            sampleCount >= 3 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
+          const match = identifyBestMatch(descriptor, registeredUsers);
           const mapped = mapDetectionToScreen(det, video, stageRef.current);
           const currentScore = match ? match.score : 0;
+          const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
           setScore(currentScore);
+          if (!fullWindow) {
+            stableRef.current = 0;
+            badRef.current = 0;
+          }
+          setProgress({ samples: sampleCount, stable: stableRef.current });
           if (mapped) {
             setOverlay({
               ...mapped,
-              matched: currentScore >= MATCH_SCORE_THRESHOLD,
+              matched: fullWindow && currentScore >= MATCH_SCORE_THRESHOLD,
               guessName: match?.name || '',
               guessUsername: match?.username || '',
               guessScore: currentScore,
             });
           }
-          if (match && currentScore >= MATCH_SCORE_THRESHOLD) {
+          if (!fullWindow) {
+            setStatus(
+              `Mengumpulkan sampel wajah (${sampleCount}/${SCAN_SAMPLE_WINDOW}) — tahan posisi...`
+            );
+          } else if (match && currentScore >= MATCH_SCORE_THRESHOLD) {
             stableRef.current += 1;
             badRef.current = 0;
+            setProgress({ samples: sampleCount, stable: stableRef.current });
             setStatus(
-              `Wajah dikenali: ${match.name} (${currentScore}%) — tahan posisi (${Math.min(
+              `Wajah dikenali: ${match.name} (${currentScore}%) — verifikasi ${Math.min(
                 stableRef.current,
-                GOOD_FRAMES_REQUIRED
-              )}/${GOOD_FRAMES_REQUIRED})...`
+                SCAN_STABLE_FRAMES
+              )}/${SCAN_STABLE_FRAMES}...`
             );
-            if (stableRef.current >= GOOD_FRAMES_REQUIRED) {
+            if (stableRef.current >= SCAN_STABLE_FRAMES) {
               runRef.current = false;
               await finishSuccess(match);
               return;
@@ -182,12 +213,13 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           } else {
             stableRef.current = 0;
             badRef.current += 1;
+            setProgress({ samples: sampleCount, stable: 0 });
             setStatus(
               match
                 ? `Kemiripan ${currentScore}% dengan ${match.name} — minimal ${MATCH_SCORE_THRESHOLD}% untuk absen`
                 : 'Wajah terdeteksi — mencocokkan...'
             );
-            if (badRef.current >= MAX_MISMATCH_FRAMES) {
+            if (badRef.current >= SCAN_MISMATCH_LIMIT) {
               runRef.current = false;
               finishFail(match);
               return;
@@ -196,8 +228,10 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         } else {
           setDetected(false);
           setOverlay(null);
+          samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
+          setProgress({ samples: 0, stable: 0 });
           setStatus('Posisikan wajah di dalam bingkai');
         }
       } catch (err) {
@@ -205,7 +239,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       } finally {
         busyRef.current = false;
       }
-      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, 160);
+      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, 180);
     };
 
     (async () => {
@@ -219,6 +253,11 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           return;
         }
         streamRef.current = stream;
+        const bgVideo = bgVideoRef.current;
+        if (bgVideo) {
+          bgVideo.srcObject = stream;
+          bgVideo.play().catch(() => {});
+        }
         runRef.current = true;
         setPhase('scanning');
         setStatus('Posisikan wajah di dalam bingkai');
@@ -235,8 +274,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       cancelled = true;
       runRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
-      stopStream(streamRef.current);
-      streamRef.current = null;
+      releaseStream();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retryKey]);
@@ -409,6 +447,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
 
   return (
     <div className="scan-screen scan-live" ref={stageRef}>
+      <video ref={bgVideoRef} className="scan-video-bg" autoPlay playsInline muted aria-hidden="true" />
       <video ref={videoRef} className="scan-video-full" autoPlay playsInline muted />
       <div className="scan-live-scrim" />
       {phase === 'starting' && (
@@ -450,7 +489,11 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
             <span>
               {overlay.guessName ? `@${overlay.guessUsername} · ${overlay.guessScore}%` : 'Mencocokkan wajah...'}
             </span>
-            {overlay.guessName && !overlay.matched && <em>Kemiripan belum cukup</em>}
+            {overlay.guessName && !overlay.matched && (
+              <em>
+                {progress.samples < SCAN_SAMPLE_WINDOW ? 'Mengumpulkan sampel...' : 'Kemiripan belum cukup'}
+              </em>
+            )}
           </div>
         </>
       )}
@@ -461,13 +504,13 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           </button>
           <div className="scan-badge">
             <span className="live-dot" />
-            Kamera depan · pemindaian detail real-time
+            Kamera depan · pemindaian multi-bingkai real-time
           </div>
         </div>
         <div className="scan-heading">
           <h2>Verifikasi Wajah</h2>
           <p>
-            Wajah terbaca otomatis dan dicocokkan ke data terdaftar, minimal {MATCH_SCORE_THRESHOLD}% kemiripan
+            Wajah terbaca otomatis dan dipindai bertahap, minimal {MATCH_SCORE_THRESHOLD}% kemiripan
           </p>
         </div>
         <div className="grow" />
@@ -503,10 +546,18 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
             <span>Deteksi wajah: {detected && overlay ? overlay.confidence : 0}%</span>
             <span>Landmark: {detected && overlay ? overlay.points.length : 0} titik</span>
           </div>
+          <div className="scan-detail-row">
+            <span>
+              Sampel: {progress.samples}/{SCAN_SAMPLE_WINDOW}
+            </span>
+            <span>
+              Verifikasi: {Math.min(progress.stable, SCAN_STABLE_FRAMES)}/{SCAN_STABLE_FRAMES}
+            </span>
+          </div>
           <p className="scan-hint">
             <Icon name="info" size={12} />
-            Kamera penuh di dalam aplikasi. Tahan wajah di bingkai sampai kemiripan mencapai {MATCH_SCORE_THRESHOLD}% dan
-            absen tercatat otomatis.
+            Kamera depan tanpa zoom. Tahan wajah di bingkai sampai {SCAN_SAMPLE_WINDOW} sampel terkumpul dan verifikasi
+            stabil mencapai minimal {MATCH_SCORE_THRESHOLD}%; absen tercatat otomatis.
           </p>
         </div>
       </div>
