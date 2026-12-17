@@ -7,6 +7,7 @@ import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
   getAttendance,
   getEndpoint,
+  getNextAttendanceType,
   getServerName,
   getSyncData,
   normalizeEndpoint,
@@ -50,9 +51,13 @@ function initials(name = '') {
 }
 
 /* ---------------- Home ---------------- */
-function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
+function HomePage({ syncData, records, clockMs, online, theme, onToggleTheme, onScan }) {
   const users = syncData.users || [];
   const withFace = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
+  // Mode uji: absen bergantian masuk -> pulang -> masuk tanpa batas.
+  const nextType = getNextAttendanceType(records);
+  const canIn = nextType === 'in';
+  const canOut = nextType === 'out';
 
   return (
     <div className="m-page home-page">
@@ -99,12 +104,19 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
 
       <div className="grow" />
 
-      <div className="cta-wrap">
-        <button className="btn primary big" onClick={onScan}>
-          <Icon name="camera" size={19} />
-          Scan Wajah
+      <div className="cta-wrap cta-split">
+        <button className={`btn big${canIn ? ' primary' : ''}`} disabled={!canIn} onClick={onScan}>
+          <Icon name="check" size={19} />
+          Absen Masuk
+        </button>
+        <button className={`btn big${canOut ? ' primary' : ''}`} disabled={!canOut} onClick={onScan}>
+          <Icon name="logout" size={19} />
+          Absen Pulang
         </button>
       </div>
+      <p className="cta-hint">
+        {canIn ? 'Silakan absen masuk terlebih dahulu.' : 'Anda sudah absen masuk, silakan absen pulang.'}
+      </p>
     </div>
   );
 }
@@ -714,6 +726,7 @@ export default function MobileApp() {
         {page === 'home' && (
           <HomePage
             syncData={syncData}
+            records={records}
             clockMs={clockMs}
             online={online}
             theme={theme}
