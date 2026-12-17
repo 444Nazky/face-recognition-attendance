@@ -2921,54 +2921,6 @@ body:has(.m-shell) {
 .scan-simple-status.state-error {
   color: #dc2626;
 }
-.scan-simple-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-}
-.scan-simple-track {
-  flex: 1;
-  height: 6px;
-  border-radius: 999px;
-  background: #e2e8f0;
-  overflow: hidden;
-}
-.scan-simple-track i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: #94a3b8;
-  transition: width 300ms ease, background-color 250ms ease;
-}
-.scan-simple-track i.state-scanning {
-  background: #2563eb;
-}
-.scan-simple-track i.state-success {
-  background: #10b981;
-}
-.scan-simple-track i.state-error {
-  background: #ef4444;
-}
-.scan-simple-pct {
-  min-width: 36px;
-  text-align: right;
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  color: #64748b;
-  font-variant-numeric: tabular-nums;
-  transition: color 250ms ease;
-}
-.scan-simple-pct.state-scanning {
-  color: #2563eb;
-}
-.scan-simple-pct.state-success {
-  color: #059669;
-}
-.scan-simple-pct.state-error {
-  color: #dc2626;
-}
 @media (max-height: 640px) {
   .scan-simple-body {
     gap: 22px;

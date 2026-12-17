@@ -15,10 +15,10 @@ import {
 import { getDailyState, todayStr } from '../lib/store.js';
 import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.js';
 
-// Tahap pengujian: pemindaian dibuat lebih lama dengan merata-rata banyak
-// bingkai agar descriptor lebih stabil dan akurat.
-const SCAN_SAMPLE_WINDOW = 8;
-const SCAN_STABLE_FRAMES = Math.max(GOOD_FRAMES_REQUIRED, 4);
+// Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
+// bingkai supaya descriptor cukup stabil.
+const SCAN_SAMPLE_WINDOW = 4;
+const SCAN_STABLE_FRAMES = Math.max(2, Math.min(GOOD_FRAMES_REQUIRED, 2));
 const SCAN_MISMATCH_LIMIT = 22;
 // Feedback sukses/gagal tampil 2,5 detik lalu kamera kembali ke kondisi siap.
 const FEEDBACK_MS = 2500;
@@ -244,7 +244,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       } finally {
         busyRef.current = false;
       }
-      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, 180);
+      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, 110);
     };
 
     (async () => {
@@ -339,12 +339,6 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
 
         <div className="scan-simple-caption">
           <p className={`scan-simple-status state-${visualState}`}>{statusText}</p>
-          <div className="scan-simple-progress">
-            <div className="scan-simple-track">
-              <i className={`state-${visualState}`} style={{ width: `${progress}%` }} />
-            </div>
-            <span className={`scan-simple-pct state-${visualState}`}>{progress}%</span>
-          </div>
         </div>
       </div>
     </div>
