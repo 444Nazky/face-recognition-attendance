@@ -141,40 +141,6 @@
   flex: none;
 }
 
-.enroll-ring {
-  position: absolute;
-  inset: -18px;
-  width: calc(100% + 36px);
-  height: calc(100% + 36px);
-  transform: rotate(-90deg);
-  pointer-events: none;
-  overflow: visible;
-  z-index: 2;
-}
-
-.enroll-ring-track {
-  fill: none;
-  stroke: #e2e8f0;
-  stroke-width: 6;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.enroll-ring-progress {
-  fill: none;
-  stroke: #2563eb;
-  stroke-width: 6;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.35));
-  transition: stroke-dashoffset 0.35s ease, stroke 0.2s ease;
-}
-
-.enroll-ring-progress.is-done {
-  stroke: #10b981;
-  filter: drop-shadow(0 0 2px rgba(16, 185, 129, 0.45));
-}
-
 .enroll-circle {
   position: relative;
   width: 100%;
