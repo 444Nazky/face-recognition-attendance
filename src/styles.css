@@ -3003,8 +3003,16 @@ body:has(.m-shell) {
   height: 100%;
   border-radius: 9999px;
   overflow: hidden;
-  background: #f1f5f9;
+  background: #000000;
   flex: none;
+}
+.scan-simple-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #000000;
 }
 .scan-simple-video {
   position: absolute;
@@ -3014,7 +3022,7 @@ body:has(.m-shell) {
   object-fit: cover;
   transform: scaleX(-1);
   display: block;
-  background: #555555;
+  background: #000000;
 }
 .scan-simple-fatal {
   position: absolute;
@@ -3340,4 +3348,17 @@ body:has(.m-shell) {
 }
 .server-page .server-actions .btn.primary {
   flex: 1;
+}
+
+
+/* Hilangkan kotak fokus biru saat tombol disentuh di aplikasi mobile. */
+.m-shell button,
+.scan-screen button {
+  -webkit-tap-highlight-color: transparent;
+}
+.m-shell button:focus,
+.m-shell button:focus-visible,
+.scan-screen button:focus,
+.scan-screen button:focus-visible {
+  outline: none;
 }

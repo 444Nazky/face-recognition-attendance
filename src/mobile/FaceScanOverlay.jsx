@@ -90,8 +90,10 @@ export default function FaceScanOverlay({
   onClose,
   requestedType = 'in',
   geofence = null,
+  guardReady = true,
 }) {
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
+  const [cameraOn, setCameraOn] = useState(false);
   const [progress, setProgress] = useState(0);
   const [livenessHint, setLivenessHint] = useState(false);
   const [toastInfo, setToastInfo] = useState(null);
@@ -114,8 +116,10 @@ export default function FaceScanOverlay({
   const matchSinceRef = useRef(0);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
+  const guardRef = useRef(guardReady);
   usersRef.current = users;
   recordsRef.current = records;
+  guardRef.current = guardReady;
 
   // Layar dibuat terang penuh selama halaman scan terbuka, lalu dikembalikan.
   // Latar putih berfungsi sebagai pemantul cahaya tambahan ke wajah.
@@ -138,6 +142,7 @@ export default function FaceScanOverlay({
     livenessRef.current = false;
     matchSinceRef.current = 0;
     setPhase('starting');
+    setCameraOn(false);
     setProgress(0);
     setLivenessHint(false);
     setToastInfo(null);
@@ -249,6 +254,11 @@ export default function FaceScanOverlay({
 
     const tick = async () => {
       if (!runRef.current || cancelled) return;
+      // Tunggu pemeriksaan waktu & geofence selesai, kamera tetap tampil.
+      if (!guardRef.current) {
+        timerRef.current = setTimeout(tick, 120);
+        return;
+      }
       if (Date.now() < skipUntilRef.current) {
         timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
@@ -359,16 +369,19 @@ export default function FaceScanOverlay({
 
     (async () => {
       try {
-        await loadFaceModels();
-        if (cancelled) return;
+        // Kamera dibuka lebih dulu agar preview langsung tampil, model dimuat
+        // sambil kamera berjalan.
         const stream = await openCamera(videoRef.current, 'user');
         if (cancelled) {
           stopStream(stream);
           return;
         }
         streamRef.current = stream;
-        runRef.current = true;
+        setCameraOn(true);
         setPhase('ready');
+        await loadFaceModels();
+        if (cancelled) return;
+        runRef.current = true;
         tick();
       } catch (err) {
         if (!cancelled) {
@@ -445,6 +458,11 @@ export default function FaceScanOverlay({
           </svg>
           <div className="scan-simple-circle" ref={stageRef}>
             <video ref={videoRef} className="scan-simple-video" autoPlay playsInline muted />
+            {!cameraOn && (
+              <div className="scan-simple-loading">
+                <span className="spinner" />
+              </div>
+            )}
             {fatalError && (
               <div className="scan-simple-fatal">
                 <Icon name="alert" size={34} />

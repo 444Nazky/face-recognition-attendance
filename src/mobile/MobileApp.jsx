@@ -465,6 +465,7 @@ export default function MobileApp() {
   const [online, setOnline] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [scanMode, setScanMode] = useState('in');
+  const [scanGuardReady, setScanGuardReady] = useState(true);
   const [geofence, setGeofence] = useState(null);
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
@@ -693,14 +694,19 @@ export default function MobileApp() {
 
   // Scan hanya dibuka bila perangkat berada di dalam radius titik kantor aktif.
   async function handleOpenScan(type) {
+    // Kamera langsung dibuka; pemeriksaan waktu & lokasi berjalan bersamaan.
+    setScanMode(type === 'out' ? 'out' : 'in');
+    setGeofence(null);
+    setScanGuardReady(false);
+    setScanOpen(true);
     try {
-      // Waktu perangkat wajib otomatis sebelum absensi bisa dimulai.
       await assertAutomaticTime();
       const result = await verifyGeofence();
       setGeofence(result);
-      setScanMode(type === 'out' ? 'out' : 'in');
-      setScanOpen(true);
+      setScanGuardReady(true);
     } catch (err) {
+      setScanGuardReady(true);
+      setScanOpen(false);
       notify(err.message, 'error');
     }
   }
@@ -746,6 +752,7 @@ export default function MobileApp() {
         onClose={() => setScanOpen(false)}
         requestedType={scanMode}
         geofence={geofence}
+        guardReady={scanGuardReady}
       />
     );
   }
