@@ -84,7 +84,7 @@ function mapDetectionToScreen(det, video, stage) {
 export default function FaceScanOverlay({ users = [], records = [], onRecorded, onClose }) {
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
   const [progress, setProgress] = useState(0);
-  const [successInfo, setSuccessInfo] = useState(null);
+  const [toastInfo, setToastInfo] = useState(null);
   const [fatalError, setFatalError] = useState('');
 
   const stageRef = useRef(null);
@@ -122,7 +122,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     skipUntilRef.current = 0;
     setPhase('starting');
     setProgress(0);
-    setSuccessInfo(null);
+    setToastInfo(null);
     setFatalError('');
 
     const registeredUsers = (usersRef.current || []).filter((u) => (u.faceDescriptors || []).length > 0);
@@ -144,7 +144,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       stableRef.current = 0;
       badRef.current = 0;
       setProgress(0);
-      setSuccessInfo(null);
+      setToastInfo(null);
       setPhase('ready');
     };
 
@@ -175,10 +175,11 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       stableRef.current = 0;
       badRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
-      setSuccessInfo({
+      setToastInfo({
         key: record.id,
-        name: match.name,
-        position: match.position || '',
+        type: 'success',
+        title: match.name,
+        subtitle: match.position || 'Karyawan',
         time: formatWibTime(now),
       });
       setProgress(100);
@@ -199,6 +200,13 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       badRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setProgress(0);
+      setToastInfo({
+        key: `error-${Date.now()}`,
+        type: 'error',
+        title: 'Wajah tidak dikenal',
+        subtitle: 'Coba lagi dengan pencahayaan cukup',
+        time: formatWibTime(new Date()),
+      });
       setPhase('error');
       scheduleReset();
     };
@@ -327,7 +335,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         : phase === 'scanning'
           ? 'Memindai wajah...'
           : 'Posisikan wajah Anda';
-  const showToast = phase === 'success' && !fatalError && successInfo;
+  const showToast = (phase === 'success' || phase === 'error') && !fatalError && toastInfo;
 
   return (
     <div className="scan-screen scan-simple">
@@ -391,22 +399,24 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
 
       {showToast && (
         <div
-          key={successInfo.key}
-          className="scan-success-toast"
+          key={toastInfo.key}
+          className={`scan-toast ${toastInfo.type === 'error' ? 'is-error' : 'is-success'}`}
           role="status"
           aria-live="polite"
         >
-          <div className="scan-success-toast-body">
-            <span className="scan-success-toast-icon">
-              <Icon name="check" size={16} />
+          <div className="scan-toast-body">
+            <span className="scan-toast-icon">
+              <Icon name={toastInfo.type === 'error' ? 'alert' : 'check'} size={16} />
             </span>
-            <div className="scan-success-toast-info">
-              <strong>{successInfo.name}</strong>
-              <span>{successInfo.position || 'Karyawan'}</span>
+            <div className="scan-toast-info">
+              <strong>{toastInfo.title}</strong>
+              <span>{toastInfo.subtitle}</span>
             </div>
-            <span className="scan-success-toast-time">{successInfo.time}</span>
+            <span className="scan-toast-time">{toastInfo.time}</span>
           </div>
-          <div className="scan-success-toast-bar" />
+          <div className="scan-toast-bar-track">
+            <div className="scan-toast-bar" />
+          </div>
         </div>
       )}
     </div>

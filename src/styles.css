@@ -2833,7 +2833,7 @@ body:has(.m-shell) {
 }
 .scan-progress-ring circle {
   fill: none;
-  stroke-width: 3.2;
+  stroke-width: 1.6;
 }
 .scan-progress-value {
   transition: stroke-dashoffset 300ms ease-out, stroke 300ms ease-out;
@@ -2871,19 +2871,29 @@ body:has(.m-shell) {
 .animate-face-shake {
   animation: faceShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
-.scan-success-toast {
+.scan-toast {
   position: absolute;
   left: 16px;
   right: 16px;
   bottom: calc(20px + env(safe-area-inset-bottom));
   z-index: 5;
-  background: #ffffff;
-  border: 1px solid #d1fae5;
-  border-radius: 18px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+  border-radius: 16px;
   overflow: hidden;
   pointer-events: none;
+  color: #ffffff;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   animation: toastIn 220ms ease-out both;
+}
+.scan-toast.is-success {
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.28);
+}
+.scan-toast.is-error {
+  background: rgba(69, 10, 10, 0.95);
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  box-shadow: 0 20px 40px rgba(69, 10, 10, 0.3);
 }
 @keyframes toastIn {
   from {
@@ -2895,57 +2905,76 @@ body:has(.m-shell) {
     transform: translateY(0);
   }
 }
-.scan-success-toast-body {
+.scan-toast-body {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
 }
-.scan-success-toast-icon {
+.scan-toast-icon {
   width: 32px;
   height: 32px;
   flex: none;
   border-radius: 50%;
-  background: #10b981;
-  color: #ffffff;
   display: grid;
   place-items: center;
 }
-.scan-success-toast-info {
+.scan-toast.is-success .scan-toast-icon {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: #34d399;
+}
+.scan-toast.is-error .scan-toast-icon {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  color: #f87171;
+}
+.scan-toast-info {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   line-height: 1.25;
 }
-.scan-success-toast-info strong {
+.scan-toast-info strong {
   font-size: 15px;
-  font-weight: 700;
-  color: #0f172a;
+  font-weight: 600;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.scan-success-toast-info span {
+.scan-toast-info span {
   font-size: 12px;
-  color: #64748b;
+  color: #cbd5e1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.scan-success-toast-time {
+.scan-toast-time {
   flex: none;
   font-size: 13px;
   font-weight: 700;
-  color: #059669;
+  color: #34d399;
   font-variant-numeric: tabular-nums;
 }
-.scan-success-toast-bar {
+.scan-toast.is-error .scan-toast-time {
+  color: #ffffff;
+}
+.scan-toast-bar-track {
   height: 3px;
   width: 100%;
-  background: #10b981;
+  background: rgba(255, 255, 255, 0.1);
+}
+.scan-toast-bar {
+  height: 100%;
+  width: 100%;
+  background: #34d399;
   transform-origin: left center;
   animation: toastCountdown 2.5s linear forwards;
+}
+.scan-toast.is-error .scan-toast-bar {
+  background: #f87171;
 }
 @keyframes toastCountdown {
   from {
@@ -3212,4 +3241,137 @@ body:has(.m-shell) {
   font-size: 10.5px;
   line-height: 1.45;
   color: #f87171;
+}
+
+/* ===== Pengaturan server: form edit, banner, dan kartu endpoint ===== */
+.server-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.server-card-head > div {
+  min-width: 0;
+}
+.server-card-head .sub {
+  margin-top: 2px;
+}
+.edit-server-btn {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--slate);
+  color: var(--sec);
+  display: grid;
+  place-items: center;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+.edit-server-btn:hover {
+  color: var(--ink);
+  border-color: var(--primary);
+}
+.edit-server-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 20px;
+}
+.edit-server-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+.edit-server-head strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.edit-server-close {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mut);
+  display: grid;
+  place-items: center;
+}
+.edit-server-close:hover {
+  background: var(--slate);
+  color: var(--ink);
+}
+.edit-field-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--sec);
+}
+.edit-input {
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0 12px;
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.edit-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+.edit-input::placeholder {
+  color: var(--mut);
+}
+.edit-save {
+  width: 100%;
+  margin-top: 6px;
+  height: 44px;
+  min-height: 44px;
+  font-size: 12px;
+  border-radius: 14px;
+}
+.draft-note {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--success-ink);
+}
+.server-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--success-soft);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: var(--success-ink);
+  font-size: 12px;
+  font-weight: 600;
+  animation: serverBannerIn 200ms ease-out both;
+}
+@keyframes serverBannerIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.server-page .endpoint-url {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.server-page .server-actions .btn.primary {
+  flex: 1;
 }
