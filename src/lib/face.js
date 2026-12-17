@@ -296,52 +296,6 @@ export function cameraErrorMessage(err) {
   return err?.message || 'Gagal membuka kamera.';
 }
 
-// Rasio mata terbuka/tertutup untuk liveness (anti-spoofing kedipan).
-export function eyeAspectRatio(points) {
-  if (!points || points.length < 6) return null;
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const horizontal = 2 * dist(points[0], points[3]);
-  if (!horizontal) return null;
-  const vertical = dist(points[1], points[5]) + dist(points[2], points[4]);
-  return vertical / horizontal;
-}
-
-export function faceEar(detection) {
-  const left = eyeAspectRatio(detection?.landmarks?.getLeftEye?.());
-  const right = eyeAspectRatio(detection?.landmarks?.getRightEye?.());
-  if (left == null && right == null) return null;
-  if (left == null) return right;
-  if (right == null) return left;
-  return (left + right) / 2;
-}
-
-// Deteksi kedipan dengan ambang relatif terhadap lebar mata saat terbuka,
-// sehingga tetap akurat untuk berbagai bentuk mata dan pencahayaan.
-export function createBlinkTracker() {
-  return {
-    baseline: 0,
-    closed: false,
-    blinked: false,
-    update(ear) {
-      this.blinked = false;
-      if (ear == null || !Number.isFinite(ear)) return this;
-      if (this.baseline === 0 || ear > this.baseline) this.baseline = ear;
-      else this.baseline = this.baseline * 0.995 + ear * 0.005;
-      if (ear < this.baseline * 0.68) {
-        this.closed = true;
-      } else if (this.closed && ear > this.baseline * 0.85) {
-        this.closed = false;
-        this.blinked = true;
-      }
-      return this;
-    },
-    reset() {
-      this.closed = false;
-      this.blinked = false;
-    },
-  };
-}
-
 // Perkiraan arah hadap dari landmark 68 titik: posisi ujung hidung
 // relatif terhadap titik tengah kedua mata, dinormalisasi jarak mata.
 export function estimateHeadPose(detection) {
@@ -390,4 +344,45 @@ export function checkHeadPose(detection, direction = 'front') {
   return Math.abs(yaw) <= FRONT_YAW_MAX
     ? { ok: true, yaw, guide: '' }
     : { ok: false, yaw, guide: 'Luruskan wajah menghadap kamera' };
+}
+
+// Rasio buka mulut untuk liveness alternatif selain kedipan.
+export function mouthAspectRatio(points) {
+  if (!points || points.length < 20) return null;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const horizontal = dist(points[12], points[16]);
+  if (!horizontal) return null;
+  const vertical = dist(points[13], points[19]) + dist(points[14], points[18]) + dist(points[15], points[17]);
+  return vertical / (3 * horizontal);
+}
+
+export function faceMar(detection) {
+  return mouthAspectRatio(detection?.landmarks?.getMouth?.());
+}
+
+// Deteksi buka mulut relatif terhadap kondisi mulut tertutup pengguna.
+export function createMouthTracker() {
+  return {
+    baseline: 0,
+    open: false,
+    opened: false,
+    update(mar) {
+      this.opened = false;
+      if (mar == null || !Number.isFinite(mar)) return this;
+      if (this.baseline === 0 || mar < this.baseline) this.baseline = mar;
+      else this.baseline = this.baseline * 0.995 + mar * 0.005;
+      const threshold = this.baseline + Math.max(0.12, this.baseline * 0.8);
+      if (mar > threshold && !this.open) {
+        this.open = true;
+        this.opened = true;
+      } else if (mar < this.baseline * 1.3) {
+        this.open = false;
+      }
+      return this;
+    },
+    reset() {
+      this.open = false;
+      this.opened = false;
+    },
+  };
 }

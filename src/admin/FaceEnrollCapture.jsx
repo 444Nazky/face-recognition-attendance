@@ -8,9 +8,9 @@ import {
   captureSnapshot,
   checkFrameQuality,
   checkHeadPose,
-  createBlinkTracker,
+  createMouthTracker,
   detectFace,
-  faceEar,
+  faceMar,
   loadFaceModels,
   openCamera,
   stopStream,
@@ -26,7 +26,7 @@ const ENROLL_STEPS = (() => {
     { key: 'front', label: 'Hadap lurus ke kamera' },
     { key: 'left', label: 'Toleh sedikit ke kiri' },
     { key: 'right', label: 'Toleh sedikit ke kanan' },
-    { key: 'blink', label: 'Kedipkan mata' },
+    { key: 'mouth', label: 'Buka mulut' },
   ];
   const per = Math.ceil(ENROLL_TARGET_SAMPLES / base.length);
   return base.map((step, idx) => ({
@@ -118,8 +118,8 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
   const stepRef = useRef(0);
   const stepSamplesRef = useRef(0);
   const settleRef = useRef(0);
-  const blinkRef = useRef(createBlinkTracker());
-  const blinkDoneRef = useRef(false);
+  const mouthRef = useRef(createMouthTracker());
+  const mouthDoneRef = useRef(false);
 
   function goPhase(next) {
     phaseRef.current = next;
@@ -139,8 +139,8 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
     stepRef.current = 0;
     stepSamplesRef.current = 0;
     settleRef.current = 0;
-    blinkRef.current = createBlinkTracker();
-    blinkDoneRef.current = false;
+    mouthRef.current = createMouthTracker();
+    mouthDoneRef.current = false;
     setStepIndex(0);
     setCount(0);
     setTrained([]);
@@ -193,14 +193,14 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
                 setStatus(`${quality.reason || 'Gambar kurang jelas'}. Posisikan wajah di dalam oval.`);
               } else {
                 const step = ENROLL_STEPS[Math.min(stepRef.current, TOTAL_STEPS - 1)];
-                const pose = checkHeadPose(det, step.key === 'blink' ? 'front' : step.key);
+                const pose = checkHeadPose(det, step.key === 'mouth' ? 'front' : step.key);
                 let ready = pose.ok;
                 let guide = pose.guide;
-                if (ready && step.key === 'blink') {
-                  if (blinkRef.current.update(faceEar(det)).blinked) blinkDoneRef.current = true;
-                  if (!blinkDoneRef.current) {
+                if (ready && step.key === 'mouth') {
+                  if (mouthRef.current.update(faceMar(det)).opened) mouthDoneRef.current = true;
+                  if (!mouthDoneRef.current) {
                     ready = false;
-                    guide = 'Kedipkan mata sekali untuk melanjutkan';
+                    guide = 'Buka mulut sekali untuk melanjutkan';
                   }
                 }
 
@@ -227,8 +227,8 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
                     stepRef.current += 1;
                     stepSamplesRef.current = 0;
                     settleRef.current = 0;
-                    blinkRef.current.reset();
-                    blinkDoneRef.current = false;
+                    mouthRef.current.reset();
+                    mouthDoneRef.current = false;
                     setStepIndex(stepRef.current);
                     setStatus(`Perekaman dijeda. Bersiap: ${ENROLL_STEPS[stepRef.current].label}`);
                   }
@@ -377,8 +377,8 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
     stepRef.current = 0;
     stepSamplesRef.current = 0;
     settleRef.current = 0;
-    blinkRef.current = createBlinkTracker();
-    blinkDoneRef.current = false;
+    mouthRef.current = createMouthTracker();
+    mouthDoneRef.current = false;
     setStepIndex(0);
     recordingRef.current = false;
     setRecording(false);
@@ -528,7 +528,7 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
         <p className="enroll-direction-sub">
           {isTest
             ? `Minimal ${ENROLL_MATCH_THRESHOLD}% kecocokan agar wajah bisa disimpan.`
-            : 'Ikuti instruksi (depan, kiri, kanan, kedip). Perekaman otomatis dijeda saat wajah belum sesuai instruksi.'}
+            : 'Ikuti instruksi (depan, kiri, kanan, buka mulut). Perekaman otomatis dijeda saat wajah belum sesuai instruksi.'}
         </p>
       </div>
 

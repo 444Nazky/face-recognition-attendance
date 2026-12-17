@@ -6,9 +6,9 @@ import {
   averageDescriptors,
   cameraErrorMessage,
   captureSnapshot,
-  createBlinkTracker,
+  createMouthTracker,
   detectFace,
-  faceEar,
+  faceMar,
   identifyBestMatch,
   loadFaceModels,
   openCamera,
@@ -109,7 +109,7 @@ export default function FaceScanOverlay({
   const badRef = useRef(0);
   const samplesRef = useRef([]);
   const skipUntilRef = useRef(0);
-  const blinkTrackerRef = useRef(createBlinkTracker());
+  const mouthTrackerRef = useRef(createMouthTracker());
   const livenessRef = useRef(false);
   const matchSinceRef = useRef(0);
   const usersRef = useRef(users);
@@ -134,7 +134,7 @@ export default function FaceScanOverlay({
     badRef.current = 0;
     samplesRef.current = [];
     skipUntilRef.current = 0;
-    blinkTrackerRef.current.reset();
+    mouthTrackerRef.current.reset();
     livenessRef.current = false;
     matchSinceRef.current = 0;
     setPhase('starting');
@@ -161,7 +161,7 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      blinkTrackerRef.current.reset();
+      mouthTrackerRef.current.reset();
       livenessRef.current = false;
       matchSinceRef.current = 0;
       setProgress(0);
@@ -201,7 +201,7 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      blinkTrackerRef.current.reset();
+      mouthTrackerRef.current.reset();
       livenessRef.current = false;
       matchSinceRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
@@ -229,7 +229,7 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      blinkTrackerRef.current.reset();
+      mouthTrackerRef.current.reset();
       livenessRef.current = false;
       matchSinceRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
@@ -278,9 +278,9 @@ export default function FaceScanOverlay({
         } else if (det) {
           setPhase('scanning');
 
-          // Liveness: wajah asli harus berkedip. Foto/cetakan statis tidak lolos.
-          const ear = faceEar(det);
-          if (ear != null && blinkTrackerRef.current.update(ear).blinked) {
+          // Liveness: wajah asli harus membuka mulut. Foto/cetakan statis tidak lolos.
+          const mar = faceMar(det);
+          if (mar != null && mouthTrackerRef.current.update(mar).opened) {
             livenessRef.current = true;
             matchSinceRef.current = 0;
             setLivenessHint(false);
@@ -313,11 +313,11 @@ export default function FaceScanOverlay({
           setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
 
           if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && !livenessRef.current) {
-            // Wajah cocok tetapi belum ada kedipan: minta liveness, jangan catat dulu.
+            // Wajah cocok tetapi belum ada gerakan liveness: minta liveness, jangan catat dulu.
             if (!matchSinceRef.current) matchSinceRef.current = Date.now();
             setLivenessHint(true);
             if (Date.now() - matchSinceRef.current > 10000) {
-              triggerError('Verifikasi liveness gagal', 'Kedipkan mata saat wajah dipindai.');
+              triggerError('Verifikasi liveness gagal', 'Buka mulut saat wajah dipindai.');
             }
           } else if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
             // Validasi per wajah: tipe absen harus sesuai status hari ini.
@@ -406,7 +406,7 @@ export default function FaceScanOverlay({
         ? errorText || 'Wajah tidak dikenali'
         : phase === 'scanning'
           ? livenessHint
-            ? 'Kedipkan mata untuk verifikasi...'
+            ? 'Buka mulut untuk verifikasi...'
             : 'Memindai wajah...'
           : 'Posisikan wajah Anda';
   const showToast = (phase === 'success' || phase === 'error') && !fatalError && toastInfo;
