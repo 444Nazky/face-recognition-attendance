@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import {
-  GOOD_FRAMES_REQUIRED,
   MATCH_SCORE_THRESHOLD,
   averageDescriptors,
   cameraErrorMessage,
@@ -21,17 +20,17 @@ import { LivenessSession, SPOOF_WARNING_TEXT } from '../lib/liveness.js';
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
 // bingkai supaya descriptor cukup stabil.
-const SCAN_SAMPLE_WINDOW = 3;
-const SCAN_STABLE_FRAMES = Math.max(2, Math.min(GOOD_FRAMES_REQUIRED, 2));
-const SCAN_MISMATCH_LIMIT = 8;
+const SCAN_SAMPLE_WINDOW = 2;
+const SCAN_STABLE_FRAMES = 1;
+const SCAN_MISMATCH_LIMIT = 6;
 // Feedback sukses/gagal tampil 2,5 detik lalu kamera kembali ke kondisi siap.
 const FEEDBACK_MS = 2500;
-// Jeda antar siklus deteksi dibuat singkat agar antrean cepat terlayani.
-const SCAN_TICK_MS = 60;
+// Jeda antar siklus deteksi singkat agar wajah dikenal selesai di bawah 1 detik.
+const SCAN_TICK_MS = 30;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
-// Wajah yang tidak dikenali harus langsung dilaporkan maksimal 2 detik.
-const UNKNOWN_FACE_TIMEOUT_MS = 2000;
+// Wajah tidak dikenal harus dilaporkan maksimal 2 detik (termasuk pemanasan cek pasif).
+const UNKNOWN_FACE_TIMEOUT_MS = 1800;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
@@ -129,7 +128,7 @@ export default function FaceScanOverlay({
     setVerifiedUser(null);
     setFatalError('');
     setLivenessWarning(null);
-    const liveness = new LivenessSession({ autoRestart: true });
+    const liveness = new LivenessSession({ autoRestart: true, passive: true });
 
     const registeredUsers = (usersRef.current || []).filter((u) => (u.faceDescriptors || []).length > 0);
     if (!registeredUsers.length) {
@@ -264,7 +263,7 @@ export default function FaceScanOverlay({
       }
       busyRef.current = true;
       try {
-        const det = await detectFace(video);
+        const det = await detectFace(video, { inputSize: 256 });
         if (!runRef.current || cancelled) return;
         if (det) {
           const lv = liveness.evaluate({
@@ -285,7 +284,7 @@ export default function FaceScanOverlay({
             setHintText(SPOOF_WARNING_TEXT);
             setProgress(0);
             setPhase('ready');
-          } else if (!lv.challengeDone) {
+          } else if (!lv.challengeDone || !lv.livenessOk) {
             samplesRef.current = [];
             stableRef.current = 0;
             badRef.current = 0;
@@ -294,8 +293,14 @@ export default function FaceScanOverlay({
             const total = lv.step?.total || 1;
             const idx = lv.step?.index || 0;
             const frac = total ? (idx + (lv.step?.progress || 0)) / total : 0;
-            setProgress(Math.min(99, Math.round(frac * 100)));
-            setHintText(lv.guide || lv.step?.label || 'Ikuti instruksi liveness');
+            setProgress(
+              lv.challengeDone ? 20 : Math.min(99, Math.round(frac * 100))
+            );
+            setHintText(
+              lv.challengeDone
+                ? 'Memeriksa keaslian wajah...'
+                : lv.guide || lv.step?.label || 'Ikuti instruksi liveness'
+            );
             setPhase('scanning');
           } else {
           setLivenessWarning(null);

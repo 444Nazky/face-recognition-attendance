@@ -32,9 +32,15 @@ function detectorOptions() {
   return new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
 }
 
-export async function detectFace(videoOrCanvas) {
+export async function detectFace(videoOrCanvas, opts = {}) {
+  const options = opts.inputSize
+    ? new faceapi.TinyFaceDetectorOptions({
+        inputSize: opts.inputSize,
+        scoreThreshold: opts.scoreThreshold || 0.5,
+      })
+    : detectorOptions();
   return faceapi
-    .detectSingleFace(videoOrCanvas, detectorOptions())
+    .detectSingleFace(videoOrCanvas, options)
     .withFaceLandmarks()
     .withFaceDescriptor();
 }

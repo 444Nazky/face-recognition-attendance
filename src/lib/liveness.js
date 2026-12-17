@@ -288,8 +288,10 @@ function analyzeArtifacts(videoEl, box, prevGray) {
 }
 
 export class LivenessSession {
-  constructor({ autoRestart = false } = {}) {
+  constructor({ autoRestart = false, passive = false } = {}) {
     this.autoRestart = autoRestart;
+    this.passive = passive;
+    this.passiveFrames = 0;
     this.spoofCount = 0;
     this.spoofUntil = 0;
     this.restartRequired = false;
@@ -308,11 +310,11 @@ export class LivenessSession {
   }
 
   _newChallenge() {
-    this.challenge = shuffledActions();
+    this.challenge = this.passive ? [] : shuffledActions();
     this.stepIndex = 0;
     this.stepHold = 0;
     this.stepStart = Date.now();
-    this.completed = false;
+    this.completed = Boolean(this.passive);
     this.eyesOpenSeen = false;
     this.lastGuide = '';
     this.prevShape = null;
@@ -331,15 +333,16 @@ export class LivenessSession {
     this.frozenStreak = 0;
     this.artifactStreak = 0;
     this.lastReason = '';
+    this.passiveFrames = 0;
     this._newChallenge();
   }
 
   _stepInfo() {
-    const total = this.challenge.length;
+    const total = this.challenge.length || 1;
     if (this.completed) {
       return {
         key: 'done',
-        label: 'Verifikasi liveness selesai',
+        label: this.passive ? 'Pemeriksaan keaslian selesai' : 'Verifikasi liveness selesai',
         guide: '',
         index: total,
         total,
@@ -461,7 +464,7 @@ export class LivenessSession {
     if (this.motionWindow.length) {
       avgMotion = this.motionWindow.reduce((s, f) => s + f.motion, 0) / this.motionWindow.length;
     }
-    const staticSpoof = motionSpan >= 1100 && avgMotion < MIN_SHAPE_MOTION;
+    const staticSpoof = !this.passive && motionSpan >= 1100 && avgMotion < MIN_SHAPE_MOTION;
 
     // Parallax hidung vs kontur rahang: bidang 2D datar menjaga rasio posisi
     // hidung relatif kontur konstan saat menoleh; wajah asli bergeser karena hidung menonjol.
@@ -499,7 +502,7 @@ export class LivenessSession {
       this.cleanFrames = 0;
     }
 
-    if (!this.completed) {
+    if (!this.passive && !this.completed) {
       const step = this.challenge[Math.min(this.stepIndex, total - 1)];
       if (step.key === 'blink' && geometry.earAvg > 0.22) this.eyesOpenSeen = true;
       const match = checkActionMatch(geometry, step.key, { eyesOpenSeen: this.eyesOpenSeen });
@@ -526,8 +529,10 @@ export class LivenessSession {
       }
     }
 
+    if (this.passive) this.passiveFrames += 1;
     const step = this._stepInfo();
-    const livenessOk = this.completed && now >= this.spoofUntil;
+    const livenessOk =
+      this.completed && now >= this.spoofUntil && (!this.passive || this.passiveFrames >= 2);
     return {
       ok: livenessOk,
       livenessOk,
