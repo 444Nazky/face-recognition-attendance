@@ -350,7 +350,6 @@ export default function AdminApp() {
           {tab === 'employees' && (
             <EmployeesPage
               users={filteredUsers}
-              allUsers={users}
               stats={stats}
               loading={loading}
               search={search}

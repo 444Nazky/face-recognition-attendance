@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import Icon from '../../components/Icon.jsx';
 
 function initials(name = '') {
@@ -7,22 +6,7 @@ function initials(name = '') {
 
 const AV_COLORS = ['', 'green', 'amber', 'purple', 'teal', 'pink'];
 
-export default function EmployeesPage({ users, allUsers = [], stats, loading, search, onSearch, onFace, onEdit, onDelete }) {
-  // Tabel departemen dikelompokkan langsung dari data karyawan (bukan data dummy).
-  const departments = useMemo(() => {
-    const map = new Map();
-    for (const u of allUsers) {
-      const raw = String(u.department || '').trim();
-      // Gabungkan variasi spasi/kapitalisasi ("IT ", "it") ke satu baris.
-      const key = raw.toLowerCase();
-      const row = map.get(key) || { key, name: raw || 'Tanpa departemen', total: 0, withFace: 0 };
-      row.total += 1;
-      if (u.hasFace) row.withFace += 1;
-      map.set(key, row);
-    }
-    return [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-  }, [allUsers]);
-
+export default function EmployeesPage({ users, stats, loading, search, onSearch, onFace, onEdit, onDelete }) {
   return (
     <>
       <div className="kpi-grid cols-2">
@@ -66,12 +50,13 @@ export default function EmployeesPage({ users, allUsers = [], stats, loading, se
             </div>
           ) : (
             <table className="table">
-              <thead><tr><th>Karyawan</th><th>NIP / ID</th><th>Status wajah</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
+              <thead><tr><th>Karyawan</th><th>NIP / ID</th><th>Departemen</th><th>Status wajah</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
               <tbody>
                 {users.map((u, idx) => (
                   <tr key={u.id}>
                     <td><div className="emp"><span className={`av ${AV_COLORS[idx % AV_COLORS.length]}`}>{u.avatar ? <img src={u.avatar} alt={u.name} /> : initials(u.name)}</span><div><strong>{u.name}</strong><span>@{u.username}</span></div></div></td>
                     <td className="num">{u.nip || '—'}</td>
+                    <td>{u.department || '—'}</td>
                     <td>
                       {u.hasFace
                         ? <span className="badge ok"><i className="badge-dot" />Terdaftar</span>
@@ -92,54 +77,6 @@ export default function EmployeesPage({ users, allUsers = [], stats, loading, se
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: 16 }}>
-        <div className="card-head card-pad-b">
-          <div>
-            <h3>Departemen</h3>
-            <p>{departments.length} departemen · dikelompokkan dari data karyawan</p>
-          </div>
-          <span className="badge leave">{departments.length} departemen</span>
-        </div>
-        <div className="table-wrap">
-          {departments.length === 0 ? (
-            <div className="table-empty">
-              {loading ? (<><span className="spinner dark" /><span>Memuat data...</span></>) : (<><Icon name="grid" size={26} /><strong>Belum ada departemen</strong><span>Isi kolom Departemen saat menambah atau mengubah karyawan.</span></>)}
-            </div>
-          ) : (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Departemen</th>
-                  <th>Karyawan</th>
-                  <th>Wajah terdaftar</th>
-                  <th style={{ textAlign: 'right' }}>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {departments.map((d) => (
-                  <tr key={d.key}>
-                    <td><strong>{d.name}</strong></td>
-                    <td className="num">{d.total}</td>
-                    <td>
-                      <span className={`badge ${d.withFace ? 'ok' : 'leave'}`}>
-                        {d.withFace}/{d.total}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      {d.key !== '' && (
-                        <button type="button" className="btn sm ghost" onClick={() => onSearch(d.name)} title={`Lihat karyawan ${d.name}`}>
-                          <Icon name="search" size={13} />
-                          Lihat
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
     </>
   );
 }
