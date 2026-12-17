@@ -6,9 +6,12 @@ import {
   averageDescriptors,
   cameraErrorMessage,
   captureSnapshot,
-  createMouthTracker,
+  checkFrameQuality,
+  checkScanPose,
+  createBlinkTracker,
   detectFace,
-  faceMar,
+  euclideanDistance,
+  eyeOpenness,
   identifyBestMatch,
   loadFaceModels,
   openCamera,
@@ -26,9 +29,10 @@ const SCAN_MISMATCH_LIMIT = 15;
 const FEEDBACK_MS = 2500;
 // Jeda antar siklus deteksi dibuat singkat agar antrean cepat terlayani.
 const SCAN_TICK_MS = 80;
-// Area panduan oval di dalam lingkaran kamera. Wajah di luar area ini tidak dipindai.
-const GUIDE_RX = 0.27;
-const GUIDE_RY = 0.36;
+// Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
+const DESCRIPTOR_DRIFT_MAX = 0.55;
+// Batas waktu pengguna menampilkan kedipan setelah wajah cocok.
+const LIVENESS_TIMEOUT_MS = 12000;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
@@ -51,38 +55,6 @@ function formatWibTime(date) {
   }
 }
 
-function isFaceInGuide(mapped) {
-  if (!mapped?.box || !mapped.width || !mapped.height) return false;
-  const cx = mapped.box.x + mapped.box.w / 2;
-  const cy = mapped.box.y + mapped.box.h / 2;
-  const nx = (cx - mapped.width / 2) / (mapped.width * GUIDE_RX);
-  const ny = (cy - mapped.height / 2) / (mapped.height * GUIDE_RY);
-  return nx * nx + ny * ny <= 1;
-}
-
-function mapDetectionToScreen(det, video, stage) {
-  if (!det?.detection?.box || !video || !stage) return null;
-  const rect = stage.getBoundingClientRect();
-  const vw = video.videoWidth;
-  const vh = video.videoHeight;
-  if (!vw || !vh || !rect.width || !rect.height) return null;
-  const scale = Math.max(rect.width / vw, rect.height / vh);
-  const offsetX = (rect.width - vw * scale) / 2;
-  const offsetY = (rect.height - vh * scale) / 2;
-  const mapX = (x) => rect.width - (offsetX + x * scale);
-  const mapY = (y) => offsetY + y * scale;
-  const b = det.detection.box;
-  const x1 = mapX(b.x + b.width);
-  const x2 = mapX(b.x);
-  const y1 = mapY(b.y);
-  const y2 = mapY(b.y + b.height);
-  return {
-    width: rect.width,
-    height: rect.height,
-    box: { x: x1, y: y1, w: Math.max(1, x2 - x1), h: Math.max(1, y2 - y1) },
-  };
-}
-
 export default function FaceScanOverlay({
   users = [],
   records = [],
@@ -95,7 +67,7 @@ export default function FaceScanOverlay({
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
   const [cameraOn, setCameraOn] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [livenessHint, setLivenessHint] = useState(false);
+  const [hintText, setHintText] = useState('');
   const [toastInfo, setToastInfo] = useState(null);
   const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
@@ -111,7 +83,7 @@ export default function FaceScanOverlay({
   const badRef = useRef(0);
   const samplesRef = useRef([]);
   const skipUntilRef = useRef(0);
-  const mouthTrackerRef = useRef(createMouthTracker());
+  const blinkTrackerRef = useRef(createBlinkTracker());
   const livenessRef = useRef(false);
   const matchSinceRef = useRef(0);
   const usersRef = useRef(users);
@@ -138,13 +110,13 @@ export default function FaceScanOverlay({
     badRef.current = 0;
     samplesRef.current = [];
     skipUntilRef.current = 0;
-    mouthTrackerRef.current.reset();
+    blinkTrackerRef.current.reset();
     livenessRef.current = false;
     matchSinceRef.current = 0;
     setPhase('starting');
     setCameraOn(false);
     setProgress(0);
-    setLivenessHint(false);
+    setHintText('');
     setToastInfo(null);
     setFatalError('');
 
@@ -166,11 +138,11 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      mouthTrackerRef.current.reset();
+      blinkTrackerRef.current.reset();
       livenessRef.current = false;
       matchSinceRef.current = 0;
       setProgress(0);
-      setLivenessHint(false);
+      setHintText('');
       setToastInfo(null);
       setErrorText('');
       setPhase('ready');
@@ -206,11 +178,11 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      mouthTrackerRef.current.reset();
+      blinkTrackerRef.current.reset();
       livenessRef.current = false;
       matchSinceRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
-      setLivenessHint(false);
+      setHintText('');
       setToastInfo({
         key: record.id,
         type: 'success',
@@ -234,12 +206,12 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      mouthTrackerRef.current.reset();
+      blinkTrackerRef.current.reset();
       livenessRef.current = false;
       matchSinceRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setProgress(0);
-      setLivenessHint(false);
+      setHintText('');
       setErrorText(message);
       setToastInfo({
         key: `error-${Date.now()}`,
@@ -276,60 +248,69 @@ export default function FaceScanOverlay({
       try {
         const det = await detectFace(video);
         if (!runRef.current || cancelled) return;
-        const mapped = det ? mapDetectionToScreen(det, video, stageRef.current) : null;
-        if (det && !isFaceInGuide(mapped)) {
-          samplesRef.current = [];
-          stableRef.current = 0;
-          badRef.current = 0;
-          matchSinceRef.current = 0;
-          setLivenessHint(false);
-          setProgress(0);
-          setPhase('ready');
-        } else if (det) {
-          setPhase('scanning');
-
-          // Liveness: wajah asli harus membuka mulut. Foto/cetakan statis tidak lolos.
-          const mar = faceMar(det);
-          if (mar != null && mouthTrackerRef.current.update(mar).opened) {
-            livenessRef.current = true;
+        if (det) {
+          const quality = checkFrameQuality(video, det.detection?.box);
+          const pose = checkScanPose(det);
+          if (!quality.ok || !pose.ok) {
+            samplesRef.current = [];
+            stableRef.current = 0;
+            badRef.current = 0;
             matchSinceRef.current = 0;
-            setLivenessHint(false);
-          }
-
-          samplesRef.current.push(Array.from(det.descriptor));
-          if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
-          const sampleCount = samplesRef.current.length;
-          const descriptor =
-            sampleCount >= 2 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
-          const match = identifyBestMatch(descriptor, registeredUsers);
-          const currentScore = match ? match.score : 0;
-          const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
-
-          if (!fullWindow) {
-            stableRef.current = 0;
-            badRef.current = 0;
-          } else if (match && currentScore >= MATCH_SCORE_THRESHOLD) {
-            stableRef.current += 1;
-            badRef.current = 0;
+            setHintText(!quality.ok ? quality.reason : pose.guide);
+            setProgress(0);
+            setPhase('ready');
           } else {
-            stableRef.current = 0;
-            badRef.current += 1;
-          }
+            setHintText('');
+            setPhase('scanning');
 
-          // Progres ring naik bertahap mengikuti sampel dan stabilitas wajah,
-          // lalu 100% saat verifikasi berhasil.
-          const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
-          const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
-          setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
-
-          if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && !livenessRef.current) {
-            // Wajah cocok tetapi belum ada gerakan liveness: minta liveness, jangan catat dulu.
-            if (!matchSinceRef.current) matchSinceRef.current = Date.now();
-            setLivenessHint(true);
-            if (Date.now() - matchSinceRef.current > 10000) {
-              triggerError('Verifikasi liveness gagal', 'Buka mulut saat wajah dipindai.');
+            // Liveness: wajah asli harus berkedip. Foto/cetakan statis tidak lolos.
+            if (blinkTrackerRef.current.update(eyeOpenness(det)).blinked) {
+              livenessRef.current = true;
+              matchSinceRef.current = 0;
             }
-          } else if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
+
+            const rawDescriptor = Array.from(det.descriptor);
+            const previousAvg =
+              samplesRef.current.length >= 2 ? averageDescriptors(samplesRef.current) : null;
+            // Tolak lompatan descriptor (wajah berganti / foto diayunkan).
+            if (previousAvg && euclideanDistance(rawDescriptor, previousAvg) > DESCRIPTOR_DRIFT_MAX) {
+              samplesRef.current = [rawDescriptor];
+            } else {
+              samplesRef.current.push(rawDescriptor);
+              if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
+            }
+            const sampleCount = samplesRef.current.length;
+            const descriptor =
+              sampleCount >= 2 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
+            const match = identifyBestMatch(descriptor, registeredUsers);
+            const currentScore = match ? match.score : 0;
+            const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
+
+            if (!fullWindow) {
+              stableRef.current = 0;
+              badRef.current = 0;
+            } else if (match && currentScore >= MATCH_SCORE_THRESHOLD) {
+              stableRef.current += 1;
+              badRef.current = 0;
+            } else {
+              stableRef.current = 0;
+              badRef.current += 1;
+            }
+
+            // Progres ring naik bertahap mengikuti sampel dan stabilitas wajah,
+            // lalu 100% saat verifikasi berhasil.
+            const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
+            const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
+            setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
+
+            if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && !livenessRef.current) {
+              // Wajah cocok tetapi belum ada kedipan: minta liveness, jangan catat dulu.
+              if (!matchSinceRef.current) matchSinceRef.current = Date.now();
+              setHintText('Kedipkan mata untuk verifikasi');
+              if (Date.now() - matchSinceRef.current > LIVENESS_TIMEOUT_MS) {
+                triggerError('Verifikasi liveness gagal', 'Kedipkan mata saat wajah dipindai.');
+              }
+            } else if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
             // Validasi per wajah: tipe absen harus sesuai status hari ini.
             const state = getDailyState(match.username, recordsRef.current, todayStr());
             if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
@@ -347,15 +328,16 @@ export default function FaceScanOverlay({
             } else {
               triggerSuccess(match);
             }
-          } else if (fullWindow && badRef.current >= SCAN_MISMATCH_LIMIT) {
-            triggerError();
+            } else if (fullWindow && badRef.current >= SCAN_MISMATCH_LIMIT) {
+              triggerError();
+            }
           }
         } else {
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
           matchSinceRef.current = 0;
-          setLivenessHint(false);
+          setHintText('');
           setProgress(0);
           setPhase('ready');
         }
@@ -418,10 +400,8 @@ export default function FaceScanOverlay({
       : phase === 'error'
         ? errorText || 'Wajah tidak dikenali'
         : phase === 'scanning'
-          ? livenessHint
-            ? 'Buka mulut untuk verifikasi...'
-            : 'Memindai wajah...'
-          : 'Posisikan wajah Anda';
+          ? hintText || 'Memindai wajah...'
+          : hintText || 'Posisikan wajah Anda';
   const showToast = (phase === 'success' || phase === 'error') && !fatalError && toastInfo;
 
   return (
@@ -468,15 +448,6 @@ export default function FaceScanOverlay({
                 <Icon name="alert" size={34} />
               </div>
             )}
-            <svg className="scan-simple-oval" viewBox="0 0 248 248" preserveAspectRatio="none" aria-hidden="true">
-              <ellipse
-                className="scan-simple-oval-path"
-                cx="124"
-                cy="124"
-                rx={GUIDE_RX * 248}
-                ry={GUIDE_RY * 248}
-              />
-            </svg>
           </div>
         </div>
 

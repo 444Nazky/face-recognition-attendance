@@ -207,14 +207,6 @@
   pointer-events: none;
 }
 
-.enroll-oval-guide {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.9);
-  stroke-width: 2;
-  stroke-dasharray: 6 6;
-  vector-effect: non-scaling-stroke;
-}
-
 .enroll-mesh {
   filter: drop-shadow(0 0 2.5px rgba(16, 185, 129, 0.8));
 }

@@ -346,43 +346,73 @@ export function checkHeadPose(detection, direction = 'front') {
     : { ok: false, yaw, guide: 'Luruskan wajah menghadap kamera' };
 }
 
-// Rasio buka mulut untuk liveness alternatif selain kedipan.
-export function mouthAspectRatio(points) {
-  if (!points || points.length < 20) return null;
+// Posisi hadap untuk pemindaian absen: lebih longgar dari pendaftaran,
+// tetapi cukup frontal agar foto miring/profil tidak lolos.
+export function checkScanPose(detection) {
+  const pose = estimateHeadPose(detection);
+  if (!pose) return { ok: false, yaw: 0, guide: 'Posisikan wajah menghadap kamera' };
+  return Math.abs(pose.yaw) <= 0.22
+    ? { ok: true, yaw: pose.yaw, guide: '' }
+    : { ok: false, yaw: pose.yaw, guide: 'Luruskan wajah menghadap kamera' };
+}
+
+// Rasio buka-kedipan mata (eye aspect ratio) dari landmark 68 titik.
+function eyeAspect(points) {
+  if (!points || points.length < 6) return null;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const horizontal = dist(points[12], points[16]);
+  const horizontal = dist(points[0], points[3]);
   if (!horizontal) return null;
-  const vertical = dist(points[13], points[19]) + dist(points[14], points[18]) + dist(points[15], points[17]);
-  return vertical / (3 * horizontal);
+  const vertical = dist(points[1], points[5]) + dist(points[2], points[4]);
+  return vertical / (2 * horizontal);
 }
 
-export function faceMar(detection) {
-  return mouthAspectRatio(detection?.landmarks?.getMouth?.());
+export function eyeOpenness(detection) {
+  const landmarks = detection?.landmarks;
+  if (!landmarks) return null;
+  const left = eyeAspect(landmarks.getLeftEye?.());
+  const right = eyeAspect(landmarks.getRightEye?.());
+  if (left == null || right == null) return null;
+  return (left + right) / 2;
 }
 
-// Deteksi buka mulut relatif terhadap kondisi mulut tertutup pengguna.
-export function createMouthTracker() {
+// Deteksi kedipan relatif terhadap kondisi mata terbuka pengguna.
+// Mata tertutup singkat lalu terbuka kembali dianggap satu kedipan.
+export function createBlinkTracker() {
   return {
     baseline: 0,
-    open: false,
-    opened: false,
-    update(mar) {
-      this.opened = false;
-      if (mar == null || !Number.isFinite(mar)) return this;
-      if (this.baseline === 0 || mar < this.baseline) this.baseline = mar;
-      else this.baseline = this.baseline * 0.995 + mar * 0.005;
-      const threshold = this.baseline + Math.max(0.12, this.baseline * 0.8);
-      if (mar > threshold && !this.open) {
-        this.open = true;
-        this.opened = true;
-      } else if (mar < this.baseline * 1.3) {
-        this.open = false;
+    closed: false,
+    closedFrames: 0,
+    blinked: false,
+    update(openness) {
+      this.blinked = false;
+      if (openness == null || !Number.isFinite(openness) || openness <= 0) return this;
+      if (this.baseline === 0) {
+        this.baseline = openness;
+        return this;
+      }
+      const ratio = openness / this.baseline;
+      if (ratio < 0.72) {
+        this.closed = true;
+        this.closedFrames += 1;
+      } else {
+        if (this.closed && this.closedFrames >= 2 && ratio >= 0.82) {
+          this.blinked = true;
+        }
+        this.closed = false;
+        this.closedFrames = 0;
+        if (openness > this.baseline) {
+          this.baseline = this.baseline * 0.7 + openness * 0.3;
+        } else {
+          this.baseline = this.baseline * 0.998 + openness * 0.002;
+        }
       }
       return this;
     },
     reset() {
-      this.open = false;
-      this.opened = false;
+      this.baseline = 0;
+      this.closed = false;
+      this.closedFrames = 0;
+      this.blinked = false;
     },
   };
 }
