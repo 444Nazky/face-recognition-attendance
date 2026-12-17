@@ -16,6 +16,8 @@ import {
   setSyncData,
   todayStr,
 } from '../lib/store.js';
+import { saveLocations } from '../lib/office.js';
+import { verifyGeofence } from '../lib/geo.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -459,6 +461,7 @@ export default function MobileApp() {
   const [online, setOnline] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [scanMode, setScanMode] = useState('in');
+  const [geofence, setGeofence] = useState(null);
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
   const toastTimer = useRef(null);
@@ -566,6 +569,10 @@ export default function MobileApp() {
             timestamp: rec.timestamp,
             matchScore: rec.matchScore,
             photo: rec.photo || '',
+            lat: rec.lat,
+            lng: rec.lng,
+            accuracy: rec.accuracy,
+            geofence: rec.geofence || '',
           });
           const logs = run.upload.items.find((item) => item.key === 'logs');
           if (logs) logs.done += 1;
@@ -595,6 +602,7 @@ export default function MobileApp() {
         const users = res.users || [];
         const faces = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
         const sameData = JSON.stringify(users) === JSON.stringify(localUsers);
+        if (Array.isArray(res.locations)) saveLocations(res.locations);
 
         await minCheck;
 
@@ -670,6 +678,18 @@ export default function MobileApp() {
     setPage(key);
   }
 
+  // Scan hanya dibuka bila perangkat berada di dalam radius titik kantor aktif.
+  async function handleOpenScan(type) {
+    try {
+      const result = await verifyGeofence();
+      setGeofence(result);
+      setScanMode(type === 'out' ? 'out' : 'in');
+      setScanOpen(true);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
   async function handleRecorded(record) {
     setRecords((prev) => {
       const next = [...prev, record];
@@ -684,6 +704,10 @@ export default function MobileApp() {
         timestamp: record.timestamp,
         matchScore: record.matchScore,
         photo: record.photo || '',
+        lat: record.lat,
+        lng: record.lng,
+        accuracy: record.accuracy,
+        geofence: record.geofence || '',
       });
       setRecords((prev) => {
         const next = prev.map((r) => (r.id === record.id ? { ...r, pending: false, photo: '' } : r));
@@ -704,6 +728,7 @@ export default function MobileApp() {
         onRecorded={handleRecorded}
         onClose={() => setScanOpen(false)}
         requestedType={scanMode}
+        geofence={geofence}
       />
     );
   }
@@ -721,10 +746,7 @@ export default function MobileApp() {
             online={online}
             theme={theme}
             onToggleTheme={toggleTheme}
-            onScan={(type) => {
-              setScanMode(type === 'out' ? 'out' : 'in');
-              setScanOpen(true);
-            }}
+            onScan={handleOpenScan}
           />
         )}
 
