@@ -16,11 +16,10 @@ export const LIVENESS_ACTIONS = [
   { key: 'front', label: 'Hadap lurus ke kamera', guide: 'Hadap lurus ke kamera' },
   { key: 'left', label: 'Tolehkan wajah ke kiri', guide: 'Tolehkan wajah ke kiri' },
   { key: 'right', label: 'Tolehkan wajah ke kanan', guide: 'Tolehkan wajah ke kanan' },
-  { key: 'blink', label: 'Kedipkan kedua mata', guide: 'Kedipkan kedua mata' },
   { key: 'mouth', label: 'Buka mulut sedikit', guide: 'Buka mulut sedikit' },
 ];
 
-const STEP_HOLD_FRAMES = { front: 3, left: 3, right: 3, blink: 1, mouth: 2 };
+const STEP_HOLD_FRAMES = { front: 3, left: 3, right: 3, mouth: 2 };
 const MAX_CONSECUTIVE_SPOOF = 2;
 const SPOOF_COOLDOWN_MS = 1300;
 const RESTART_BLOCK_MS = 1800;
@@ -131,9 +130,9 @@ export function estimateFaceGeometry(detection) {
   };
 }
 
-export function checkActionMatch(geometry, actionKey, extra = {}) {
+export function checkActionMatch(geometry, actionKey) {
   if (!geometry) return { ok: false, guide: 'Posisikan wajah di dalam bingkai' };
-  const { yaw, roll, earAvg, mouthOpen } = geometry;
+  const { yaw, roll, mouthOpen } = geometry;
   if (actionKey === 'left') {
     return yaw >= 0.15
       ? { ok: true, guide: '' }
@@ -143,12 +142,6 @@ export function checkActionMatch(geometry, actionKey, extra = {}) {
     return yaw <= -0.15
       ? { ok: true, guide: '' }
       : { ok: false, guide: 'Tolehkan wajah sedikit ke kanan' };
-  }
-  if (actionKey === 'blink') {
-    const armed = extra.eyesOpenSeen || earAvg > 0.22;
-    return armed && earAvg <= 0.17
-      ? { ok: true, guide: '' }
-      : { ok: false, guide: 'Kedipkan kedua mata' };
   }
   if (actionKey === 'mouth') {
     return mouthOpen >= 0.24
@@ -324,7 +317,6 @@ export class LivenessSession {
     this.stepHold = 0;
     this.stepStart = Date.now();
     this.completed = Boolean(this.passive);
-    this.eyesOpenSeen = false;
     this.lastGuide = '';
     this.prevShape = null;
     this.motionWindow = [];
@@ -527,8 +519,7 @@ export class LivenessSession {
 
     if (!this.passive && !this.completed) {
       const step = this.challenge[Math.min(this.stepIndex, total - 1)];
-      if (step.key === 'blink' && geometry.earAvg > 0.22) this.eyesOpenSeen = true;
-      const match = checkActionMatch(geometry, step.key, { eyesOpenSeen: this.eyesOpenSeen });
+      const match = checkActionMatch(geometry, step.key);
       this.lastGuide = match.guide || step.guide;
       if (match.ok) {
         this.stepHold += 1;
@@ -537,7 +528,6 @@ export class LivenessSession {
           this.stepIndex += 1;
           this.stepHold = 0;
           this.stepStart = now;
-          this.eyesOpenSeen = false;
           if (this.stepIndex >= total) {
             this.completed = true;
             this.lastGuide = '';
