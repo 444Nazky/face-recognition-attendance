@@ -2838,6 +2838,123 @@ body:has(.m-shell) {
 .scan-progress-value {
   transition: stroke-dashoffset 300ms ease-out, stroke 300ms ease-out;
 }
+@keyframes faceShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  12% {
+    transform: translateX(-12px);
+  }
+  24% {
+    transform: translateX(12px);
+  }
+  36% {
+    transform: translateX(-10px);
+  }
+  48% {
+    transform: translateX(10px);
+  }
+  60% {
+    transform: translateX(-6px);
+  }
+  72% {
+    transform: translateX(6px);
+  }
+  84% {
+    transform: translateX(-3px);
+  }
+  92% {
+    transform: translateX(3px);
+  }
+}
+.animate-face-shake {
+  animation: faceShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+.scan-success-toast {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 5;
+  background: #ffffff;
+  border: 1px solid #d1fae5;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+  pointer-events: none;
+  animation: toastIn 220ms ease-out both;
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.scan-success-toast-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.scan-success-toast-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: #10b981;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+.scan-success-toast-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.scan-success-toast-info strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scan-success-toast-info span {
+  font-size: 12px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scan-success-toast-time {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: #059669;
+  font-variant-numeric: tabular-nums;
+}
+.scan-success-toast-bar {
+  height: 3px;
+  width: 100%;
+  background: #10b981;
+  transform-origin: left center;
+  animation: toastCountdown 2.5s linear forwards;
+}
+@keyframes toastCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
 .scan-simple-circle {
   position: relative;
   width: 100%;
@@ -2906,7 +3023,7 @@ body:has(.m-shell) {
   color: #10b981;
 }
 .scan-simple-status.tone-error {
-  color: #ef4444;
+  color: #dc2626;
 }
 @media (max-height: 640px) {
   .scan-simple-body {

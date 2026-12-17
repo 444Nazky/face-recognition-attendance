@@ -17,19 +17,37 @@ import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.j
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
 // bingkai supaya descriptor cukup stabil.
-const SCAN_SAMPLE_WINDOW = 4;
+const SCAN_SAMPLE_WINDOW = 3;
 const SCAN_STABLE_FRAMES = Math.max(2, Math.min(GOOD_FRAMES_REQUIRED, 2));
-const SCAN_MISMATCH_LIMIT = 22;
+const SCAN_MISMATCH_LIMIT = 15;
 // Feedback sukses/gagal tampil 2,5 detik lalu kamera kembali ke kondisi siap.
 const FEEDBACK_MS = 2500;
-// Cooldown singkat agar wajah yang sama tidak tercatat ganda.
-const COOLDOWN_MS = 3500;
+// Jeda antar siklus deteksi dibuat singkat agar antrean cepat terlayani.
+const SCAN_TICK_MS = 80;
 // Area panduan oval di dalam lingkaran kamera. Wajah di luar area ini tidak dipindai.
 const GUIDE_RX = 0.27;
 const GUIDE_RY = 0.36;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
-const RING_RADIUS = 47.5;
-const RING_STROKE = 3.2;
+const RING_RADIUS = 48;
+const RING_STROKE = 1.6;
+
+function formatWibTime(date) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(date);
+    const get = (type) => parts.find((p) => p.type === type)?.value || '00';
+    return `${get('hour')}:${get('minute')}:${get('second')} WIB`;
+  } catch {
+    const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(wib.getUTCHours())}:${pad(wib.getUTCMinutes())}:${pad(wib.getUTCSeconds())} WIB`;
+  }
+}
 
 function isFaceInGuide(mapped) {
   if (!mapped?.box || !mapped.width || !mapped.height) return false;
@@ -66,6 +84,7 @@ function mapDetectionToScreen(det, video, stage) {
 export default function FaceScanOverlay({ users = [], records = [], onRecorded, onClose }) {
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
   const [progress, setProgress] = useState(0);
+  const [successInfo, setSuccessInfo] = useState(null);
   const [fatalError, setFatalError] = useState('');
 
   const stageRef = useRef(null);
@@ -103,6 +122,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     skipUntilRef.current = 0;
     setPhase('starting');
     setProgress(0);
+    setSuccessInfo(null);
     setFatalError('');
 
     const registeredUsers = (usersRef.current || []).filter((u) => (u.faceDescriptors || []).length > 0);
@@ -124,6 +144,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       stableRef.current = 0;
       badRef.current = 0;
       setProgress(0);
+      setSuccessInfo(null);
       setPhase('ready');
     };
 
@@ -153,7 +174,13 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      skipUntilRef.current = Date.now() + COOLDOWN_MS;
+      skipUntilRef.current = Date.now() + FEEDBACK_MS;
+      setSuccessInfo({
+        key: record.id,
+        name: match.name,
+        position: match.position || '',
+        time: formatWibTime(now),
+      });
       setProgress(100);
       setPhase('success');
       scheduleReset();
@@ -179,16 +206,16 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     const tick = async () => {
       if (!runRef.current || cancelled) return;
       if (Date.now() < skipUntilRef.current) {
-        timerRef.current = setTimeout(tick, 150);
+        timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
       }
       const video = videoRef.current;
       if (!video || video.readyState < 2 || video.videoWidth === 0) {
-        timerRef.current = setTimeout(tick, 200);
+        timerRef.current = setTimeout(tick, 160);
         return;
       }
       if (busyRef.current) {
-        timerRef.current = setTimeout(tick, 120);
+        timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
       }
       busyRef.current = true;
@@ -208,7 +235,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
           const sampleCount = samplesRef.current.length;
           const descriptor =
-            sampleCount >= 3 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
+            sampleCount >= 2 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
           const match = identifyBestMatch(descriptor, registeredUsers);
           const currentScore = match ? match.score : 0;
           const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
@@ -247,7 +274,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       } finally {
         busyRef.current = false;
       }
-      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, 110);
+      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, SCAN_TICK_MS);
     };
 
     (async () => {
@@ -282,8 +309,15 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
   }, []);
 
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : phase === 'scanning' ? 'scanning' : 'idle';
-  const ringDone = phase === 'success';
-  const ringColor = ringDone ? '#10B981' : progress > 0 ? '#2563EB' : '#9CA3AF';
+  const failed = phase === 'error';
+  const ringDone = phase === 'success' || failed;
+  const ringColor = phase === 'success'
+    ? '#10B981'
+    : failed
+      ? '#EF4444'
+      : progress > 0
+        ? '#2563EB'
+        : '#9CA3AF';
   const statusText = fatalError
     ? fatalError
     : phase === 'success'
@@ -293,6 +327,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         : phase === 'scanning'
           ? 'Memindai wajah...'
           : 'Posisikan wajah Anda';
+  const showToast = phase === 'success' && !fatalError && successInfo;
 
   return (
     <div className="scan-screen scan-simple">
@@ -303,7 +338,9 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       </div>
 
       <div className="scan-simple-body">
-        <div className="scan-circle-wrap relative flex items-center justify-center p-2.5">
+        <div
+          className={`scan-circle-wrap relative flex items-center justify-center p-2.5${failed && !fatalError ? ' animate-face-shake' : ''}`}
+        >
           <svg
             className="scan-progress-ring absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
             viewBox="0 0 100 100"
@@ -344,9 +381,34 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         </div>
 
         <div className="scan-simple-caption">
-          <p className={`scan-simple-status tone-${tone}`}>{statusText}</p>
+          <p
+            className={`scan-simple-status tone-${tone}${failed && !fatalError ? ' animate-face-shake' : ''}`}
+          >
+            {statusText}
+          </p>
         </div>
       </div>
+
+      {showToast && (
+        <div
+          key={successInfo.key}
+          className="scan-success-toast"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="scan-success-toast-body">
+            <span className="scan-success-toast-icon">
+              <Icon name="check" size={16} />
+            </span>
+            <div className="scan-success-toast-info">
+              <strong>{successInfo.name}</strong>
+              <span>{successInfo.position || 'Karyawan'}</span>
+            </div>
+            <span className="scan-success-toast-time">{successInfo.time}</span>
+          </div>
+          <div className="scan-success-toast-bar" />
+        </div>
+      )}
     </div>
   );
 }

@@ -85,7 +85,7 @@ export function identifyBestMatch(descriptor, users) {
   for (const candidate of users || []) {
     const match = bestMatchForUser(descriptor, candidate.faceDescriptors || []);
     if (match && (!top || match.similarity > top.similarity)) {
-      top = { ...match, username: candidate.username, name: candidate.name };
+      top = { ...match, username: candidate.username, name: candidate.name, position: candidate.position || '' };
     }
   }
   return top;
