@@ -28,7 +28,7 @@ const COOLDOWN_MS = 3500;
 const GUIDE_RX = 0.27;
 const GUIDE_RY = 0.36;
 // Ring progres melingkar di tepi lingkaran kamera.
-const RING_RADIUS = 48;
+const RING_RADIUS = 47;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 function isFaceInGuide(mapped) {
@@ -278,8 +278,8 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Satu sumber warna untuk teks, ring melingkar, dan bar linear agar selalu sinkron:
-  // 0% netral abu-abu, 1-99% biru, 100% hijau emerald.
+  // Warna ring mengikuti gaya uji live admin: abu-abu saat menunggu,
+  // biru saat memindai, hijau emerald saat berhasil.
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : progress > 0 ? 'scanning' : 'idle';
   const statusText = fatalError
     ? fatalError
@@ -290,7 +290,6 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         : phase === 'scanning'
           ? 'Memindai wajah...'
           : 'Posisikan wajah Anda';
-  const percentLabel = `${progress}%`;
 
   return (
     <div className="scan-screen scan-simple">
@@ -319,6 +318,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
             {phase === 'starting' && (
               <div className="scan-simple-loading">
                 <span className="spinner dark" />
+                <span>Menyiapkan kamera...</span>
               </div>
             )}
             {fatalError && (
@@ -338,21 +338,20 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           </div>
         </div>
 
-        <div className="scan-simple-caption">
-          <p className={`scan-simple-status tone-${tone}`}>{statusText}</p>
-          <div className="scan-progress">
-            <div
-              className="scan-progress-track"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress}
-              aria-label="Progres pemindaian wajah"
-            >
-              <div className={`scan-progress-fill tone-${tone}`} style={{ width: `${progress}%` }} />
-            </div>
-            <span className={`scan-progress-value tone-${tone}`}>{percentLabel}</span>
+        <div className={`scan-simple-caption tone-${tone}`}>
+          <div className="scan-direction">
+            <Icon name={tone === 'success' ? 'check' : tone === 'error' ? 'alert' : 'target'} size={15} />
+            <strong>{statusText}</strong>
           </div>
+          {!fatalError && (
+            <p className="scan-direction-sub">
+              {tone === 'success'
+                ? 'Wajah cocok dengan data yang terdaftar.'
+                : tone === 'error'
+                  ? 'Tetap hadapkan wajah lurus ke kamera.'
+                  : `Progres pemindaian ${progress}%`}
+            </p>
+          )}
         </div>
       </div>
     </div>

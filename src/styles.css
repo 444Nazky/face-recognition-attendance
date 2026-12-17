@@ -2811,15 +2811,15 @@ body:has(.m-shell) {
 }
 .scan-ring-wrap {
   position: relative;
-  width: min(78vw, 340px);
+  width: min(74vw, 340px);
   aspect-ratio: 1;
   flex: none;
 }
 .scan-ring {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: -16px;
+  width: calc(100% + 32px);
+  height: calc(100% + 32px);
   transform: rotate(-90deg);
   overflow: visible;
   z-index: 3;
@@ -2827,32 +2827,35 @@ body:has(.m-shell) {
 }
 .scan-ring circle {
   fill: none;
-  stroke-width: 5;
+  stroke-width: 2.2;
   vector-effect: non-scaling-stroke;
 }
 .scan-ring-track {
-  stroke: #e5e7eb;
+  stroke: #e2e8f0;
 }
 .scan-ring-fill {
   stroke: #9ca3af;
   stroke-linecap: round;
-  transition: stroke-dashoffset 300ms ease, stroke 300ms ease;
+  transition: stroke-dashoffset 0.2s linear, stroke 0.2s ease;
 }
 .scan-ring-wrap.tone-scanning .scan-ring-fill {
   stroke: #2563eb;
+  filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.35));
 }
 .scan-ring-wrap.tone-success .scan-ring-fill {
   stroke: #10b981;
+  filter: drop-shadow(0 0 2px rgba(16, 185, 129, 0.45));
 }
 .scan-ring-wrap.tone-error .scan-ring-fill {
   stroke: #ef4444;
+  filter: drop-shadow(0 0 2px rgba(239, 68, 68, 0.4));
 }
 .scan-simple-circle {
   position: absolute;
-  inset: 10px;
-  border-radius: 50%;
+  inset: 0;
+  border-radius: 9999px;
   overflow: hidden;
-  background: #555555;
+  background: #f1f5f9;
 }
 .scan-simple-video {
   position: absolute;
@@ -2867,9 +2870,16 @@ body:has(.m-shell) {
 .scan-simple-loading {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(85, 85, 85, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  font-size: 11px;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.9);
 }
 .scan-simple-fatal {
   position: absolute;
@@ -2899,77 +2909,42 @@ body:has(.m-shell) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   width: 100%;
   max-width: 320px;
 }
-.scan-simple-status {
-  margin: 0;
-  min-height: 27px;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-  text-align: center;
-  color: #9ca3af;
-  transition: color 300ms ease;
-}
-.scan-simple-status.tone-scanning {
-  color: #2563eb;
-}
-.scan-simple-status.tone-success {
-  color: #10b981;
-}
-.scan-simple-status.tone-error {
-  color: #ef4444;
-}
-.scan-progress {
-  width: 100%;
-  max-width: 260px;
+.scan-direction {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  color: #0f172a;
+  font-size: 13px;
+  text-align: center;
 }
-.scan-progress-track {
-  width: 100%;
-  height: 8px;
-  border-radius: 9999px;
-  background: #e5e7eb;
-  overflow: hidden;
-}
-.scan-progress-fill {
-  height: 100%;
-  border-radius: 9999px;
-  background: #9ca3af;
-  transition: width 300ms ease, background-color 300ms ease;
-}
-.scan-progress-fill.tone-scanning {
-  background: #2563eb;
-}
-.scan-progress-fill.tone-success {
-  background: #10b981;
-}
-.scan-progress-fill.tone-error {
-  background: #ef4444;
-}
-.scan-progress-value {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+.scan-direction .ic {
   color: #9ca3af;
-  transition: color 300ms ease;
+  flex: none;
+  transition: color 0.2s ease;
 }
-.scan-progress-value.tone-scanning {
+.scan-simple-caption.tone-scanning .scan-direction .ic {
   color: #2563eb;
 }
-.scan-progress-value.tone-success {
+.scan-simple-caption.tone-success .scan-direction .ic {
   color: #10b981;
 }
-.scan-progress-value.tone-error {
+.scan-simple-caption.tone-error .scan-direction .ic {
   color: #ef4444;
+}
+.scan-direction strong {
+  font-weight: 600;
+}
+.scan-direction-sub {
+  margin: 0;
+  max-width: 300px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #475569;
 }
 @media (max-height: 640px) {
   .scan-simple-body {
@@ -2977,7 +2952,7 @@ body:has(.m-shell) {
     padding-bottom: 1vh;
   }
   .scan-ring-wrap {
-    width: min(64vw, 264px);
+    width: min(62vw, 264px);
   }
 }
 
