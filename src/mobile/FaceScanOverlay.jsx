@@ -28,7 +28,7 @@ const COOLDOWN_MS = 3500;
 const GUIDE_RX = 0.27;
 const GUIDE_RY = 0.36;
 // Ring progres melingkar di tepi lingkaran kamera.
-const RING_RADIUS = 47;
+const RING_RADIUS = 48;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 function isFaceInGuide(mapped) {
