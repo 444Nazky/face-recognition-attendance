@@ -56,16 +56,19 @@ function mapDetectionToScreen(det, video, stage) {
   const x2 = mapX(b.x);
   const y1 = mapY(b.y);
   const y2 = mapY(b.y + b.height);
+  const points = (det.landmarks?.positions || []).map((p) => ({ x: mapX(p.x), y: mapY(p.y) }));
   return {
     width: rect.width,
     height: rect.height,
     box: { x: x1, y: y1, w: Math.max(1, x2 - x1), h: Math.max(1, y2 - y1) },
+    points,
   };
 }
 
 export default function FaceScanOverlay({ users = [], records = [], onRecorded, onClose }) {
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
   const [progress, setProgress] = useState(0);
+  const [mesh, setMesh] = useState(null);
   const [fatalError, setFatalError] = useState('');
 
   const stageRef = useRef(null);
@@ -78,6 +81,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
   const stableRef = useRef(0);
   const badRef = useRef(0);
   const samplesRef = useRef([]);
+  const scoresRef = useRef([]);
   const skipUntilRef = useRef(0);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
@@ -100,7 +104,9 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     stableRef.current = 0;
     badRef.current = 0;
     samplesRef.current = [];
+    scoresRef.current = [];
     skipUntilRef.current = 0;
+    setMesh(null);
     setPhase('starting');
     setProgress(0);
     setFatalError('');
@@ -121,8 +127,10 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     const resetToReady = () => {
       if (cancelled) return;
       samplesRef.current = [];
+      scoresRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
+      setMesh(null);
       setProgress(0);
       setPhase('ready');
     };
@@ -195,8 +203,10 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         const det = await detectFace(video);
         if (!runRef.current || cancelled) return;
         const mapped = det ? mapDetectionToScreen(det, video, stageRef.current) : null;
+        setMesh(mapped);
         if (det && !isFaceInGuide(mapped)) {
           samplesRef.current = [];
+          scoresRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
           setProgress(0);
@@ -223,9 +233,11 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
             badRef.current += 1;
           }
 
-          const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
-          const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
-          setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
+          // Progres ring mengikuti rata-rata skor kecocokan terbaru, sama seperti uji live admin.
+          const recent = [...scoresRef.current.slice(-4), currentScore];
+          scoresRef.current = recent;
+          const avgScore = Math.round(recent.reduce((a, b) => a + b, 0) / recent.length);
+          setProgress(Math.min(99, avgScore));
 
           if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
             triggerSuccess(match);
@@ -234,6 +246,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           }
         } else {
           samplesRef.current = [];
+          scoresRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
           setProgress(0);
@@ -325,6 +338,20 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
               <div className="scan-simple-fatal">
                 <Icon name="alert" size={34} />
               </div>
+            )}
+            {mesh && (
+              <svg
+                className="scan-mesh-layer"
+                viewBox={`0 0 ${mesh.width} ${mesh.height}`}
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <g className={`scan-mesh${phase === 'scanning' ? ' is-capturing' : ''}`}>
+                  {mesh.points.map((p, idx) => (
+                    <circle key={idx} className="scan-mesh-dot" cx={p.x} cy={p.y} r="1.7" />
+                  ))}
+                </g>
+              </svg>
             )}
             <svg className="scan-simple-oval" viewBox="0 0 248 248" preserveAspectRatio="none" aria-hidden="true">
               <ellipse
