@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import Icon from '../../components/Icon.jsx';
 
 function initials(name = '') {
@@ -6,7 +7,22 @@ function initials(name = '') {
 
 const AV_COLORS = ['', 'green', 'amber', 'purple', 'teal', 'pink'];
 
-export default function EmployeesPage({ users, stats, loading, search, onSearch, onFace, onEdit, onDelete }) {
+export default function EmployeesPage({ users, allUsers = [], stats, loading, search, onSearch, onFace, onEdit, onDelete }) {
+  // Tabel departemen dikelompokkan langsung dari data karyawan (bukan data dummy).
+  const departments = useMemo(() => {
+    const map = new Map();
+    for (const u of allUsers) {
+      const raw = String(u.department || '').trim();
+      // Gabungkan variasi spasi/kapitalisasi ("IT ", "it") ke satu baris.
+      const key = raw.toLowerCase();
+      const row = map.get(key) || { key, name: raw || 'Tanpa departemen', total: 0, withFace: 0 };
+      row.total += 1;
+      if (u.hasFace) row.withFace += 1;
+      map.set(key, row);
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  }, [allUsers]);
+
   return (
     <>
       <div className="kpi-grid cols-2">
@@ -67,6 +83,55 @@ export default function EmployeesPage({ users, stats, loading, search, onSearch,
                         <button type="button" className="btn sm ghost" onClick={() => onEdit(u)} title="Edit karyawan" aria-label="Edit karyawan"><Icon name="edit" size={13} /></button>
                         <button type="button" className="btn sm danger" onClick={() => onDelete(u)} title="Hapus karyawan" aria-label="Hapus karyawan"><Icon name="trash" size={13} /></button>
                       </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="card-head card-pad-b">
+          <div>
+            <h3>Departemen</h3>
+            <p>{departments.length} departemen · dikelompokkan dari data karyawan</p>
+          </div>
+          <span className="badge leave">{departments.length} departemen</span>
+        </div>
+        <div className="table-wrap">
+          {departments.length === 0 ? (
+            <div className="table-empty">
+              {loading ? (<><span className="spinner dark" /><span>Memuat data...</span></>) : (<><Icon name="grid" size={26} /><strong>Belum ada departemen</strong><span>Isi kolom Departemen saat menambah atau mengubah karyawan.</span></>)}
+            </div>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Departemen</th>
+                  <th>Karyawan</th>
+                  <th>Wajah terdaftar</th>
+                  <th style={{ textAlign: 'right' }}>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {departments.map((d) => (
+                  <tr key={d.key}>
+                    <td><strong>{d.name}</strong></td>
+                    <td className="num">{d.total}</td>
+                    <td>
+                      <span className={`badge ${d.withFace ? 'ok' : 'leave'}`}>
+                        {d.withFace}/{d.total}
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      {d.key !== '' && (
+                        <button type="button" className="btn sm ghost" onClick={() => onSearch(d.name)} title={`Lihat karyawan ${d.name}`}>
+                          <Icon name="search" size={13} />
+                          Lihat
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
