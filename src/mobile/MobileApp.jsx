@@ -690,34 +690,15 @@ export default function MobileApp() {
     }
   }
 
+  // Tidak ada pengiriman otomatis: absensi hanya disimpan lokal dan baru
+  // diunggah saat tombol Sinkronisasi di halaman Setting ditekan.
   async function handleRecorded(record) {
     setRecords((prev) => {
       const next = [...prev, record];
       saveAttendance(next);
       return next;
     });
-    try {
-      await api.postAttendance(endpoint, {
-        username: record.username,
-        type: record.type,
-        date: record.date,
-        timestamp: record.timestamp,
-        matchScore: record.matchScore,
-        photo: record.photo || '',
-        lat: record.lat,
-        lng: record.lng,
-        accuracy: record.accuracy,
-        geofence: record.geofence || '',
-      });
-      setRecords((prev) => {
-        const next = prev.map((r) => (r.id === record.id ? { ...r, pending: false, photo: '' } : r));
-        saveAttendance(next);
-        return next;
-      });
-      return { synced: true };
-    } catch {
-      return { synced: false };
-    }
+    return { synced: false };
   }
 
   if (scanOpen) {
