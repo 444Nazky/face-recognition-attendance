@@ -49,6 +49,24 @@ function formatWibTime(date) {
   }
 }
 
+// Jam singkat (HH:MM WIB) untuk pesan penolakan absen.
+function formatWibClock(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '--:--';
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
+  } catch {
+    const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(wib.getUTCHours())}:${pad(wib.getUTCMinutes())}`;
+  }
+}
+
 function isFaceInGuide(mapped) {
   if (!mapped?.box || !mapped.width || !mapped.height) return false;
   const cx = mapped.box.x + mapped.box.w / 2;
@@ -81,10 +99,17 @@ function mapDetectionToScreen(det, video, stage) {
   };
 }
 
-export default function FaceScanOverlay({ users = [], records = [], onRecorded, onClose }) {
+export default function FaceScanOverlay({
+  users = [],
+  records = [],
+  onRecorded,
+  onClose,
+  requestedType = 'in',
+}) {
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
   const [progress, setProgress] = useState(0);
   const [toastInfo, setToastInfo] = useState(null);
+  const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
 
   const stageRef = useRef(null);
@@ -145,6 +170,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       badRef.current = 0;
       setProgress(0);
       setToastInfo(null);
+      setErrorText('');
       setPhase('ready');
     };
 
@@ -194,17 +220,18 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       }
     };
 
-    const triggerError = () => {
+    const triggerError = (message = 'Wajah tidak dikenal', subtitle = 'Coba lagi dengan pencahayaan cukup') => {
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setProgress(0);
+      setErrorText(message);
       setToastInfo({
         key: `error-${Date.now()}`,
         type: 'error',
-        title: 'Wajah tidak dikenal',
-        subtitle: 'Coba lagi dengan pencahayaan cukup',
+        title: message,
+        subtitle,
         time: formatWibTime(new Date()),
       });
       setPhase('error');
@@ -266,7 +293,23 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
 
           if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
-            triggerSuccess(match);
+            // Validasi per wajah: tipe absen harus sesuai status hari ini.
+            const state = getDailyState(match.username, recordsRef.current, todayStr());
+            if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
+              triggerError(
+                `Anda sudah absen masuk jam ${formatWibClock(state.inRec.timestamp)} WIB`,
+                'Silakan absen pulang.',
+              );
+            } else if (requestedType === 'out' && state.nextType === 'in') {
+              triggerError(
+                state.outRec
+                  ? `Anda sudah absen pulang jam ${formatWibClock(state.outRec.timestamp)} WIB`
+                  : 'Anda belum absen masuk hari ini',
+                state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
+              );
+            } else {
+              triggerSuccess(match);
+            }
           } else if (fullWindow && badRef.current >= SCAN_MISMATCH_LIMIT) {
             triggerError();
           }
@@ -331,7 +374,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     : phase === 'success'
       ? 'Verifikasi berhasil'
       : phase === 'error'
-        ? 'Wajah tidak dikenali'
+        ? errorText || 'Wajah tidak dikenali'
         : phase === 'scanning'
           ? 'Memindai wajah...'
           : 'Posisikan wajah Anda';
@@ -410,7 +453,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
             </span>
             <div className="scan-toast-info">
               <strong>{toastInfo.title}</strong>
-              <span>{toastInfo.subtitle}</span>
+              {toastInfo.subtitle && <span>{toastInfo.subtitle}</span>}
             </div>
             <span className="scan-toast-time">{toastInfo.time}</span>
           </div>

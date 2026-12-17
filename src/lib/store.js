@@ -99,16 +99,6 @@ export function todayStr(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-// Tipe absen berikutnya untuk seluruh perangkat (tahap uji satu pengguna):
-// masuk -> pulang -> masuk -> ... dan kembali ke "masuk" saat tanggal berganti.
-export function getNextAttendanceType(records, today = todayStr()) {
-  const todayRecs = (records || [])
-    .filter((r) => r.date === today)
-    .sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
-  const last = todayRecs.length ? todayRecs[todayRecs.length - 1] : null;
-  return last && last.type === 'in' ? 'out' : 'in';
-}
-
 // Status tombol harian: masuk/pulang bergantian tanpa batas selama tahap demo,
 // dan otomatis kembali ke "masuk" saat tanggal berganti.
 export function getDailyState(username, records, today = todayStr()) {

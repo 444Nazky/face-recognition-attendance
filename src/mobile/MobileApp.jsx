@@ -7,7 +7,6 @@ import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
   getAttendance,
   getEndpoint,
-  getNextAttendanceType,
   getServerName,
   getSyncData,
   normalizeEndpoint,
@@ -51,13 +50,9 @@ function initials(name = '') {
 }
 
 /* ---------------- Home ---------------- */
-function HomePage({ syncData, records, clockMs, online, theme, onToggleTheme, onScan }) {
+function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
   const users = syncData.users || [];
   const withFace = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
-  // Mode uji: absen bergantian masuk -> pulang -> masuk tanpa batas.
-  const nextType = getNextAttendanceType(records);
-  const canIn = nextType === 'in';
-  const canOut = nextType === 'out';
 
   return (
     <div className="m-page home-page">
@@ -105,18 +100,15 @@ function HomePage({ syncData, records, clockMs, online, theme, onToggleTheme, on
       <div className="grow" />
 
       <div className="cta-wrap cta-split">
-        <button className={`btn big${canIn ? ' primary' : ''}`} disabled={!canIn} onClick={onScan}>
+        <button className="btn primary big" onClick={() => onScan('in')}>
           <Icon name="check" size={19} />
           Absen Masuk
         </button>
-        <button className={`btn big${canOut ? ' primary' : ''}`} disabled={!canOut} onClick={onScan}>
+        <button className="btn primary big" onClick={() => onScan('out')}>
           <Icon name="logout" size={19} />
           Absen Pulang
         </button>
       </div>
-      <p className="cta-hint">
-        {canIn ? 'Silakan absen masuk terlebih dahulu.' : 'Anda sudah absen masuk, silakan absen pulang.'}
-      </p>
     </div>
   );
 }
@@ -470,6 +462,7 @@ export default function MobileApp() {
   const [syncRun, setSyncRun] = useState(null);
   const [online, setOnline] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [scanMode, setScanMode] = useState('in');
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
   const toastTimer = useRef(null);
@@ -714,6 +707,7 @@ export default function MobileApp() {
         records={records}
         onRecorded={handleRecorded}
         onClose={() => setScanOpen(false)}
+        requestedType={scanMode}
       />
     );
   }
@@ -731,7 +725,10 @@ export default function MobileApp() {
             online={online}
             theme={theme}
             onToggleTheme={toggleTheme}
-            onScan={() => setScanOpen(true)}
+            onScan={(type) => {
+              setScanMode(type === 'out' ? 'out' : 'in');
+              setScanOpen(true);
+            }}
           />
         )}
 
