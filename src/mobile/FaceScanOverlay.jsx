@@ -278,7 +278,9 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const visualState = phase;
+  // Satu sumber warna untuk teks, ring melingkar, dan bar linear agar selalu sinkron:
+  // 0% netral abu-abu, 1-99% biru, 100% hijau emerald.
+  const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : progress > 0 ? 'scanning' : 'idle';
   const statusText = fatalError
     ? fatalError
     : phase === 'success'
@@ -287,9 +289,8 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         ? 'Wajah tidak dikenali'
         : phase === 'scanning'
           ? 'Memindai wajah...'
-          : phase === 'ready'
-            ? 'Posisikan wajah Anda'
-            : 'Menyiapkan kamera...';
+          : 'Posisikan wajah Anda';
+  const percentLabel = `${progress}%`;
 
   return (
     <div className="scan-screen scan-simple">
@@ -300,7 +301,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       </div>
 
       <div className="scan-simple-body">
-        <div className={`scan-ring-wrap state-${visualState}`}>
+        <div className={`scan-ring-wrap tone-${tone}`}>
           <svg className="scan-ring" viewBox="0 0 100 100" aria-hidden="true">
             <circle className="scan-ring-track" cx="50" cy="50" r={RING_RADIUS} />
             <circle
@@ -338,7 +339,20 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         </div>
 
         <div className="scan-simple-caption">
-          <p className={`scan-simple-status state-${visualState}`}>{statusText}</p>
+          <p className={`scan-simple-status tone-${tone}`}>{statusText}</p>
+          <div className="scan-progress">
+            <div
+              className="scan-progress-track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+              aria-label="Progres pemindaian wajah"
+            >
+              <div className={`scan-progress-fill tone-${tone}`} style={{ width: `${progress}%` }} />
+            </div>
+            <span className={`scan-progress-value tone-${tone}`}>{percentLabel}</span>
+          </div>
         </div>
       </div>
     </div>
