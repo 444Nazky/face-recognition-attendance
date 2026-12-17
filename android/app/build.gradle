@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.karyamas.absensi"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 21
-        versionName "0.1.20"
+        versionCode 22
+        versionName "0.1.21"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
