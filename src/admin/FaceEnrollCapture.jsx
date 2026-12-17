@@ -17,6 +17,7 @@ import {
   trainFaceDescriptors,
 } from '../lib/face.js';
 import { LivenessSession, SPOOF_WARNING_TEXT } from '../lib/liveness.js';
+import { loadAntiSpoofModel, predictAntiSpoof } from '../lib/antispoof.js';
 import './enroll.css';
 
 // Liveness aktif (tantangan acak: lurus, kiri, kanan, kedip, buka mulut) wajib
@@ -99,6 +100,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
   const settleRef = useRef(0);
   const captureSessionRef = useRef(null);
   const testSessionRef = useRef(null);
+  const lastAntiRef = useRef(0);
   if (!captureSessionRef.current) captureSessionRef.current = new LivenessSession({ autoRestart: false });
   if (!testSessionRef.current) testSessionRef.current = new LivenessSession({ autoRestart: true });
 
@@ -123,6 +125,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     avatarRef.current = '';
     phaseRef.current = 'starting';
     settleRef.current = 0;
+    lastAntiRef.current = 0;
     captureSessionRef.current.startFresh();
     testSessionRef.current.startFresh();
     setCount(0);
@@ -165,6 +168,18 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
           const recOn = recordingRef.current;
           const collected = descriptorsRef.current.length;
           const now = Date.now();
+          let antiSpoof = null;
+          if ((currentPhase === 'capture' && recOn) || currentPhase === 'test') {
+            if (now - lastAntiRef.current >= 250) {
+              lastAntiRef.current = now;
+              try {
+                antiSpoof = await predictAntiSpoof(video, rawBox);
+              } catch (err) {
+                console.warn('antispoof error', err);
+              }
+              if (!runRef.current || cancelled) return;
+            }
+          }
 
           if (currentPhase === 'capture') {
             setQualityOk(ready);
@@ -174,6 +189,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                 video,
                 box: rawBox,
                 now,
+                antiSpoof,
               });
               setLivenessStep(lv.step);
               if (lv.blocked || lv.spoof) {
@@ -196,6 +212,10 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                   setStatus(
                     `Verifikasi liveness ${lv.step.index + 1}/${lv.step.total}: ${lv.step.label}`
                   );
+                } else if (!lv.livenessOk) {
+                  settleRef.current = 0;
+                  setMesh(mapped);
+                  setStatus('Memeriksa keaslian wajah...');
                 } else if (!quality.ok) {
                   settleRef.current = 0;
                   setMesh(mapped);
@@ -257,6 +277,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
               video,
               box: rawBox,
               now,
+              antiSpoof,
             });
             setLivenessStep(lv.step);
             if (lv.blocked || lv.spoof) {
@@ -274,6 +295,13 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
               setMesh(mapped);
               clearWarning();
               setStatus(`Verifikasi liveness ${lv.step.index + 1}/${lv.step.total}: ${lv.step.label}`);
+            } else if (!lv.livenessOk) {
+              scoresRef.current = [];
+              setTestScore(0);
+              setQualityOk(false);
+              setMesh(mapped);
+              clearWarning();
+              setStatus('Memeriksa keaslian wajah...');
             } else {
               clearWarning();
               const pose = checkHeadPose(det, 'front');
@@ -341,7 +369,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
 
     (async () => {
       try {
-        await loadFaceModels();
+        await Promise.all([loadFaceModels(), loadAntiSpoofModel()]);
         if (cancelled) return;
         setStatus('Membuka kamera depan...');
         const stream = await openCamera(videoRef.current, 'user');
@@ -410,6 +438,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     scoresRef.current = [];
     setTestScore(0);
     settleRef.current = 0;
+    lastAntiRef.current = 0;
     captureSessionRef.current.startFresh();
     clearWarning();
     setLivenessStep(null);

@@ -17,6 +17,7 @@ import {
 import { getDailyState, todayStr } from '../lib/store.js';
 import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.js';
 import { LivenessSession, SPOOF_WARNING_TEXT } from '../lib/liveness.js';
+import { loadAntiSpoofModel, predictAntiSpoof } from '../lib/antispoof.js';
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
 // bingkai supaya descriptor cukup stabil.
@@ -252,8 +253,8 @@ export default function FaceScanOverlay({
         timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
       }
-      const video = videoRef.current;
-      if (!video || video.readyState < 2 || video.videoWidth === 0) {
+              const video = videoRef.current;
+        if (!video || video.readyState < 2 || video.videoWidth === 0) {
         timerRef.current = setTimeout(tick, 160);
         return;
       }
@@ -266,11 +267,19 @@ export default function FaceScanOverlay({
         const det = await detectFace(video, { inputSize: 256 });
         if (!runRef.current || cancelled) return;
         if (det) {
+          let antiSpoof = null;
+          try {
+            antiSpoof = await predictAntiSpoof(video, det.detection?.box);
+          } catch (err) {
+            console.warn('antispoof error', err);
+          }
+          if (!runRef.current || cancelled) return;
           const lv = liveness.evaluate({
             detection: det,
             video,
             box: det.detection?.box,
             now: Date.now(),
+            antiSpoof,
           });
           if (lv.blocked || lv.spoof) {
             samplesRef.current = [];
@@ -409,7 +418,7 @@ export default function FaceScanOverlay({
         streamRef.current = stream;
         setCameraOn(true);
         setPhase('ready');
-        await loadFaceModels();
+        await Promise.all([loadFaceModels(), loadAntiSpoofModel()]);
         if (cancelled) return;
         runRef.current = true;
         tick();

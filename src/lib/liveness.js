@@ -5,6 +5,13 @@
 export const SPOOF_WARNING_TEXT =
   'Wajah tidak asli terdeteksi. Gunakan wajah asli secara langsung, bukan foto atau layar.';
 
+// Ambang model CNN anti-spoofing (probabilitas kelas live).
+const MODEL_REAL_MIN = 0.55;
+const MODEL_FAKE_MAX = 0.45;
+const MODEL_STRONG_FAKE = 0.2;
+const MODEL_FRESH_MS = 1500;
+const MODEL_FAKE_STREAK = 2;
+
 export const LIVENESS_ACTIONS = [
   { key: 'front', label: 'Hadap lurus ke kamera', guide: 'Hadap lurus ke kamera' },
   { key: 'left', label: 'Tolehkan wajah ke kiri', guide: 'Tolehkan wajah ke kiri' },
@@ -297,6 +304,8 @@ export class LivenessSession {
     this.restartRequired = false;
     this.restartAt = 0;
     this.cleanFrames = 0;
+    this.modelResult = null;
+    this.modelFakeStreak = 0;
     this.prevGray = null;
     this.prevShape = null;
     this.motionWindow = [];
@@ -334,6 +343,7 @@ export class LivenessSession {
     this.artifactStreak = 0;
     this.lastReason = '';
     this.passiveFrames = 0;
+    this.modelFakeStreak = 0;
     this._newChallenge();
   }
 
@@ -397,7 +407,7 @@ export class LivenessSession {
     });
   }
 
-  evaluate({ detection, video, box, now = Date.now() } = {}) {
+  evaluate({ detection, video, box, now = Date.now(), antiSpoof = null } = {}) {
     const total = this.challenge.length;
     if (this.restartRequired) {
       if (this.autoRestart && now - this.restartAt >= RESTART_BLOCK_MS) {
@@ -436,6 +446,18 @@ export class LivenessSession {
 
     const artifacts = analyzeArtifacts(video, box, this.prevGray);
     if (artifacts) this.prevGray = artifacts.gray;
+
+    if (antiSpoof && typeof antiSpoof.real === 'number') {
+      this.modelResult = { real: antiSpoof.real, at: now };
+      if (antiSpoof.real < MODEL_FAKE_MAX) this.modelFakeStreak += 1;
+      else if (antiSpoof.real >= MODEL_REAL_MIN) this.modelFakeStreak = 0;
+    }
+    const modelFresh = Boolean(this.modelResult && now - this.modelResult.at <= MODEL_FRESH_MS);
+    const modelLive = Boolean(modelFresh && this.modelResult.real >= MODEL_REAL_MIN);
+    const modelSpoof =
+      modelFresh &&
+      (this.modelResult.real < MODEL_STRONG_FAKE ||
+        (this.modelResult.real < MODEL_FAKE_MAX && this.modelFakeStreak >= MODEL_FAKE_STREAK));
 
     let shapeMotion = 0;
     if (this.prevShape && this.prevShape.length === geometry.shape.length) {
@@ -488,6 +510,7 @@ export class LivenessSession {
 
     let spoofReason = '';
     if (this.frozenStreak >= FROZEN_STREAK_LIMIT) spoofReason = 'frozen';
+    else if (modelSpoof) spoofReason = 'model';
     else if (this.artifactStreak >= ARTIFACT_STREAK_LIMIT) spoofReason = 'artifact';
     else if (parallaxFlat) spoofReason = 'flat';
     else if (staticSpoof) spoofReason = 'static';
@@ -532,7 +555,10 @@ export class LivenessSession {
     if (this.passive) this.passiveFrames += 1;
     const step = this._stepInfo();
     const livenessOk =
-      this.completed && now >= this.spoofUntil && (!this.passive || this.passiveFrames >= 2);
+      this.completed &&
+      now >= this.spoofUntil &&
+      modelLive &&
+      (!this.passive || this.passiveFrames >= 2);
     return {
       ok: livenessOk,
       livenessOk,

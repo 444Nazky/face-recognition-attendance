@@ -20,6 +20,7 @@ import { saveLocations } from '../lib/office.js';
 import { setGeofenceEnabled, verifyGeofence } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
+import { loadAntiSpoofModel } from '../lib/antispoof.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -474,6 +475,11 @@ export default function MobileApp() {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  // Muat model anti-spoofing di awal agar scan pertama tetap cepat.
+  useEffect(() => {
+    loadAntiSpoofModel().catch(() => {});
+  }, []);
 
   function toggleTheme() {
     setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark'));
