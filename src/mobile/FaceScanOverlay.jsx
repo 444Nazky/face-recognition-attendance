@@ -58,6 +58,16 @@ function isFaceInGuide(mapped) {
   return nx * nx + ny * ny <= 1;
 }
 
+// Eye Aspect Ratio untuk mendeteksi kedipan mata (anti-spoofing liveness).
+function eyeAspectRatio(points) {
+  if (!points || points.length < 6) return null;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const horizontal = 2 * dist(points[0], points[3]);
+  if (!horizontal) return null;
+  const vertical = dist(points[1], points[5]) + dist(points[2], points[4]);
+  return vertical / horizontal;
+}
+
 function mapDetectionToScreen(det, video, stage) {
   if (!det?.detection?.box || !video || !stage) return null;
   const rect = stage.getBoundingClientRect();
@@ -87,9 +97,11 @@ export default function FaceScanOverlay({
   onRecorded,
   onClose,
   requestedType = 'in',
+  geofence = null,
 }) {
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
   const [progress, setProgress] = useState(0);
+  const [livenessHint, setLivenessHint] = useState(false);
   const [toastInfo, setToastInfo] = useState(null);
   const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
@@ -105,6 +117,9 @@ export default function FaceScanOverlay({
   const badRef = useRef(0);
   const samplesRef = useRef([]);
   const skipUntilRef = useRef(0);
+  const eyesClosedRef = useRef(false);
+  const livenessRef = useRef(false);
+  const matchSinceRef = useRef(0);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
   usersRef.current = users;
@@ -127,8 +142,12 @@ export default function FaceScanOverlay({
     badRef.current = 0;
     samplesRef.current = [];
     skipUntilRef.current = 0;
+    eyesClosedRef.current = false;
+    livenessRef.current = false;
+    matchSinceRef.current = 0;
     setPhase('starting');
     setProgress(0);
+    setLivenessHint(false);
     setToastInfo(null);
     setFatalError('');
 
@@ -150,7 +169,11 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
+      eyesClosedRef.current = false;
+      livenessRef.current = false;
+      matchSinceRef.current = 0;
       setProgress(0);
+      setLivenessHint(false);
       setToastInfo(null);
       setErrorText('');
       setPhase('ready');
@@ -176,13 +199,21 @@ export default function FaceScanOverlay({
         matchScore: match.score,
         distance: Number(match.distance.toFixed(3)),
         photo: snapshot || '',
+        lat: geofence?.lat ?? null,
+        lng: geofence?.lng ?? null,
+        accuracy: geofence?.accuracy ?? null,
+        geofence: geofence?.locationName || '',
         pending: true,
       };
 
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
+      eyesClosedRef.current = false;
+      livenessRef.current = false;
+      matchSinceRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
+      setLivenessHint(false);
       setToastInfo({
         key: record.id,
         type: 'success',
@@ -206,8 +237,12 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
+      eyesClosedRef.current = false;
+      livenessRef.current = false;
+      matchSinceRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setProgress(0);
+      setLivenessHint(false);
       setErrorText(message);
       setToastInfo({
         key: `error-${Date.now()}`,
@@ -244,10 +279,27 @@ export default function FaceScanOverlay({
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
+          matchSinceRef.current = 0;
+          setLivenessHint(false);
           setProgress(0);
           setPhase('ready');
         } else if (det) {
           setPhase('scanning');
+
+          // Liveness: wajah asli harus berkedip. Foto/cetakan statis tidak lolos.
+          const earLeft = eyeAspectRatio(det.landmarks?.getLeftEye());
+          const earRight = eyeAspectRatio(det.landmarks?.getRightEye());
+          const ear = earLeft != null && earRight != null ? (earLeft + earRight) / 2 : earLeft ?? earRight;
+          if (ear != null) {
+            if (ear < 0.18) {
+              eyesClosedRef.current = true;
+            } else if (eyesClosedRef.current && ear > 0.24) {
+              eyesClosedRef.current = false;
+              livenessRef.current = true;
+              setLivenessHint(false);
+            }
+          }
+
           samplesRef.current.push(Array.from(det.descriptor));
           if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
           const sampleCount = samplesRef.current.length;
@@ -274,7 +326,14 @@ export default function FaceScanOverlay({
           const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
           setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
 
-          if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
+          if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && !livenessRef.current) {
+            // Wajah cocok tetapi belum ada kedipan: minta liveness, jangan catat dulu.
+            if (!matchSinceRef.current) matchSinceRef.current = Date.now();
+            setLivenessHint(true);
+            if (Date.now() - matchSinceRef.current > 10000) {
+              triggerError('Verifikasi liveness gagal', 'Kedipkan mata saat wajah dipindai.');
+            }
+          } else if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
             // Validasi per wajah: tipe absen harus sesuai status hari ini.
             const state = getDailyState(match.username, recordsRef.current, todayStr());
             if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
@@ -299,6 +358,8 @@ export default function FaceScanOverlay({
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
+          matchSinceRef.current = 0;
+          setLivenessHint(false);
           setProgress(0);
           setPhase('ready');
         }
@@ -358,7 +419,9 @@ export default function FaceScanOverlay({
       : phase === 'error'
         ? errorText || 'Wajah tidak dikenali'
         : phase === 'scanning'
-          ? 'Memindai wajah...'
+          ? livenessHint
+            ? 'Kedipkan mata untuk verifikasi...'
+            : 'Memindai wajah...'
           : 'Posisikan wajah Anda';
   const showToast = (phase === 'success' || phase === 'error') && !fatalError && toastInfo;
 
