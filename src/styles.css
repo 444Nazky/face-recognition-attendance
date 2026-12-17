@@ -633,7 +633,8 @@ body:has(.m-shell) {
 .toast {
   position: fixed;
   left: 50%;
-  top: 18px;
+  top: auto;
+  bottom: calc(92px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: min(370px, calc(100vw - 32px));
   background: #1c2a42;
@@ -643,9 +644,21 @@ body:has(.m-shell) {
   border-radius: 12px;
   font-size: 12px;
   line-height: 1.45;
-  text-align: center;
+  text-align: left;
   z-index: 300;
+  pointer-events: none;
   box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.6);
+  animation: toastInBottom 200ms ease-out both;
+}
+@keyframes toastInBottom {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 .toast.success {
   background: #047857;
