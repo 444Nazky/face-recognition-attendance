@@ -2,12 +2,13 @@
 // Semua perhitungan memakai landmark 68 titik dan crop video kecil (64x64)
 // sehingga ringan berjalan real-time di WebView.
 
+import { ANTISPOOF_FAKE_THRESHOLD } from './antispoof.js';
+
 export const SPOOF_WARNING_TEXT =
   'Wajah tidak asli terdeteksi. Gunakan wajah asli secara langsung, bukan foto atau layar.';
 
 // Ambang model CNN anti-spoofing (probabilitas kelas live).
-const MODEL_REAL_MIN = 0.55;
-const MODEL_FAKE_MAX = 0.45;
+const MODEL_FAKE_MAX = ANTISPOOF_FAKE_THRESHOLD;
 const MODEL_STRONG_FAKE = 0.2;
 const MODEL_FRESH_MS = 1500;
 const MODEL_FAKE_STREAK = 2;
@@ -323,6 +324,7 @@ export class LivenessSession {
     this.baseYaw = null;
     this.baseNoseRel = null;
     this.parallaxRatios = [];
+    this.modelFakeStreak = 0;
   }
 
   startFresh() {
@@ -441,15 +443,17 @@ export class LivenessSession {
 
     if (antiSpoof && typeof antiSpoof.real === 'number') {
       this.modelResult = { real: antiSpoof.real, at: now };
-      if (antiSpoof.real < MODEL_FAKE_MAX) this.modelFakeStreak += 1;
-      else if (antiSpoof.real >= MODEL_REAL_MIN) this.modelFakeStreak = 0;
+      this.modelFakeStreak = antiSpoof.real < MODEL_FAKE_MAX ? this.modelFakeStreak + 1 : 0;
     }
     const modelFresh = Boolean(this.modelResult && now - this.modelResult.at <= MODEL_FRESH_MS);
-    const modelLive = Boolean(modelFresh && this.modelResult.real >= MODEL_REAL_MIN);
     const modelSpoof =
       modelFresh &&
       (this.modelResult.real < MODEL_STRONG_FAKE ||
         (this.modelResult.real < MODEL_FAKE_MAX && this.modelFakeStreak >= MODEL_FAKE_STREAK));
+    // Terima wajah asli sejak ambang bawah agar skor di zona abu-abu tidak membuat scan macet.
+    const modelLive = Boolean(
+      modelFresh && !modelSpoof && this.modelResult.real >= MODEL_FAKE_MAX
+    );
 
     let shapeMotion = 0;
     if (this.prevShape && this.prevShape.length === geometry.shape.length) {
@@ -504,7 +508,7 @@ export class LivenessSession {
     if (this.frozenStreak >= FROZEN_STREAK_LIMIT) spoofReason = 'frozen';
     else if (modelSpoof) spoofReason = 'model';
     else if (this.artifactStreak >= ARTIFACT_STREAK_LIMIT) spoofReason = 'artifact';
-    else if (parallaxFlat) spoofReason = 'flat';
+    else if (!this.passive && parallaxFlat) spoofReason = 'flat';
     else if (staticSpoof) spoofReason = 'static';
 
     if (spoofReason) {
@@ -548,7 +552,7 @@ export class LivenessSession {
       this.completed &&
       now >= this.spoofUntil &&
       modelLive &&
-      (!this.passive || this.passiveFrames >= 2);
+      (!this.passive || this.passiveFrames >= 1);
     return {
       ok: livenessOk,
       livenessOk,

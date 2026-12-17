@@ -23,15 +23,17 @@ import { loadAntiSpoofModel, predictAntiSpoof } from '../lib/antispoof.js';
 // bingkai supaya descriptor cukup stabil.
 const SCAN_SAMPLE_WINDOW = 2;
 const SCAN_STABLE_FRAMES = 1;
-const SCAN_MISMATCH_LIMIT = 6;
 // Feedback sukses/gagal tampil 2,5 detik lalu kamera kembali ke kondisi siap.
 const FEEDBACK_MS = 2500;
 // Jeda antar siklus deteksi singkat agar wajah dikenal selesai di bawah 1 detik.
-const SCAN_TICK_MS = 30;
+const SCAN_TICK_MS = 16;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
-// Wajah tidak dikenal harus dilaporkan maksimal 2 detik (termasuk pemanasan cek pasif).
-const UNKNOWN_FACE_TIMEOUT_MS = 1800;
+// Wajah tidak dikenal harus dilaporkan maksimal 4 detik (termasuk pemanasan liveness).
+const UNKNOWN_FACE_TIMEOUT_MS = 3500;
+// Anti-spoofing cukup dijalankan berkala; hasil terakhir tetap segar untuk liveness.
+const ANTISPOOF_INTERVAL_MS = 250;
+const ANTISPOOF_MAX_FAILURES = 3;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
@@ -96,6 +98,13 @@ export default function FaceScanOverlay({
   const samplesRef = useRef([]);
   const skipUntilRef = useRef(0);
   const scanStartRef = useRef(0);
+  const faceSeenAtRef = useRef(0);
+  const lastFaceAtRef = useRef(0);
+  const unknownTimerRef = useRef(null);
+  const settledRef = useRef(false);
+  const spoofBlockedRef = useRef(false);
+  const antiCacheRef = useRef({ at: 0, result: null });
+  const antiFailRef = useRef(0);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
   const guardRef = useRef(guardReady);
@@ -121,6 +130,16 @@ export default function FaceScanOverlay({
     samplesRef.current = [];
     skipUntilRef.current = 0;
     scanStartRef.current = 0;
+    faceSeenAtRef.current = 0;
+    lastFaceAtRef.current = 0;
+    settledRef.current = false;
+    spoofBlockedRef.current = false;
+    antiCacheRef.current = { at: 0, result: null };
+    antiFailRef.current = 0;
+    if (unknownTimerRef.current) {
+      clearTimeout(unknownTimerRef.current);
+      unknownTimerRef.current = null;
+    }
     setPhase('starting');
     setCameraOn(false);
     setProgress(0);
@@ -144,12 +163,26 @@ export default function FaceScanOverlay({
       if (videoRef.current) videoRef.current.srcObject = null;
     };
 
+    const clearFaceDeadline = () => {
+      if (unknownTimerRef.current) {
+        clearTimeout(unknownTimerRef.current);
+        unknownTimerRef.current = null;
+      }
+      faceSeenAtRef.current = 0;
+      lastFaceAtRef.current = 0;
+    };
+
     const resetToReady = () => {
       if (cancelled) return;
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
+      settledRef.current = false;
+      spoofBlockedRef.current = false;
+      antiCacheRef.current = { at: 0, result: null };
+      antiFailRef.current = 0;
+      clearFaceDeadline();
       liveness.startFresh();
       setProgress(0);
       setHintText('');
@@ -166,6 +199,10 @@ export default function FaceScanOverlay({
     };
 
     const triggerSuccess = (match) => {
+      if (settledRef.current) return;
+      settledRef.current = true;
+      spoofBlockedRef.current = false;
+      clearFaceDeadline();
       const now = new Date();
       const date = todayStr(now);
       const mode = getDailyState(match.username, recordsRef.current, date).nextType;
@@ -220,6 +257,10 @@ export default function FaceScanOverlay({
     };
 
     const triggerError = (message = 'Wajah tidak dikenal', subtitle = 'Coba lagi dengan pencahayaan cukup') => {
+      if (settledRef.current) return;
+      settledRef.current = true;
+      spoofBlockedRef.current = false;
+      clearFaceDeadline();
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
@@ -240,6 +281,27 @@ export default function FaceScanOverlay({
       });
       setPhase('error');
       scheduleReset();
+    };
+
+    // Pengaman batas waktu wajah tidak dikenal: berjalan sejak wajah pertama
+    // terdeteksi dan tidak ikut ter-reset oleh kegagalan kualitas/pose sesaat.
+    const scheduleUnknownDeadline = () => {
+      if (unknownTimerRef.current || settledRef.current) return;
+      const check = () => {
+        unknownTimerRef.current = null;
+        if (!runRef.current || cancelled || settledRef.current || !faceSeenAtRef.current) return;
+        if (spoofBlockedRef.current) {
+          unknownTimerRef.current = setTimeout(check, 200);
+          return;
+        }
+        const elapsed = Date.now() - faceSeenAtRef.current;
+        if (elapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
+          triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
+          return;
+        }
+        unknownTimerRef.current = setTimeout(check, Math.max(50, UNKNOWN_FACE_TIMEOUT_MS - elapsed));
+      };
+      unknownTimerRef.current = setTimeout(check, UNKNOWN_FACE_TIMEOUT_MS);
     };
 
     const tick = async () => {
@@ -265,23 +327,44 @@ export default function FaceScanOverlay({
       busyRef.current = true;
       try {
         const det = await detectFace(video, { inputSize: 256 });
-        if (!runRef.current || cancelled) return;
+        if (!runRef.current || cancelled || settledRef.current) return;
         if (det) {
+          const seenNow = Date.now();
+          lastFaceAtRef.current = seenNow;
+          if (!faceSeenAtRef.current) faceSeenAtRef.current = seenNow;
+          scheduleUnknownDeadline();
+          const box = det.detection?.box;
           let antiSpoof = null;
           try {
-            antiSpoof = await predictAntiSpoof(video, det.detection?.box);
+            // Throttle inferensi anti-spoofing agar siklus deteksi wajah tetap cepat.
+            if (
+              antiCacheRef.current.result &&
+              seenNow - antiCacheRef.current.at < ANTISPOOF_INTERVAL_MS
+            ) {
+              antiSpoof = antiCacheRef.current.result;
+            } else {
+              antiSpoof = await predictAntiSpoof(video, box);
+              if (antiSpoof) antiCacheRef.current = { result: antiSpoof, at: Date.now() };
+            }
+            if (antiSpoof) antiFailRef.current = 0;
           } catch (err) {
+            antiFailRef.current += 1;
             console.warn('antispoof error', err);
+            if (antiFailRef.current >= ANTISPOOF_MAX_FAILURES) {
+              triggerError('Gagal memeriksa keaslian wajah', 'Muat ulang aplikasi lalu coba lagi');
+              return;
+            }
           }
-          if (!runRef.current || cancelled) return;
+          if (!runRef.current || cancelled || settledRef.current) return;
           const lv = liveness.evaluate({
             detection: det,
             video,
-            box: det.detection?.box,
+            box,
             now: Date.now(),
             antiSpoof,
           });
           if (lv.blocked || lv.spoof) {
+            spoofBlockedRef.current = true;
             samplesRef.current = [];
             stableRef.current = 0;
             badRef.current = 0;
@@ -294,6 +377,7 @@ export default function FaceScanOverlay({
             setProgress(0);
             setPhase('ready');
           } else if (!lv.challengeDone || !lv.livenessOk) {
+            spoofBlockedRef.current = false;
             samplesRef.current = [];
             stableRef.current = 0;
             badRef.current = 0;
@@ -312,6 +396,7 @@ export default function FaceScanOverlay({
             );
             setPhase('scanning');
           } else {
+          spoofBlockedRef.current = false;
           setLivenessWarning(null);
           const quality = checkFrameQuality(video, det.detection?.box);
           const pose = checkScanPose(det);
@@ -363,7 +448,7 @@ export default function FaceScanOverlay({
             const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
             setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
 
-            const scanElapsed = Date.now() - scanStartRef.current;
+            const scanElapsed = Date.now() - (faceSeenAtRef.current || Date.now());
             if (!isMatch && scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
               triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
             } else if (fullWindow && isMatch && stableRef.current >= SCAN_STABLE_FRAMES) {
@@ -384,12 +469,16 @@ export default function FaceScanOverlay({
               } else {
                 triggerSuccess(match);
               }
-            } else if (!isMatch && fullWindow && badRef.current >= SCAN_MISMATCH_LIMIT) {
-              triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
             }
           }
           }
         } else {
+          // Deteksi bisa sesekali gagal satu bingkai; jangan langsung membuang
+          // batas waktu wajah tidak dikenal kecuali wajah benar-benar hilang.
+          if (!lastFaceAtRef.current || Date.now() - lastFaceAtRef.current >= 700) {
+            clearFaceDeadline();
+            spoofBlockedRef.current = false;
+          }
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
@@ -408,8 +497,9 @@ export default function FaceScanOverlay({
 
     (async () => {
       try {
-        // Kamera dibuka lebih dulu agar preview langsung tampil, model dimuat
-        // sambil kamera berjalan.
+        // Muat model bersamaan dengan membuka kamera agar scan pertama langsung cepat.
+        const modelsPromise = Promise.all([loadFaceModels(), loadAntiSpoofModel()]);
+        modelsPromise.catch(() => {});
         const stream = await openCamera(videoRef.current, 'user');
         if (cancelled) {
           stopStream(stream);
@@ -418,7 +508,7 @@ export default function FaceScanOverlay({
         streamRef.current = stream;
         setCameraOn(true);
         setPhase('ready');
-        await Promise.all([loadFaceModels(), loadAntiSpoofModel()]);
+        await modelsPromise;
         if (cancelled) return;
         runRef.current = true;
         tick();
@@ -435,6 +525,7 @@ export default function FaceScanOverlay({
       runRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      if (unknownTimerRef.current) clearTimeout(unknownTimerRef.current);
       releaseStream();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
