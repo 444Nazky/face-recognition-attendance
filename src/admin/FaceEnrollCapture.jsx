@@ -7,7 +7,10 @@ import {
   cameraErrorMessage,
   captureSnapshot,
   checkFrameQuality,
+  checkHeadPose,
+  createBlinkTracker,
   detectFace,
+  faceEar,
   loadFaceModels,
   openCamera,
   stopStream,
@@ -15,16 +18,28 @@ import {
 } from '../lib/face.js';
 import './enroll.css';
 
-const DIRECTIONS = ['Hadap lurus ke kamera', 'Toleh sedikit ke kiri', 'Toleh sedikit ke kanan', 'Angkat dagu sedikit'];
-const SAMPLES_PER_DIRECTION = Math.ceil(ENROLL_TARGET_SAMPLES / DIRECTIONS.length);
+// Perekaman dipecah per instruksi liveness: hadap depan, kiri, kanan, lalu kedip.
+// Sampel hanya direkam setelah posisi wajah sesuai instruksi (perekaman dijeda
+// selama pengguna bergerak), supaya model tidak menerima bingkai dari posisi lama.
+const ENROLL_STEPS = (() => {
+  const base = [
+    { key: 'front', label: 'Hadap lurus ke kamera' },
+    { key: 'left', label: 'Toleh sedikit ke kiri' },
+    { key: 'right', label: 'Toleh sedikit ke kanan' },
+    { key: 'blink', label: 'Kedipkan mata' },
+  ];
+  const per = Math.ceil(ENROLL_TARGET_SAMPLES / base.length);
+  return base.map((step, idx) => ({
+    ...step,
+    target: idx === base.length - 1 ? ENROLL_TARGET_SAMPLES - per * (base.length - 1) : per,
+  }));
+})();
+const TOTAL_STEPS = ENROLL_STEPS.length;
+const SETTLE_FRAMES = 5;
 
 // Area panduan wajah di tengah kamera (oval putus-putus).
 const GUIDE_RX = 0.27;
 const GUIDE_RY = 0.36;
-
-function directionFor(count) {
-  return DIRECTIONS[Math.min(DIRECTIONS.length - 1, Math.floor(count / SAMPLES_PER_DIRECTION))];
-}
 
 function initials(name = '') {
   return (
@@ -79,6 +94,7 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
   const [qualityOk, setQualityOk] = useState(false);
   const [mesh, setMesh] = useState(null);
   const [count, setCount] = useState(0);
+  const [stepIndex, setStepIndex] = useState(0);
   const [recording, setRecording] = useState(false);
   const [trained, setTrained] = useState([]);
   const [trainedCount, setTrainedCount] = useState(0);
@@ -99,6 +115,11 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
   const scoresRef = useRef([]);
   const recordingRef = useRef(false);
   const avatarRef = useRef('');
+  const stepRef = useRef(0);
+  const stepSamplesRef = useRef(0);
+  const settleRef = useRef(0);
+  const blinkRef = useRef(createBlinkTracker());
+  const blinkDoneRef = useRef(false);
 
   function goPhase(next) {
     phaseRef.current = next;
@@ -115,6 +136,12 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
     recordingRef.current = false;
     avatarRef.current = '';
     phaseRef.current = 'starting';
+    stepRef.current = 0;
+    stepSamplesRef.current = 0;
+    settleRef.current = 0;
+    blinkRef.current = createBlinkTracker();
+    blinkDoneRef.current = false;
+    setStepIndex(0);
     setCount(0);
     setTrained([]);
     setTrainedCount(0);
@@ -157,23 +184,60 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
             setQualityOk(ready);
             if (recOn && collected < ENROLL_TARGET_SAMPLES) {
               if (!inGuide) {
+                settleRef.current = 0;
                 setMesh(mapped);
                 setStatus('Wajah di luar bingkai. Posisikan wajah di dalam oval.');
               } else if (!quality.ok) {
+                settleRef.current = 0;
                 setMesh(mapped);
                 setStatus(`${quality.reason || 'Gambar kurang jelas'}. Posisikan wajah di dalam oval.`);
               } else {
-                if (!avatarRef.current) avatarRef.current = captureSnapshot(video, 240);
-                descriptorsRef.current.push(Array.from(det.descriptor));
-                const next = descriptorsRef.current.length;
-                setCount(next);
+                const step = ENROLL_STEPS[Math.min(stepRef.current, TOTAL_STEPS - 1)];
+                const pose = checkHeadPose(det, step.key === 'blink' ? 'front' : step.key);
+                let ready = pose.ok;
+                let guide = pose.guide;
+                if (ready && step.key === 'blink') {
+                  if (blinkRef.current.update(faceEar(det)).blinked) blinkDoneRef.current = true;
+                  if (!blinkDoneRef.current) {
+                    ready = false;
+                    guide = 'Kedipkan mata sekali untuk melanjutkan';
+                  }
+                }
+
                 setMesh(mapped);
-                setStatus(`Merekam... ${next} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul`);
-                if (next >= ENROLL_TARGET_SAMPLES) {
-                  recordingRef.current = false;
-                  setRecording(false);
-                  goPhase('collected');
-                  setStatus('100 sampel berhasil dikumpulkan. Simpan wajah atau uji live terlebih dahulu.');
+                if (!ready) {
+                  // Perekaman dijeda: tidak ada sampel yang masuk saat pengguna bergerak.
+                  settleRef.current = 0;
+                  setStatus(`Perekaman dijeda - ${guide || 'sesuaikan posisi wajah'}`);
+                } else if (settleRef.current < SETTLE_FRAMES) {
+                  settleRef.current += 1;
+                  setStatus(
+                    `Perekaman dijeda - tahan posisi (${settleRef.current}/${SETTLE_FRAMES})...`
+                  );
+                } else {
+                  if (!avatarRef.current) avatarRef.current = captureSnapshot(video, 240);
+                  descriptorsRef.current.push(Array.from(det.descriptor));
+                  stepSamplesRef.current += 1;
+                  const next = descriptorsRef.current.length;
+                  setCount(next);
+                  setStatus(
+                    `Merekam ${step.label.toLowerCase()}... ${next} / ${ENROLL_TARGET_SAMPLES} sampel`
+                  );
+                  if (stepSamplesRef.current >= step.target && stepRef.current < TOTAL_STEPS - 1) {
+                    stepRef.current += 1;
+                    stepSamplesRef.current = 0;
+                    settleRef.current = 0;
+                    blinkRef.current.reset();
+                    blinkDoneRef.current = false;
+                    setStepIndex(stepRef.current);
+                    setStatus(`Perekaman dijeda. Bersiap: ${ENROLL_STEPS[stepRef.current].label}`);
+                  }
+                  if (next >= ENROLL_TARGET_SAMPLES) {
+                    recordingRef.current = false;
+                    setRecording(false);
+                    goPhase('collected');
+                    setStatus('100 sampel berhasil dikumpulkan. Simpan wajah atau uji live terlebih dahulu.');
+                  }
                 }
               }
             } else {
@@ -284,7 +348,7 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
   const testReady = detected && qualityOk && testScore >= ENROLL_MATCH_THRESHOLD;
   const isTest = phase === 'test';
   const busy = phase === 'training';
-  const direction = directionFor(count);
+  const direction = ENROLL_STEPS[Math.min(stepIndex, TOTAL_STEPS - 1)].label;
 
   function toggleRecording() {
     if (recordingRef.current) {
@@ -310,6 +374,12 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
   function resetSamples() {
     descriptorsRef.current = [];
     setCount(0);
+    stepRef.current = 0;
+    stepSamplesRef.current = 0;
+    settleRef.current = 0;
+    blinkRef.current = createBlinkTracker();
+    blinkDoneRef.current = false;
+    setStepIndex(0);
     recordingRef.current = false;
     setRecording(false);
     avatarRef.current = '';
@@ -458,7 +528,7 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
         <p className="enroll-direction-sub">
           {isTest
             ? `Minimal ${ENROLL_MATCH_THRESHOLD}% kecocokan agar wajah bisa disimpan.`
-            : 'Ikuti instruksi arah kepala setiap 25 sampel. Pastikan wajah tidak tertutup dan pencahayaan cukup.'}
+            : 'Ikuti instruksi (depan, kiri, kanan, kedip). Perekaman otomatis dijeda saat wajah belum sesuai instruksi.'}
         </p>
       </div>
 
