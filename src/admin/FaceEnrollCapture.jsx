@@ -507,14 +507,14 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
       <div className="enroll-fill">
         <div className="enroll-circle-wrap">
           <svg className="enroll-ring" viewBox="0 0 100 100" aria-hidden="true">
-            <circle className="enroll-ring-track" cx="50" cy="50" r="47" />
+            <circle className="enroll-ring-track" cx="50" cy="50" r="48" />
             <circle
               className={`enroll-ring-progress${(isTest ? testReady : complete) ? ' is-done' : ''}`}
               cx="50"
               cy="50"
-              r="47"
-              strokeDasharray="295.31"
-              strokeDashoffset={295.31 * (1 - Math.min(100, Math.max(0, isTest ? testScore : progressPct)) / 100)}
+              r="48"
+              strokeDasharray="301.59"
+              strokeDashoffset={301.59 * (1 - Math.min(100, Math.max(0, isTest ? testScore : progressPct)) / 100)}
             />
           </svg>
           <div className={`enroll-circle${recording ? ' is-capturing' : ''}`} ref={stageRef}>
