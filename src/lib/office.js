@@ -73,6 +73,24 @@ export async function fetchLocationsFromServer() {
   return Array.isArray(data.locations) ? data.locations : [];
 }
 
+export async function fetchGeofenceEnabled() {
+  const res = await fetch('/api/settings');
+  if (!res.ok) throw new Error('Gagal memuat status geofencing.');
+  const data = await res.json();
+  return data.geofenceEnabled !== false;
+}
+
+export async function saveGeofenceEnabled(enabled) {
+  const res = await fetch('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ geofenceEnabled: enabled }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan status geofencing.');
+  return data.geofenceEnabled !== false;
+}
+
 export async function saveLocationsToServer(list) {
   const res = await fetch('/api/locations', {
     method: 'PUT',

@@ -41,6 +41,11 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(date);
   CREATE INDEX IF NOT EXISTS idx_attendance_username ON attendance(username);
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS locations (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,

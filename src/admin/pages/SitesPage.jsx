@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import OfflineMapPreview from '../components/OfflineMapPreview.jsx';
 import {
+  fetchGeofenceEnabled,
   fetchLocationsFromServer,
   getLocations,
+  saveGeofenceEnabled,
   isValidCoord,
   parseGmapsUrl,
   saveLocations,
@@ -102,6 +104,8 @@ export default function SitesPage({ userCount, notify }) {
   const [locations, setLocations] = useState(getLocations);
   const [modal, setModal] = useState(null); // {mode:'create'} | {mode:'edit', site}
   const [radiusDraft, setRadiusDraft] = useState(null);
+  const [geofenceOn, setGeofenceOn] = useState(true);
+  const [geofenceSaving, setGeofenceSaving] = useState(false);
 
   const active = locations.find((l) => l.active) || locations[0];
   const shownRadius = radiusDraft ?? active?.radius ?? 100;
@@ -137,6 +141,42 @@ export default function SitesPage({ userCount, notify }) {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    fetchGeofenceEnabled()
+      .then((enabled) => {
+        if (alive) setGeofenceOn(enabled);
+      })
+      .catch(() => {
+        // biarkan default aktif bila server tidak bisa diakses
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function toggleGeofence() {
+    if (geofenceSaving) return;
+    const next = !geofenceOn;
+    setGeofenceOn(next);
+    setGeofenceSaving(true);
+    try {
+      const saved = await saveGeofenceEnabled(next);
+      setGeofenceOn(saved);
+      notify(
+        saved
+          ? 'Geofencing aktif: absensi dibatasi radius kantor.'
+          : 'Geofencing nonaktif: mode testing tanpa cek lokasi.',
+        'success'
+      );
+    } catch (err) {
+      setGeofenceOn(!next);
+      notify(`Gagal mengubah geofencing: ${err.message}`, 'error');
+    } finally {
+      setGeofenceSaving(false);
+    }
+  }
 
   function persist(next) {
     setLocations(next);
@@ -181,6 +221,27 @@ export default function SitesPage({ userCount, notify }) {
         <div className="card card-pad panel">
           <h3>Lokasi &amp; geofence</h3>
           <p className="panel-sub">{locations.length} titik operasional · {userCount} karyawan terdaftar</p>
+          <div className="geofence-toggle-row">
+            <div>
+              <strong>Geofencing {geofenceOn ? 'aktif' : 'nonaktif'}</strong>
+              <span>
+                {geofenceOn
+                  ? 'Absensi mobile dibatasi radius titik kantor.'
+                  : 'Mode testing developer: absensi bisa dilakukan tanpa cek lokasi.'}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={geofenceOn}
+              aria-label="Nyalakan atau matikan geofencing"
+              className={`switch${geofenceOn ? ' on' : ''}`}
+              onClick={toggleGeofence}
+              disabled={geofenceSaving}
+            >
+              <span />
+            </button>
+          </div>
           <div className="sites-layout">
             <div className="sites-map-col">
               <OfflineMapPreview sites={locations} activeId={active?.id} radius={clampRadius(shownRadius)} />

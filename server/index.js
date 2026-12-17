@@ -145,6 +145,22 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, time: timestamp(), service: 'absensi-face-recognition' });
 });
 
+function getSetting(key, fallback) {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  return row ? row.value : fallback;
+}
+
+function setSetting(key, value) {
+  db.prepare(
+    'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
+  ).run(key, String(value), timestamp());
+  return String(value);
+}
+
+function geofenceEnabled() {
+  return getSetting('geofenceEnabled', 'true') !== 'false';
+}
+
 function publicLocation(row) {
   return {
     id: row.id,
@@ -165,7 +181,21 @@ app.get('/api/sync', (_req, res) => {
     serverTime: timestamp(),
     users: rows.map(syncUser),
     locations: locations.map(publicLocation),
+    settings: { geofenceEnabled: geofenceEnabled() },
   });
+});
+
+app.get('/api/settings', (_req, res) => {
+  res.json({ geofenceEnabled: geofenceEnabled() });
+});
+
+app.put('/api/settings', (req, res) => {
+  const { geofenceEnabled: enabled } = req.body || {};
+  if (typeof enabled !== 'boolean') {
+    return res.status(422).json({ error: 'geofenceEnabled harus boolean' });
+  }
+  setSetting('geofenceEnabled', enabled ? 'true' : 'false');
+  res.json({ geofenceEnabled: enabled });
 });
 
 app.get('/api/locations', (_req, res) => {
