@@ -78,7 +78,6 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
   const stableRef = useRef(0);
   const badRef = useRef(0);
   const samplesRef = useRef([]);
-  const scoresRef = useRef([]);
   const skipUntilRef = useRef(0);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
@@ -101,7 +100,6 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     stableRef.current = 0;
     badRef.current = 0;
     samplesRef.current = [];
-    scoresRef.current = [];
     skipUntilRef.current = 0;
     setPhase('starting');
     setProgress(0);
@@ -123,8 +121,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     const resetToReady = () => {
       if (cancelled) return;
       samplesRef.current = [];
-      scoresRef.current = [];
-      stableRef.current = 0;
+        stableRef.current = 0;
       badRef.current = 0;
       setProgress(0);
       setPhase('ready');
@@ -200,8 +197,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
         const mapped = det ? mapDetectionToScreen(det, video, stageRef.current) : null;
         if (det && !isFaceInGuide(mapped)) {
           samplesRef.current = [];
-          scoresRef.current = [];
-          stableRef.current = 0;
+                stableRef.current = 0;
           badRef.current = 0;
           setProgress(0);
           setPhase('ready');
@@ -227,11 +223,11 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
             badRef.current += 1;
           }
 
-          // Progres ring mengikuti rata-rata skor kecocokan terbaru, sama seperti uji live admin.
-          const recent = [...scoresRef.current.slice(-4), currentScore];
-          scoresRef.current = recent;
-          const avgScore = Math.round(recent.reduce((a, b) => a + b, 0) / recent.length);
-          setProgress(Math.min(99, avgScore));
+          // Progres ring naik bertahap mengikuti sampel dan stabilitas wajah,
+          // lalu 100% saat verifikasi berhasil.
+          const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
+          const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
+          setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
 
           if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
             triggerSuccess(match);
@@ -240,8 +236,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           }
         } else {
           samplesRef.current = [];
-          scoresRef.current = [];
-          stableRef.current = 0;
+                stableRef.current = 0;
           badRef.current = 0;
           setProgress(0);
           setPhase('ready');
