@@ -27,8 +27,8 @@ const COOLDOWN_MS = 3500;
 // Area panduan oval di dalam lingkaran kamera. Wajah di luar area ini tidak dipindai.
 const GUIDE_RX = 0.27;
 const GUIDE_RY = 0.36;
-// Ring progres melingkar di tepi lingkaran kamera.
-const RING_RADIUS = 47;
+// Ring progres melingkar di luar lingkaran kamera (dengan jarak agar utuh 360°).
+const RING_RADIUS = 48;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 function isFaceInGuide(mapped) {
@@ -304,12 +304,13 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       <div className="scan-simple-body">
         <div className={`scan-ring-wrap tone-${tone}`}>
           <svg className="scan-ring" viewBox="0 0 100 100" aria-hidden="true">
-            <circle className="scan-ring-track" cx="50" cy="50" r={RING_RADIUS} />
+            <circle className="scan-ring-track" cx="50" cy="50" r={RING_RADIUS} strokeWidth="4" />
             <circle
               className="scan-ring-fill"
               cx="50"
               cy="50"
               r={RING_RADIUS}
+              strokeWidth="4"
               strokeDasharray={RING_CIRCUMFERENCE}
               strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress / 100)}
             />

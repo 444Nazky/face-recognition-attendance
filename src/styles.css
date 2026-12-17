@@ -2805,9 +2805,9 @@ body:has(.m-shell) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 24px;
-  padding-bottom: 18vh;
+  padding-top: 24px;
 }
 .scan-ring-wrap {
   position: relative;
@@ -2818,9 +2818,9 @@ body:has(.m-shell) {
 }
 .scan-ring {
   position: absolute;
-  inset: -14px;
-  width: calc(100% + 28px);
-  height: calc(100% + 28px);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   transform: rotate(-90deg);
   overflow: visible;
   z-index: 3;
@@ -2828,7 +2828,7 @@ body:has(.m-shell) {
 }
 .scan-ring circle {
   fill: none;
-  stroke-width: 3.5;
+  stroke-width: 4;
   vector-effect: non-scaling-stroke;
 }
 .scan-ring-track {
@@ -2853,7 +2853,7 @@ body:has(.m-shell) {
 }
 .scan-simple-circle {
   position: absolute;
-  inset: 0;
+  inset: 4%;
   border-radius: 9999px;
   overflow: hidden;
   background: #f1f5f9;
@@ -2916,7 +2916,7 @@ body:has(.m-shell) {
 .scan-simple-status {
   margin: 0;
   min-height: 27px;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.01em;
@@ -2936,7 +2936,7 @@ body:has(.m-shell) {
 @media (max-height: 640px) {
   .scan-simple-body {
     gap: 18px;
-    padding-bottom: 8vh;
+    padding-top: 12px;
   }
   .scan-ring-wrap {
     width: min(62vw, 264px);
