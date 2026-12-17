@@ -27,6 +27,9 @@ const COOLDOWN_MS = 3500;
 // Area panduan oval di dalam lingkaran kamera. Wajah di luar area ini tidak dipindai.
 const GUIDE_RX = 0.27;
 const GUIDE_RY = 0.36;
+// Ring progres melingkar di tepi lingkaran kamera.
+const RING_RADIUS = 47;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 function isFaceInGuide(mapped) {
   if (!mapped?.box || !mapped.width || !mapped.height) return false;
@@ -35,11 +38,6 @@ function isFaceInGuide(mapped) {
   const nx = (cx - mapped.width / 2) / (mapped.width * GUIDE_RX);
   const ny = (cy - mapped.height / 2) / (mapped.height * GUIDE_RY);
   return nx * nx + ny * ny <= 1;
-}
-
-function formatTimeColon(ts) {
-  const d = new Date(ts);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 function mapDetectionToScreen(det, video, stage) {
@@ -67,8 +65,7 @@ function mapDetectionToScreen(det, video, stage) {
 
 export default function FaceScanOverlay({ users = [], records = [], onRecorded, onClose }) {
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
-  const [feedback, setFeedback] = useState(null);
-  const [feedbackKey, setFeedbackKey] = useState(0);
+  const [progress, setProgress] = useState(0);
   const [fatalError, setFatalError] = useState('');
 
   const stageRef = useRef(null);
@@ -88,6 +85,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
   recordsRef.current = records;
 
   // Layar dibuat terang penuh selama halaman scan terbuka, lalu dikembalikan.
+  // Latar putih berfungsi sebagai pemantul cahaya tambahan ke wajah.
   useEffect(() => {
     enableScanBrightness();
     return () => {
@@ -104,7 +102,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     samplesRef.current = [];
     skipUntilRef.current = 0;
     setPhase('starting');
-    setFeedback(null);
+    setProgress(0);
     setFatalError('');
 
     const registeredUsers = (usersRef.current || []).filter((u) => (u.faceDescriptors || []).length > 0);
@@ -125,7 +123,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      setFeedback(null);
+      setProgress(0);
       setPhase('ready');
     };
 
@@ -156,8 +154,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       stableRef.current = 0;
       badRef.current = 0;
       skipUntilRef.current = Date.now() + COOLDOWN_MS;
-      setFeedback({ kind: 'success', name: match.name, type: mode, time: formatTimeColon(now) });
-      setFeedbackKey((key) => key + 1);
+      setProgress(100);
       setPhase('success');
       scheduleReset();
       if (onRecorded) {
@@ -174,8 +171,6 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       stableRef.current = 0;
       badRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
-      setFeedback({ kind: 'error' });
-      setFeedbackKey((key) => key + 1);
       setPhase('error');
       scheduleReset();
     };
@@ -204,6 +199,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
+          setProgress(0);
           setPhase('ready');
         } else if (det) {
           setPhase('scanning');
@@ -222,20 +218,25 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           } else if (match && currentScore >= MATCH_SCORE_THRESHOLD) {
             stableRef.current += 1;
             badRef.current = 0;
-            if (stableRef.current >= SCAN_STABLE_FRAMES) {
-              triggerSuccess(match);
-            }
           } else {
             stableRef.current = 0;
             badRef.current += 1;
-            if (badRef.current >= SCAN_MISMATCH_LIMIT) {
-              triggerError();
-            }
+          }
+
+          const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
+          const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
+          setProgress(Math.min(99, Math.round((sampleRatio * 0.65 + stableRatio * 0.35) * 100)));
+
+          if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
+            triggerSuccess(match);
+          } else if (fullWindow && badRef.current >= SCAN_MISMATCH_LIMIT) {
+            triggerError();
           }
         } else {
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
+          setProgress(0);
           setPhase('ready');
         }
       } catch (err) {
@@ -281,44 +282,52 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
   const statusText = fatalError
     ? fatalError
     : phase === 'success'
-      ? 'Absen berhasil'
+      ? 'Verifikasi berhasil'
       : phase === 'error'
         ? 'Wajah tidak dikenali'
         : phase === 'scanning'
           ? 'Memindai wajah...'
           : phase === 'ready'
-            ? 'Posisikan wajah di dalam bingkai'
+            ? 'Posisikan wajah Anda'
             : 'Menyiapkan kamera...';
-  const showResultBar = (phase === 'success' || phase === 'error') && !fatalError;
 
   return (
-    <div className="scan-screen scan-light scan-dark">
-      <div className="scan-topbar">
-        <button type="button" className="scan-close" onClick={onClose} aria-label="Tutup pemindaian">
+    <div className="scan-screen scan-simple">
+      <div className="scan-simple-top">
+        <button type="button" className="scan-simple-close" onClick={onClose} aria-label="Tutup pemindaian">
           <Icon name="x" size={22} />
         </button>
-        <span className="scan-topbar-title">Pemindaian Wajah</span>
-        <span className="scan-topbar-spacer" aria-hidden="true" />
       </div>
 
-      <div className="scan-stage">
-        <div className={`scan-circle-wrap state-${visualState}`}>
-          <div className={`scan-circle state-${visualState}`} ref={stageRef}>
-            <video ref={videoRef} className="scan-video-circle" autoPlay playsInline muted />
+      <div className="scan-simple-body">
+        <div className={`scan-ring-wrap state-${visualState}`}>
+          <svg className="scan-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle className="scan-ring-track" cx="50" cy="50" r={RING_RADIUS} />
+            <circle
+              className="scan-ring-fill"
+              cx="50"
+              cy="50"
+              r={RING_RADIUS}
+              strokeDasharray={RING_CIRCUMFERENCE}
+              strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress / 100)}
+            />
+          </svg>
+
+          <div className="scan-simple-circle" ref={stageRef}>
+            <video ref={videoRef} className="scan-simple-video" autoPlay playsInline muted />
             {phase === 'starting' && (
-              <div className="scan-circle-loading">
-                <span className="spinner" />
+              <div className="scan-simple-loading">
+                <span className="spinner dark" />
               </div>
             )}
             {fatalError && (
-              <div className="scan-circle-fatal">
+              <div className="scan-simple-fatal">
                 <Icon name="alert" size={34} />
               </div>
             )}
-            {phase === 'scanning' && !fatalError && <span className="scan-laser" aria-hidden="true" />}
-            <svg className="scan-oval" viewBox="0 0 248 248" preserveAspectRatio="none" aria-hidden="true">
+            <svg className="scan-simple-oval" viewBox="0 0 248 248" preserveAspectRatio="none" aria-hidden="true">
               <ellipse
-                className={`scan-oval-path state-${visualState}`}
+                className="scan-simple-oval-path"
                 cx="124"
                 cy="124"
                 rx={GUIDE_RX * 248}
@@ -326,35 +335,16 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
               />
             </svg>
           </div>
-          {phase === 'success' && (
-            <span className="scan-badge-circle success">
-              <Icon name="check" size={18} />
-            </span>
-          )}
-          {phase === 'error' && (
-            <span className="scan-badge-circle error">
-              <Icon name="x" size={18} />
-            </span>
-          )}
         </div>
 
-        <p className={`scan-status-text state-${visualState}`}>{statusText}</p>
-
-        {showResultBar && (
-          <div className="scan-progress-wrap">
-            <span className={`scan-progress ${phase}`} key={feedbackKey} />
-          </div>
-        )}
-
-        <div className="scan-feedback-slot">
-          {phase === 'success' && feedback?.kind === 'success' && (
-            <div className="scan-success-popup" key={feedbackKey}>
-              <Icon name="check" size={15} />
-              <span>
-                {feedback.name} • {feedback.type === 'in' ? 'Masuk' : 'Pulang'} {feedback.time} • Berhasil
-              </span>
+        <div className="scan-simple-caption">
+          <p className={`scan-simple-status state-${visualState}`}>{statusText}</p>
+          <div className="scan-simple-progress">
+            <div className="scan-simple-track">
+              <i className={`state-${visualState}`} style={{ width: `${progress}%` }} />
             </div>
-          )}
+            <span className={`scan-simple-pct state-${visualState}`}>{progress}%</span>
+          </div>
         </div>
       </div>
     </div>
