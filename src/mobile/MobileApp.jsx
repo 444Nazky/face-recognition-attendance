@@ -116,57 +116,53 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
 /* ---------------- Kartu progres sinkronisasi ---------------- */
 function SyncCard({ kind, title, card }) {
   if (!card) return null;
-  const finished = card.state === 'done';
-  const doneCount = card.items.reduce((sum, item) => sum + item.done, 0);
-  const totalCount = card.items.reduce((sum, item) => sum + item.total, 0);
-  let badge = `${doneCount}/${totalCount}`;
-  if (finished) {
-    if (card.error) badge = 'Gagal';
-    else if (card.empty) badge = 'Selesai';
-    else badge = kind === 'upload' ? 'Terkirim Semua' : 'Up-to-date';
-  }
-  const checkedAt = card.checkedAt
-    ? new Date(card.checkedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-    : '';
+
+  const rows = card.items.map((item) => {
+    // Tanpa data baru: baris pengecekan tetap tampil sebagai loading 0/0.
+    const noData = card.empty && item.key === 'check';
+    const total = noData ? 0 : item.total;
+    const done = noData ? 0 : item.done;
+    const complete = total > 0 && done >= total;
+    const indeterminate = !complete && (noData || card.state !== 'done' || total === 0);
+    const pct = total ? Math.min(100, (done / total) * 100) : 0;
+    return { ...item, total, done, complete, indeterminate, pct };
+  });
+
+  const successDone = rows.reduce((sum, row) => sum + row.done, 0);
+  const successTotal = rows.reduce((sum, row) => sum + row.total, 0);
 
   return (
-    <div className={`sync-card ${kind}${finished ? ' is-finished' : ''}`}>
+    <div className={`sync-card ${kind}`}>
       <div className="sync-card-head">
         <strong>{title}</strong>
-        <span className={`sync-card-badge${finished ? ' done' : ''}${card.error ? ' error' : ''}`}>{badge}</span>
       </div>
 
-      {finished && card.empty ? (
-        <div className="sync-empty">
-          <Icon name="cloudCheck" size={28} />
-          <strong>{card.emptyTitle}</strong>
-          <span>{card.emptyDesc}</span>
-          {checkedAt && <span className="sync-empty-time">Dicek {checkedAt}</span>}
+      {rows.map((row) => (
+        <div className="sync-item" key={row.key}>
+          <div className="sync-item-row">
+            <span className={`sync-item-ic${row.complete ? ' done' : ''}`}>
+              {row.complete ? <Icon name="check" size={14} /> : <span className="spinner scan-spinner" />}
+            </span>
+            <span className="sync-item-label">{row.label}</span>
+            <span className="sync-item-count">
+              {row.done}/{row.total}
+            </span>
+          </div>
+          <div className="sync-item-bar">
+            {row.indeterminate ? (
+              <i className="indeterminate" />
+            ) : (
+              <i className={row.complete ? 'done' : ''} style={{ width: `${row.pct}%` }} />
+            )}
+          </div>
         </div>
-      ) : (
-        card.items.map((item) => {
-          const complete = item.done >= item.total;
-          const pct = item.total ? Math.min(100, (item.done / item.total) * 100) : 0;
-          return (
-            <div className="sync-item" key={item.key}>
-              <div className="sync-item-row">
-                <span className={`sync-item-ic${complete ? ' done' : ''}`}>
-                  {complete ? <Icon name="check" size={14} /> : <span className="spinner scan-spinner" />}
-                </span>
-                <span className="sync-item-label">{item.label}</span>
-                <span className="sync-item-count">
-                  {item.done}/{item.total}
-                </span>
-              </div>
-              <div className="sync-item-bar">
-                <i className={complete ? 'done' : ''} style={{ width: `${pct}%` }} />
-              </div>
-            </div>
-          );
-        })
-      )}
+      ))}
 
-      {finished && card.error && <p className="sync-card-error">Sebagian data gagal diproses.</p>}
+      <div className="sync-card-summary">
+        <span className={card.error ? 'is-error' : ''}>
+          {card.error ? 'gagal' : 'sukses'} {successDone}/{successTotal}
+        </span>
+      </div>
     </div>
   );
 }

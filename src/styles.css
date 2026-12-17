@@ -3088,12 +3088,6 @@ body:has(.m-shell) {
   border: 1px solid #1e293b;
   animation: syncCardIn 200ms ease-out both;
 }
-.sync-card.upload {
-  border-top: 2px solid #f59e0b;
-}
-.sync-card.download {
-  border-top: 2px solid #38bdf8;
-}
 @keyframes syncCardIn {
   from {
     opacity: 0;
@@ -3115,36 +3109,6 @@ body:has(.m-shell) {
   font-weight: 600;
   color: #f8fafc;
 }
-.sync-card-badge {
-  border-radius: 999px;
-  padding: 3px 9px;
-  font-size: 9.5px;
-  font-weight: 600;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  background: #0f172a;
-  border: 1px solid #1e293b;
-  color: #94a3b8;
-}
-.sync-card.upload .sync-card-badge:not(.done):not(.error) {
-  color: #f59e0b;
-  border-color: rgba(245, 158, 11, 0.4);
-}
-.sync-card.download .sync-card-badge:not(.done):not(.error) {
-  color: #38bdf8;
-  border-color: rgba(56, 189, 248, 0.4);
-}
-.sync-card-badge.done {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.4);
-  color: #34d399;
-}
-.sync-card-badge.error {
-  background: rgba(239, 68, 68, 0.15);
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #f87171;
-}
 .sync-item {
   display: flex;
   flex-direction: column;
@@ -3153,6 +3117,7 @@ body:has(.m-shell) {
   border-radius: 12px;
   background: #0f172a;
   border: 1px solid #1e293b;
+  min-height: 58px;
 }
 .sync-item-row {
   display: flex;
@@ -3181,7 +3146,7 @@ body:has(.m-shell) {
   min-width: 0;
   font-size: 11.5px;
   font-weight: 500;
-  color: #f8fafc;
+  color: #e2e8f0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3196,7 +3161,7 @@ body:has(.m-shell) {
 }
 .sync-item-bar {
   width: 100%;
-  height: 7px;
+  height: 6px;
   border-radius: 999px;
   background: #1e293b;
   overflow: hidden;
@@ -3205,54 +3170,39 @@ body:has(.m-shell) {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #f59e0b;
-  transition: width 220ms linear;
-}
-.sync-card.download .sync-item-bar i {
-  background: #38bdf8;
+  background: #3b82f6;
+  transition: width 220ms linear, background-color 200ms ease;
 }
 .sync-item-bar i.done {
   background: #10b981;
 }
-.sync-empty {
+.sync-item-bar i.indeterminate {
+  width: 40%;
+  animation: syncIndeterminate 1.2s ease-in-out infinite;
+}
+@keyframes syncIndeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(360%);
+  }
+}
+.sync-card-summary {
   display: flex;
-  flex-direction: column;
+  justify-content: flex-end;
   align-items: center;
-  gap: 5px;
-  padding: 12px 6px 6px;
-  text-align: center;
-  color: #64748b;
-  animation: syncEmptyIn 220ms ease-out both;
-}
-@keyframes syncEmptyIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.sync-empty .ic {
-  color: #10b981;
-}
-.sync-empty strong {
-  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
   font-weight: 600;
-  color: #f8fafc;
-}
-.sync-empty span {
-  font-size: 10.5px;
-  line-height: 1.45;
-  max-width: 240px;
-}
-.sync-empty-time {
+  color: #34d399;
   font-variant-numeric: tabular-nums;
-  color: #64748b;
 }
-.sync-card-error {
-  margin: 0;
-  font-size: 10.5px;
-  line-height: 1.45;
+.sync-card-summary .is-error {
   color: #f87171;
 }
 
