@@ -110,9 +110,25 @@ export default function SitesPage({ userCount, notify }) {
     let alive = true;
     fetchLocationsFromServer()
       .then((list) => {
-        if (!alive || !list.length) return;
-        setLocations(list);
-        saveLocations(list);
+        if (!alive) return;
+        if (list.length) {
+          setLocations(list);
+          saveLocations(list);
+          return;
+        }
+        // Titik yang sudah didaftarkan di dashboard sebelum data server ada
+        // dikirim sekali agar aplikasi mobile ikut menerimanya.
+        const local = getLocations();
+        if (!local.length) return;
+        saveLocationsToServer(local)
+          .then((saved) => {
+            if (!alive) return;
+            setLocations(saved);
+            saveLocations(saved);
+          })
+          .catch(() => {
+            // tetap memakai cache lokal bila server tidak bisa diakses
+          });
       })
       .catch(() => {
         // tetap memakai cache lokal bila server tidak bisa diakses
