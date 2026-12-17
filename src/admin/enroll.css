@@ -135,7 +135,7 @@
 
 .enroll-circle-wrap {
   position: relative;
-  width: min(54vh, 54vw, 360px);
+  width: min(64vh, 64vw, 470px);
   aspect-ratio: 1;
   max-width: 100%;
   flex: none;
@@ -337,13 +337,14 @@
   font-size: 11.5px;
 }
 
-.enroll-box .btn.ghost {
+.face-fullpage .enroll-box .enroll-actions .btn.ghost,
+.face-fullpage .enroll-box .enroll-actions .btn.ghost:hover:not(:disabled) {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   color: #0f172a;
 }
 
-.enroll-box .btn.ghost:hover:not(:disabled) {
+.face-fullpage .enroll-box .enroll-actions .btn.ghost:hover:not(:disabled) {
   border-color: #cbd5e1;
   background: #f8fafc;
 }
