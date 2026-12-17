@@ -217,8 +217,8 @@ export default function FaceScanOverlay({
       setToastInfo({
         key: record.id,
         type: 'success',
-        title: match.name,
-        subtitle: match.position || 'Karyawan',
+        title: `${match.name} - Absen ${mode === 'in' ? 'Masuk' : 'Pulang'}`,
+        subtitle: 'Berhasil',
         time: formatWibTime(now),
       });
       setProgress(100);
