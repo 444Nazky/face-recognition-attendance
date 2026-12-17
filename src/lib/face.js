@@ -359,6 +359,47 @@ export function checkHeadPose(detection, direction = 'front') {
     : { ok: false, yaw, guide: 'Luruskan wajah menghadap kamera' };
 }
 
+// Rasio buka mulut untuk verifikasi gerakan saat pendaftaran wajah.
+export function mouthAspectRatio(points) {
+  if (!points || points.length < 20) return null;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const horizontal = dist(points[12], points[16]);
+  if (!horizontal) return null;
+  const vertical = dist(points[13], points[19]) + dist(points[14], points[18]) + dist(points[15], points[17]);
+  return vertical / (3 * horizontal);
+}
+
+export function faceMar(detection) {
+  return mouthAspectRatio(detection?.landmarks?.getMouth?.());
+}
+
+// Deteksi buka mulut relatif terhadap kondisi mulut tertutup pengguna.
+export function createMouthTracker() {
+  return {
+    baseline: 0,
+    open: false,
+    opened: false,
+    update(mar) {
+      this.opened = false;
+      if (mar == null || !Number.isFinite(mar)) return this;
+      if (this.baseline === 0 || mar < this.baseline) this.baseline = mar;
+      else this.baseline = this.baseline * 0.995 + mar * 0.005;
+      const threshold = this.baseline + Math.max(0.12, this.baseline * 0.8);
+      if (mar > threshold && !this.open) {
+        this.open = true;
+        this.opened = true;
+      } else if (mar < this.baseline * 1.3) {
+        this.open = false;
+      }
+      return this;
+    },
+    reset() {
+      this.open = false;
+      this.opened = false;
+    },
+  };
+}
+
 // Posisi hadap untuk pemindaian absen: lebih longgar dari pendaftaran,
 // tetapi cukup frontal agar foto miring/profil tidak lolos.
 export function checkScanPose(detection) {
