@@ -64,6 +64,26 @@ export function saveLocations(list) {
   return list;
 }
 
+// Sinkronkan titik geofence lewat server agar dashboard admin dan aplikasi
+// mobile memakai daftar lokasi yang sama.
+export async function fetchLocationsFromServer() {
+  const res = await fetch('/api/locations');
+  if (!res.ok) throw new Error('Gagal memuat lokasi dari server.');
+  const data = await res.json();
+  return Array.isArray(data.locations) ? data.locations : [];
+}
+
+export async function saveLocationsToServer(list) {
+  const res = await fetch('/api/locations', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ locations: list }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan lokasi ke server.');
+  return Array.isArray(data.locations) ? data.locations : list;
+}
+
 // Ekstrak koordinat dari link Google Maps yang ditempel.
 // Mendukung format @lat,lng, ?q=lat,lng / ?query=lat,lng, dan "lat,lng" polos.
 export function parseGmapsUrl(text) {

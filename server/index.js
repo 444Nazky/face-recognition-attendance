@@ -145,13 +145,82 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, time: timestamp(), service: 'absensi-face-recognition' });
 });
 
+function publicLocation(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    lat: row.lat,
+    lng: row.lng,
+    radius: row.radius,
+    note: row.note || '',
+    active: Boolean(row.active),
+  };
+}
+
 // Tarik semua data untuk sinkronisasi manual aplikasi mobile
 app.get('/api/sync', (_req, res) => {
   const rows = db.prepare('SELECT * FROM users ORDER BY id ASC').all();
+  const locations = db.prepare('SELECT * FROM locations ORDER BY active DESC, name ASC').all();
   res.json({
     serverTime: timestamp(),
     users: rows.map(syncUser),
+    locations: locations.map(publicLocation),
   });
+});
+
+app.get('/api/locations', (_req, res) => {
+  const rows = db.prepare('SELECT * FROM locations ORDER BY active DESC, name ASC').all();
+  res.json({ locations: rows.map(publicLocation) });
+});
+
+// Dashboard admin mengirim seluruh daftar titik geofence sekaligus.
+app.put('/api/locations', (req, res) => {
+  try {
+    const list = req.body?.locations;
+    if (!Array.isArray(list)) return res.status(422).json({ error: 'locations harus berupa array' });
+
+    const clean = list.map((item) => {
+      const id = String(item?.id || '').trim();
+      const name = String(item?.name || '').trim();
+      const lat = Number(item?.lat);
+      const lng = Number(item?.lng);
+      const radius = Number(item?.radius ?? 100);
+      if (!id || !name) throw new Error('Setiap lokasi wajib punya id dan nama');
+      if (!Number.isFinite(lat) || Math.abs(lat) > 90) throw new Error(`Latitude ${name} tidak valid`);
+      if (!Number.isFinite(lng) || Math.abs(lng) > 180) throw new Error(`Longitude ${name} tidak valid`);
+      if (!Number.isFinite(radius) || radius <= 0) throw new Error(`Radius ${name} tidak valid`);
+      return {
+        id,
+        name,
+        lat,
+        lng,
+        radius,
+        note: String(item?.note || '').trim(),
+        active: item?.active ? 1 : 0,
+      };
+    });
+
+    const now = timestamp();
+    db.exec('BEGIN');
+    try {
+      db.prepare('DELETE FROM locations').run();
+      const insert = db.prepare(
+        'INSERT INTO locations (id, name, lat, lng, radius, note, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      );
+      for (const item of clean) {
+        insert.run(item.id, item.name, item.lat, item.lng, item.radius, item.note, item.active, now);
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    const rows = db.prepare('SELECT * FROM locations ORDER BY active DESC, name ASC').all();
+    res.json({ locations: rows.map(publicLocation) });
+  } catch (err) {
+    res.status(422).json({ error: err.message || 'Gagal menyimpan lokasi' });
+  }
 });
 
 app.get('/api/users', (_req, res) => {
@@ -326,13 +395,29 @@ app.get('/api/attendance', (req, res) => {
       matchScore: r.match_score,
       device: r.device,
       photo: r.photo || '',
+      lat: r.lat,
+      lng: r.lng,
+      accuracy: r.accuracy,
+      geofence: r.geofence || '',
     })),
   });
 });
 
 app.post('/api/attendance', (req, res) => {
   try {
-    const { username, type, date, timestamp: ts, matchScore = null, device = '', photo: rawPhoto = '' } = req.body || {};
+    const {
+      username,
+      type,
+      date,
+      timestamp: ts,
+      matchScore = null,
+      device = '',
+      photo: rawPhoto = '',
+      lat = null,
+      lng = null,
+      accuracy = null,
+      geofence = '',
+    } = req.body || {};
     if (!username) return res.status(422).json({ error: 'Username wajib diisi' });
     if (!['in', 'out'].includes(type)) return res.status(422).json({ error: 'Tipe absensi tidak valid' });
     const photo = typeof rawPhoto === 'string' ? rawPhoto.trim() : '';
@@ -350,12 +435,28 @@ app.post('/api/attendance', (req, res) => {
     const recordDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : now.slice(0, 10);
     const recordTs = ts && !Number.isNaN(Date.parse(ts)) ? new Date(ts).toISOString() : now;
 
+    const numOrNull = (value) => (Number.isFinite(Number(value)) && value !== null && value !== '' ? Number(value) : null);
     const info = db
       .prepare(
-        `INSERT INTO attendance (user_id, username, name, type, date, timestamp, match_score, device, photo, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO attendance (user_id, username, name, type, date, timestamp, match_score, device, photo, lat, lng, accuracy, geofence, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(user.id, user.username, user.name, type, recordDate, recordTs, matchScore, String(device || ''), photo, now);
+      .run(
+        user.id,
+        user.username,
+        user.name,
+        type,
+        recordDate,
+        recordTs,
+        matchScore,
+        String(device || ''),
+        photo,
+        numOrNull(lat),
+        numOrNull(lng),
+        numOrNull(accuracy),
+        String(geofence || ''),
+        now
+      );
 
     res.status(201).json({
       attendance: {
@@ -369,6 +470,10 @@ app.post('/api/attendance', (req, res) => {
         matchScore,
         device: String(device || ''),
         photo,
+        lat: numOrNull(lat),
+        lng: numOrNull(lng),
+        accuracy: numOrNull(accuracy),
+        geofence: String(geofence || ''),
       },
     });
   } catch (err) {

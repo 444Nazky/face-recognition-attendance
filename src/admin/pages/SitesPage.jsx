@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import OfflineMapPreview from '../components/OfflineMapPreview.jsx';
 import {
+  fetchLocationsFromServer,
   getLocations,
   isValidCoord,
   parseGmapsUrl,
   saveLocations,
+  saveLocationsToServer,
   uid,
 } from '../../lib/office.js';
 
@@ -104,10 +106,27 @@ export default function SitesPage({ userCount, notify }) {
   const active = locations.find((l) => l.active) || locations[0];
   const shownRadius = radiusDraft ?? active?.radius ?? 100;
 
+  useEffect(() => {
+    let alive = true;
+    fetchLocationsFromServer()
+      .then((list) => {
+        if (!alive || !list.length) return;
+        setLocations(list);
+        saveLocations(list);
+      })
+      .catch(() => {
+        // tetap memakai cache lokal bila server tidak bisa diakses
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   function persist(next) {
     setLocations(next);
     saveLocations(next);
     setRadiusDraft(null);
+    saveLocationsToServer(next).catch((err) => notify(`Gagal menyimpan lokasi: ${err.message}`, 'error'));
   }
 
   function setActiveSite(id) {

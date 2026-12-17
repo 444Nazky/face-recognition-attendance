@@ -41,12 +41,33 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(date);
   CREATE INDEX IF NOT EXISTS idx_attendance_username ON attendance(username);
+  CREATE TABLE IF NOT EXISTS locations (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    lat REAL NOT NULL,
+    lng REAL NOT NULL,
+    radius REAL NOT NULL DEFAULT 100,
+    note TEXT DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
 `);
 
 // Migrasi database lama: simpan foto selfie wajah yang terverifikasi saat absensi.
 const attendanceColumns = db.prepare('PRAGMA table_info(attendance)').all();
 if (!attendanceColumns.some((column) => column.name === 'photo')) {
   db.exec("ALTER TABLE attendance ADD COLUMN photo TEXT NOT NULL DEFAULT ''");
+}
+// Migrasi database lama: simpan posisi GPS & hasil pemeriksaan geofence saat absensi.
+for (const [name, ddl] of [
+  ['lat', 'REAL'],
+  ['lng', 'REAL'],
+  ['accuracy', 'REAL'],
+  ['geofence', "TEXT NOT NULL DEFAULT ''"],
+]) {
+  if (!attendanceColumns.some((column) => column.name === name)) {
+    db.exec(`ALTER TABLE attendance ADD COLUMN ${name} ${ddl}`);
+  }
 }
 
 export default db;
