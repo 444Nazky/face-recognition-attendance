@@ -6,7 +6,9 @@ import {
   averageDescriptors,
   cameraErrorMessage,
   captureSnapshot,
+  createBlinkTracker,
   detectFace,
+  faceEar,
   identifyBestMatch,
   loadFaceModels,
   openCamera,
@@ -58,16 +60,6 @@ function isFaceInGuide(mapped) {
   return nx * nx + ny * ny <= 1;
 }
 
-// Eye Aspect Ratio untuk mendeteksi kedipan mata (anti-spoofing liveness).
-function eyeAspectRatio(points) {
-  if (!points || points.length < 6) return null;
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const horizontal = 2 * dist(points[0], points[3]);
-  if (!horizontal) return null;
-  const vertical = dist(points[1], points[5]) + dist(points[2], points[4]);
-  return vertical / horizontal;
-}
-
 function mapDetectionToScreen(det, video, stage) {
   if (!det?.detection?.box || !video || !stage) return null;
   const rect = stage.getBoundingClientRect();
@@ -117,7 +109,7 @@ export default function FaceScanOverlay({
   const badRef = useRef(0);
   const samplesRef = useRef([]);
   const skipUntilRef = useRef(0);
-  const eyesClosedRef = useRef(false);
+  const blinkTrackerRef = useRef(createBlinkTracker());
   const livenessRef = useRef(false);
   const matchSinceRef = useRef(0);
   const usersRef = useRef(users);
@@ -142,7 +134,7 @@ export default function FaceScanOverlay({
     badRef.current = 0;
     samplesRef.current = [];
     skipUntilRef.current = 0;
-    eyesClosedRef.current = false;
+    blinkTrackerRef.current.reset();
     livenessRef.current = false;
     matchSinceRef.current = 0;
     setPhase('starting');
@@ -169,7 +161,7 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      eyesClosedRef.current = false;
+      blinkTrackerRef.current.reset();
       livenessRef.current = false;
       matchSinceRef.current = 0;
       setProgress(0);
@@ -209,7 +201,7 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      eyesClosedRef.current = false;
+      blinkTrackerRef.current.reset();
       livenessRef.current = false;
       matchSinceRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
@@ -237,7 +229,7 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      eyesClosedRef.current = false;
+      blinkTrackerRef.current.reset();
       livenessRef.current = false;
       matchSinceRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
@@ -287,17 +279,11 @@ export default function FaceScanOverlay({
           setPhase('scanning');
 
           // Liveness: wajah asli harus berkedip. Foto/cetakan statis tidak lolos.
-          const earLeft = eyeAspectRatio(det.landmarks?.getLeftEye());
-          const earRight = eyeAspectRatio(det.landmarks?.getRightEye());
-          const ear = earLeft != null && earRight != null ? (earLeft + earRight) / 2 : earLeft ?? earRight;
-          if (ear != null) {
-            if (ear < 0.18) {
-              eyesClosedRef.current = true;
-            } else if (eyesClosedRef.current && ear > 0.24) {
-              eyesClosedRef.current = false;
-              livenessRef.current = true;
-              setLivenessHint(false);
-            }
+          const ear = faceEar(det);
+          if (ear != null && blinkTrackerRef.current.update(ear).blinked) {
+            livenessRef.current = true;
+            matchSinceRef.current = 0;
+            setLivenessHint(false);
           }
 
           samplesRef.current.push(Array.from(det.descriptor));

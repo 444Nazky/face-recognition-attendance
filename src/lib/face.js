@@ -295,3 +295,99 @@ export function cameraErrorMessage(err) {
   }
   return err?.message || 'Gagal membuka kamera.';
 }
+
+// Rasio mata terbuka/tertutup untuk liveness (anti-spoofing kedipan).
+export function eyeAspectRatio(points) {
+  if (!points || points.length < 6) return null;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const horizontal = 2 * dist(points[0], points[3]);
+  if (!horizontal) return null;
+  const vertical = dist(points[1], points[5]) + dist(points[2], points[4]);
+  return vertical / horizontal;
+}
+
+export function faceEar(detection) {
+  const left = eyeAspectRatio(detection?.landmarks?.getLeftEye?.());
+  const right = eyeAspectRatio(detection?.landmarks?.getRightEye?.());
+  if (left == null && right == null) return null;
+  if (left == null) return right;
+  if (right == null) return left;
+  return (left + right) / 2;
+}
+
+// Deteksi kedipan dengan ambang relatif terhadap lebar mata saat terbuka,
+// sehingga tetap akurat untuk berbagai bentuk mata dan pencahayaan.
+export function createBlinkTracker() {
+  return {
+    baseline: 0,
+    closed: false,
+    blinked: false,
+    update(ear) {
+      this.blinked = false;
+      if (ear == null || !Number.isFinite(ear)) return this;
+      if (this.baseline === 0 || ear > this.baseline) this.baseline = ear;
+      else this.baseline = this.baseline * 0.995 + ear * 0.005;
+      if (ear < this.baseline * 0.68) {
+        this.closed = true;
+      } else if (this.closed && ear > this.baseline * 0.85) {
+        this.closed = false;
+        this.blinked = true;
+      }
+      return this;
+    },
+    reset() {
+      this.closed = false;
+      this.blinked = false;
+    },
+  };
+}
+
+// Perkiraan arah hadap dari landmark 68 titik: posisi ujung hidung
+// relatif terhadap titik tengah kedua mata, dinormalisasi jarak mata.
+export function estimateHeadPose(detection) {
+  try {
+    const landmarks = detection?.landmarks;
+    if (!landmarks) return null;
+    const avg = (points) => {
+      let x = 0;
+      let y = 0;
+      for (const p of points) {
+        x += p.x;
+        y += p.y;
+      }
+      return { x: x / points.length, y: y / points.length };
+    };
+    const eyeLeft = avg(landmarks.getLeftEye());
+    const eyeRight = avg(landmarks.getRightEye());
+    const nose = landmarks.getNose();
+    const tip = nose[3] || nose[Math.floor(nose.length / 2)];
+    const eyeDist = Math.hypot(eyeRight.x - eyeLeft.x, eyeRight.y - eyeLeft.y);
+    if (!eyeDist || eyeDist < 20) return null;
+    const midX = (eyeLeft.x + eyeRight.x) / 2;
+    return { yaw: (tip.x - midX) / eyeDist, eyeDist };
+  } catch {
+    return null;
+  }
+}
+
+const FRONT_YAW_MAX = 0.1;
+const SIDE_YAW_MIN = 0.12;
+
+export function checkHeadPose(detection, direction = 'front') {
+  const pose = estimateHeadPose(detection);
+  if (!pose) return { ok: false, yaw: 0, guide: 'Posisikan wajah di dalam bingkai' };
+  const { yaw } = pose;
+  if (direction === 'left') {
+    return yaw >= SIDE_YAW_MIN
+      ? { ok: true, yaw, guide: '' }
+      : { ok: false, yaw, guide: 'Tolehkan wajah sedikit ke kiri' };
+  }
+  if (direction === 'right') {
+    return yaw <= -SIDE_YAW_MIN
+      ? { ok: true, yaw, guide: '' }
+      : { ok: false, yaw, guide: 'Tolehkan wajah sedikit ke kanan' };
+  }
+  return Math.abs(yaw) <= FRONT_YAW_MAX
+    ? { ok: true, yaw, guide: '' }
+    : { ok: false, yaw, guide: 'Luruskan wajah menghadap kamera' };
+}
