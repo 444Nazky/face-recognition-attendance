@@ -2815,13 +2815,37 @@ body:has(.m-shell) {
   aspect-ratio: 1;
   flex: none;
   overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
 }
-.scan-simple-circle {
+.scan-progress-ring {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  z-index: 3;
+}
+.scan-progress-ring circle {
+  fill: none;
+  stroke-width: 3.2;
+}
+.scan-progress-value {
+  transition: stroke-dashoffset 300ms ease-out, stroke 300ms ease-out;
+}
+.scan-simple-circle {
+  position: relative;
+  width: 100%;
+  height: 100%;
   border-radius: 9999px;
   overflow: hidden;
   background: #f1f5f9;
+  flex: none;
 }
 .scan-simple-video {
   position: absolute;

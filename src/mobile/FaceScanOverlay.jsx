@@ -27,6 +27,9 @@ const COOLDOWN_MS = 3500;
 // Area panduan oval di dalam lingkaran kamera. Wajah di luar area ini tidak dipindai.
 const GUIDE_RX = 0.27;
 const GUIDE_RY = 0.36;
+// Ring progres melingkar 360° di sekeliling lingkaran kamera.
+const RING_RADIUS = 47.5;
+const RING_STROKE = 3.2;
 
 function isFaceInGuide(mapped) {
   if (!mapped?.box || !mapped.width || !mapped.height) return false;
@@ -62,6 +65,7 @@ function mapDetectionToScreen(det, video, stage) {
 
 export default function FaceScanOverlay({ users = [], records = [], onRecorded, onClose }) {
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
+  const [progress, setProgress] = useState(0);
   const [fatalError, setFatalError] = useState('');
 
   const stageRef = useRef(null);
@@ -98,6 +102,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     samplesRef.current = [];
     skipUntilRef.current = 0;
     setPhase('starting');
+    setProgress(0);
     setFatalError('');
 
     const registeredUsers = (usersRef.current || []).filter((u) => (u.faceDescriptors || []).length > 0);
@@ -118,6 +123,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
+      setProgress(0);
       setPhase('ready');
     };
 
@@ -148,6 +154,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       stableRef.current = 0;
       badRef.current = 0;
       skipUntilRef.current = Date.now() + COOLDOWN_MS;
+      setProgress(100);
       setPhase('success');
       scheduleReset();
       if (onRecorded) {
@@ -164,6 +171,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       stableRef.current = 0;
       badRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
+      setProgress(0);
       setPhase('error');
       scheduleReset();
     };
@@ -192,6 +200,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
+          setProgress(0);
           setPhase('ready');
         } else if (det) {
           setPhase('scanning');
@@ -215,6 +224,12 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
             badRef.current += 1;
           }
 
+          // Progres ring naik bertahap mengikuti sampel dan stabilitas wajah,
+          // lalu 100% saat verifikasi berhasil.
+          const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
+          const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
+          setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
+
           if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
             triggerSuccess(match);
           } else if (fullWindow && badRef.current >= SCAN_MISMATCH_LIMIT) {
@@ -224,6 +239,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
+          setProgress(0);
           setPhase('ready');
         }
       } catch (err) {
@@ -266,6 +282,8 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
   }, []);
 
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : phase === 'scanning' ? 'scanning' : 'idle';
+  const ringDone = phase === 'success';
+  const ringColor = ringDone ? '#10B981' : progress > 0 ? '#2563EB' : '#9CA3AF';
   const statusText = fatalError
     ? fatalError
     : phase === 'success'
@@ -285,7 +303,27 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
       </div>
 
       <div className="scan-simple-body">
-        <div className="scan-circle-wrap">
+        <div className="scan-circle-wrap relative flex items-center justify-center p-2.5">
+          <svg
+            className="scan-progress-ring absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+          >
+            <circle cx="50" cy="50" r={RING_RADIUS} fill="none" stroke="#E5E7EB" strokeWidth={RING_STROKE} />
+            <circle
+              className="scan-progress-value"
+              cx="50"
+              cy="50"
+              r={RING_RADIUS}
+              fill="none"
+              strokeWidth={RING_STROKE}
+              pathLength="100"
+              strokeLinecap="round"
+              stroke={ringColor}
+              strokeDasharray={ringDone ? 'none' : '100'}
+              strokeDashoffset={ringDone ? 0 : 100 - progress}
+            />
+          </svg>
           <div className="scan-simple-circle" ref={stageRef}>
             <video ref={videoRef} className="scan-simple-video" autoPlay playsInline muted />
             {fatalError && (
