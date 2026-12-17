@@ -28,8 +28,8 @@ const COOLDOWN_MS = 3500;
 const GUIDE_RX = 0.27;
 const GUIDE_RY = 0.36;
 // Ring progres melingkar di luar lingkaran kamera (dengan jarak agar utuh 360°).
-const RING_RADIUS = 48;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const RING_RADIUS = 47.5;
+const RING_STROKE = 3.2;
 
 function isFaceInGuide(mapped) {
   if (!mapped?.box || !mapped.width || !mapped.height) return false;
@@ -281,8 +281,16 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
   }, []);
 
   // Warna ring mengikuti gaya uji live admin: abu-abu saat menunggu,
-  // biru saat memindai, hijau emerald saat berhasil.
+  // biru saat memindai, hijau emerald saat berhasil (100%).
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : progress > 0 ? 'scanning' : 'idle';
+  const ringColor =
+    phase === 'success'
+      ? '#10B981'
+      : phase === 'error'
+        ? '#EF4444'
+        : progress > 0
+          ? '#2563EB'
+          : '#9CA3AF';
   const statusText = fatalError
     ? fatalError
     : phase === 'success'
@@ -303,16 +311,24 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
 
       <div className="scan-simple-body">
         <div className={`scan-ring-wrap tone-${tone}`}>
-          <svg className="scan-ring" viewBox="0 0 100 100" aria-hidden="true">
-            <circle className="scan-ring-track" cx="50" cy="50" r={RING_RADIUS} strokeWidth="4" />
+          <svg
+            className="scan-ring absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+          >
+            <circle cx="50" cy="50" r={RING_RADIUS} fill="none" stroke="#E5E7EB" strokeWidth={RING_STROKE} />
             <circle
               className="scan-ring-fill"
               cx="50"
               cy="50"
               r={RING_RADIUS}
-              strokeWidth="4"
-              strokeDasharray={RING_CIRCUMFERENCE}
-              strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress / 100)}
+              fill="none"
+              stroke={ringColor}
+              strokeWidth={RING_STROKE}
+              pathLength="100"
+              strokeDasharray="100"
+              strokeDashoffset={100 - progress}
+              strokeLinecap="round"
             />
           </svg>
 
