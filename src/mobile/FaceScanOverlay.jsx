@@ -17,6 +17,7 @@ import {
 } from '../lib/face.js';
 import { getDailyState, todayStr } from '../lib/store.js';
 import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.js';
+import { LivenessSession, SPOOF_WARNING_TEXT } from '../lib/liveness.js';
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
 // bingkai supaya descriptor cukup stabil.
@@ -81,6 +82,7 @@ export default function FaceScanOverlay({
   const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
   const [verifiedUser, setVerifiedUser] = useState(null);
+  const [livenessWarning, setLivenessWarning] = useState(null);
 
   const stageRef = useRef(null);
   const videoRef = useRef(null);
@@ -126,6 +128,8 @@ export default function FaceScanOverlay({
     setToastInfo(null);
     setVerifiedUser(null);
     setFatalError('');
+    setLivenessWarning(null);
+    const liveness = new LivenessSession({ autoRestart: true });
 
     const registeredUsers = (usersRef.current || []).filter((u) => (u.faceDescriptors || []).length > 0);
     if (!registeredUsers.length) {
@@ -146,11 +150,13 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
+      liveness.startFresh();
       setProgress(0);
       setHintText('');
       setToastInfo(null);
       setVerifiedUser(null);
       setErrorText('');
+      setLivenessWarning(null);
       setPhase('ready');
     };
 
@@ -185,8 +191,10 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
+      liveness.startFresh();
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setHintText('');
+      setLivenessWarning(null);
       setVerifiedUser({
         name: match.name || '',
         nip: match.nip || '',
@@ -216,10 +224,12 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
+      liveness.startFresh();
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setProgress(0);
       setHintText('');
       setVerifiedUser(null);
+      setLivenessWarning(null);
       setErrorText(message);
       setToastInfo({
         key: `error-${Date.now()}`,
@@ -257,6 +267,38 @@ export default function FaceScanOverlay({
         const det = await detectFace(video);
         if (!runRef.current || cancelled) return;
         if (det) {
+          const lv = liveness.evaluate({
+            detection: det,
+            video,
+            box: det.detection?.box,
+            now: Date.now(),
+          });
+          if (lv.blocked || lv.spoof) {
+            samplesRef.current = [];
+            stableRef.current = 0;
+            badRef.current = 0;
+            scanStartRef.current = 0;
+            setLivenessWarning({
+              level: lv.restartRequired || lv.spoofLevel === 'reset' ? 'reset' : 'warn',
+              text: SPOOF_WARNING_TEXT,
+            });
+            setHintText(SPOOF_WARNING_TEXT);
+            setProgress(0);
+            setPhase('ready');
+          } else if (!lv.challengeDone) {
+            samplesRef.current = [];
+            stableRef.current = 0;
+            badRef.current = 0;
+            scanStartRef.current = 0;
+            setLivenessWarning(null);
+            const total = lv.step?.total || 1;
+            const idx = lv.step?.index || 0;
+            const frac = total ? (idx + (lv.step?.progress || 0)) / total : 0;
+            setProgress(Math.min(99, Math.round(frac * 100)));
+            setHintText(lv.guide || lv.step?.label || 'Ikuti instruksi liveness');
+            setPhase('scanning');
+          } else {
+          setLivenessWarning(null);
           const quality = checkFrameQuality(video, det.detection?.box);
           const pose = checkScanPose(det);
           if (!quality.ok || !pose.ok) {
@@ -332,6 +374,7 @@ export default function FaceScanOverlay({
               triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
             }
           }
+          }
         } else {
           samplesRef.current = [];
           stableRef.current = 0;
@@ -385,23 +428,35 @@ export default function FaceScanOverlay({
 
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : phase === 'scanning' ? 'scanning' : 'idle';
   const failed = phase === 'error';
-  const ringDone = phase === 'success' || failed;
+  const livenessLevel = livenessWarning?.level || '';
+  const ringDone = phase === 'success' || failed || Boolean(livenessWarning);
   const ringColor = phase === 'success'
     ? '#10B981'
-    : failed
+    : failed || livenessLevel === 'reset'
       ? '#EF4444'
-      : progress > 0
-        ? '#2563EB'
-        : '#9CA3AF';
+      : livenessLevel === 'warn'
+        ? '#F59E0B'
+        : progress > 0
+          ? '#2563EB'
+          : '#9CA3AF';
   const statusText = fatalError
     ? fatalError
     : phase === 'success'
       ? 'Verifikasi berhasil'
       : phase === 'error'
         ? errorText || 'Wajah tidak dikenali'
-        : phase === 'scanning'
-          ? hintText || 'Memindai wajah...'
-          : hintText || 'Posisikan wajah Anda';
+        : livenessWarning
+          ? livenessLevel === 'reset'
+            ? 'Verifikasi liveness direset. Posisikan wajah asli untuk memulai ulang.'
+            : 'Wajah tidak asli terdeteksi'
+          : phase === 'scanning'
+            ? hintText || 'Memindai wajah...'
+            : hintText || 'Posisikan wajah Anda';
+  const statusTone = phase === 'error' || livenessLevel === 'reset'
+    ? 'error'
+    : livenessLevel === 'warn'
+      ? 'warning'
+      : tone;
   const showToast = (phase === 'success' || phase === 'error') && !fatalError && toastInfo;
 
   return (
@@ -481,10 +536,19 @@ export default function FaceScanOverlay({
         {!(phase === 'success' && !fatalError) && (
           <div className="scan-simple-caption">
             <p
-              className={`scan-simple-status tone-${tone}${failed && !fatalError ? ' animate-face-shake' : ''}`}
+              className={`scan-simple-status tone-${statusTone}${(failed || livenessWarning) && !fatalError ? ' animate-face-shake' : ''}`}
             >
               {statusText}
             </p>
+            {livenessWarning && (
+              <div
+                className={`scan-liveness-warning${livenessLevel === 'reset' ? ' is-reset' : ''}`}
+                role="alert"
+              >
+                <Icon name="alert" size={15} />
+                <span>{livenessWarning.text}</span>
+              </div>
+            )}
           </div>
         )}
       </div>

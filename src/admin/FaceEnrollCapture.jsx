@@ -16,24 +16,12 @@ import {
   stopStream,
   trainFaceDescriptors,
 } from '../lib/face.js';
+import { LivenessSession, SPOOF_WARNING_TEXT } from '../lib/liveness.js';
 import './enroll.css';
 
-// Perekaman dipecah per instruksi pose: hadap depan, kiri, lalu kanan.
-// Sampel hanya direkam setelah posisi wajah sesuai instruksi (perekaman dijeda
-// selama pengguna bergerak), supaya model tidak menerima bingkai dari posisi lama.
-const ENROLL_STEPS = (() => {
-  const base = [
-    { key: 'front', label: 'Hadap lurus ke kamera' },
-    { key: 'left', label: 'Toleh sedikit ke kiri' },
-    { key: 'right', label: 'Toleh sedikit ke kanan' },
-  ];
-  const per = Math.ceil(ENROLL_TARGET_SAMPLES / base.length);
-  return base.map((step, idx) => ({
-    ...step,
-    target: idx === base.length - 1 ? ENROLL_TARGET_SAMPLES - per * (base.length - 1) : per,
-  }));
-})();
-const TOTAL_STEPS = ENROLL_STEPS.length;
+// Liveness aktif (tantangan acak: lurus, kiri, kanan, kedip, buka mulut) wajib
+// selesai sebelum sampel wajah boleh dihitung. Sampel hanya diterima saat
+// liveness terverifikasi dan tidak ada indikasi spoof.
 const SETTLE_FRAMES = 5;
 // Batas simpangan descriptor antar sampel agar wajah tidak bertukar saat perekaman.
 const DESCRIPTOR_DRIFT_MAX = 0.6;
@@ -85,13 +73,15 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
   const [qualityOk, setQualityOk] = useState(false);
   const [mesh, setMesh] = useState(null);
   const [count, setCount] = useState(0);
-  const [stepIndex, setStepIndex] = useState(0);
   const [recording, setRecording] = useState(false);
   const [trained, setTrained] = useState([]);
   const [trainedCount, setTrainedCount] = useState(0);
   const [testScore, setTestScore] = useState(0);
   const [errorMsg, setErrorMsg] = useState('');
   const [retryKey, setRetryKey] = useState(0);
+  const [livenessStep, setLivenessStep] = useState(null);
+  const [warningMsg, setWarningMsg] = useState('');
+  const [warningLevel, setWarningLevel] = useState('');
 
   const videoRef = useRef(null);
   const stageRef = useRef(null);
@@ -106,13 +96,20 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
   const scoresRef = useRef([]);
   const recordingRef = useRef(false);
   const avatarRef = useRef('');
-  const stepRef = useRef(0);
-  const stepSamplesRef = useRef(0);
   const settleRef = useRef(0);
+  const captureSessionRef = useRef(null);
+  const testSessionRef = useRef(null);
+  if (!captureSessionRef.current) captureSessionRef.current = new LivenessSession({ autoRestart: false });
+  if (!testSessionRef.current) testSessionRef.current = new LivenessSession({ autoRestart: true });
 
   function goPhase(next) {
     phaseRef.current = next;
     setPhase(next);
+  }
+
+  function clearWarning() {
+    setWarningMsg('');
+    setWarningLevel('');
   }
 
   useEffect(() => {
@@ -125,10 +122,9 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     recordingRef.current = false;
     avatarRef.current = '';
     phaseRef.current = 'starting';
-    stepRef.current = 0;
-    stepSamplesRef.current = 0;
     settleRef.current = 0;
-    setStepIndex(0);
+    captureSessionRef.current.startFresh();
+    testSessionRef.current.startFresh();
     setCount(0);
     setTrained([]);
     setTrainedCount(0);
@@ -137,6 +133,9 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     setDetected(false);
     setQualityOk(false);
     setMesh(null);
+    setLivenessStep(null);
+    setWarningMsg('');
+    setWarningLevel('');
     setPhase('starting');
     setStatus('Menyiapkan model pengenalan wajah...');
     setErrorMsg('');
@@ -165,103 +164,144 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
           const ready = quality.ok;
           const recOn = recordingRef.current;
           const collected = descriptorsRef.current.length;
+          const now = Date.now();
 
           if (currentPhase === 'capture') {
             setQualityOk(ready);
             if (recOn && collected < ENROLL_TARGET_SAMPLES) {
-              if (!quality.ok) {
+              const lv = captureSessionRef.current.evaluate({
+                detection: det,
+                video,
+                box: rawBox,
+                now,
+              });
+              setLivenessStep(lv.step);
+              if (lv.blocked || lv.spoof) {
                 settleRef.current = 0;
                 setMesh(mapped);
-                setStatus(`${quality.reason || 'Gambar kurang jelas'}. Posisikan wajah di depan kamera.`);
-              } else {
-                const step = ENROLL_STEPS[Math.min(stepRef.current, TOTAL_STEPS - 1)];
-                const pose = checkHeadPose(det, step.key);
-                const stepReady = pose.ok;
-                const guide = pose.guide;
-
-                setMesh(mapped);
-                if (!stepReady) {
-                  // Tidak ada sampel yang masuk saat pengguna bergerak.
-                  settleRef.current = 0;
-                  setStatus(`Sesuaikan posisi: ${guide || 'arahkan wajah ke kamera'}`);
-                } else if (settleRef.current < SETTLE_FRAMES) {
-                  settleRef.current += 1;
-                  setStatus(
-                    `Tahan posisi (${settleRef.current}/${SETTLE_FRAMES})...`
-                  );
+                setWarningMsg(SPOOF_WARNING_TEXT);
+                setWarningLevel(lv.restartRequired || lv.spoofLevel === 'reset' ? 'reset' : 'warn');
+                if (lv.restartRequired) {
+                  recordingRef.current = false;
+                  setRecording(false);
+                  setStatus('Verifikasi liveness dihentikan. Tekan Start untuk memulai ulang verifikasi.');
                 } else {
-                  const rawDescriptor = Array.from(det.descriptor);
-                  const meanDescriptor = averageDescriptors(descriptorsRef.current.slice(-30));
-                  if (
-                    meanDescriptor &&
-                    descriptorsRef.current.length >= 5 &&
-                    euclideanDistance(rawDescriptor, meanDescriptor) > DESCRIPTOR_DRIFT_MAX
-                  ) {
+                  setStatus(SPOOF_WARNING_TEXT);
+                }
+              } else {
+                clearWarning();
+                if (!lv.challengeDone) {
+                  settleRef.current = 0;
+                  setMesh(mapped);
+                  setStatus(
+                    `Verifikasi liveness ${lv.step.index + 1}/${lv.step.total}: ${lv.step.label}`
+                  );
+                } else if (!quality.ok) {
+                  settleRef.current = 0;
+                  setMesh(mapped);
+                  setStatus(`${quality.reason || 'Gambar kurang jelas'}. Posisikan wajah di depan kamera.`);
+                } else {
+                  const pose = checkHeadPose(det, 'front');
+                  setMesh(mapped);
+                  if (!pose.ok) {
                     settleRef.current = 0;
-                    setStatus('Wajah tidak konsisten — tahan posisi wajah yang sama.');
+                    setStatus(`Sesuaikan posisi: ${pose.guide || 'arahkan wajah lurus ke kamera'}`);
+                  } else if (settleRef.current < SETTLE_FRAMES) {
+                    settleRef.current += 1;
+                    setStatus(`Tahan posisi (${settleRef.current}/${SETTLE_FRAMES})...`);
                   } else {
-                    if (!avatarRef.current) avatarRef.current = captureSnapshot(video, 240);
-                    descriptorsRef.current.push(rawDescriptor);
-                    stepSamplesRef.current += 1;
-                    const next = descriptorsRef.current.length;
-                    setCount(next);
-                    setStatus(
-                      `Merekam ${step.label.toLowerCase()}... ${next} / ${ENROLL_TARGET_SAMPLES} sampel`
-                    );
-                    if (stepSamplesRef.current >= step.target && stepRef.current < TOTAL_STEPS - 1) {
-                      stepRef.current += 1;
-                      stepSamplesRef.current = 0;
+                    const rawDescriptor = Array.from(det.descriptor);
+                    const meanDescriptor = averageDescriptors(descriptorsRef.current.slice(-30));
+                    if (
+                      meanDescriptor &&
+                      descriptorsRef.current.length >= 5 &&
+                      euclideanDistance(rawDescriptor, meanDescriptor) > DESCRIPTOR_DRIFT_MAX
+                    ) {
                       settleRef.current = 0;
-                      setStepIndex(stepRef.current);
-                      setStatus(`Bersiap: ${ENROLL_STEPS[stepRef.current].label}`);
-                    }
-                    if (next >= ENROLL_TARGET_SAMPLES) {
-                      recordingRef.current = false;
-                      setRecording(false);
-                      goPhase('collected');
-                      setStatus('100 sampel berhasil dikumpulkan. Simpan wajah atau uji live terlebih dahulu.');
+                      setStatus('Wajah tidak konsisten — tahan posisi wajah yang sama.');
+                    } else {
+                      if (!avatarRef.current) avatarRef.current = captureSnapshot(video, 240);
+                      descriptorsRef.current.push(rawDescriptor);
+                      const next = descriptorsRef.current.length;
+                      setCount(next);
+                      setStatus(`Merekam depan... ${next} / ${ENROLL_TARGET_SAMPLES} sampel`);
+                      if (next >= ENROLL_TARGET_SAMPLES) {
+                        recordingRef.current = false;
+                        setRecording(false);
+                        goPhase('collected');
+                        setStatus('100 sampel berhasil dikumpulkan. Simpan wajah atau uji live terlebih dahulu.');
+                      }
                     }
                   }
                 }
               }
             } else {
               setMesh(mapped);
+              clearWarning();
+              setLivenessStep(null);
               if (!quality.ok) {
                 setStatus(`${quality.reason || 'Gambar kurang jelas'}. Posisikan wajah di depan kamera`);
               } else {
                 setStatus(
                   recOn
                     ? 'Merekam... tahan posisi wajah sesuai instruksi'
-                    : 'Wajah terdeteksi. Tekan Start untuk mulai menangkap sampel'
+                    : collected >= ENROLL_TARGET_SAMPLES
+                      ? 'Sampel lengkap. Uji live atau simpan wajah.'
+                      : 'Wajah terdeteksi. Tekan Start untuk mulai verifikasi liveness'
                 );
               }
             }
           } else if (currentPhase === 'test') {
-            const pose = checkHeadPose(det, 'front');
-            if (!ready || !pose.ok) {
+            const lv = testSessionRef.current.evaluate({
+              detection: det,
+              video,
+              box: rawBox,
+              now,
+            });
+            setLivenessStep(lv.step);
+            if (lv.blocked || lv.spoof) {
               scoresRef.current = [];
               setTestScore(0);
               setQualityOk(false);
               setMesh(mapped);
-              setStatus(
-                !quality.ok
-                  ? `${quality.reason || 'Gambar kurang jelas'}. Posisikan wajah di depan kamera`
-                  : `Sesuaikan posisi: ${pose.guide || 'arahkan wajah lurus ke kamera'}`
-              );
-            } else {
-              const match = bestMatchForUser(det.descriptor, trainedRef.current);
-              const score = match ? match.score : 0;
-              const recent = [...scoresRef.current.slice(-4), score];
-              scoresRef.current = recent;
-              const avg = Math.round(recent.reduce((a, b) => a + b, 0) / recent.length);
-              setTestScore(avg);
-              setQualityOk(true);
+              setWarningMsg(SPOOF_WARNING_TEXT);
+              setWarningLevel(lv.restartRequired || lv.spoofLevel === 'reset' ? 'reset' : 'warn');
+              setStatus(SPOOF_WARNING_TEXT);
+            } else if (!lv.challengeDone) {
+              scoresRef.current = [];
+              setTestScore(0);
+              setQualityOk(false);
               setMesh(mapped);
-              setStatus(
-                avg >= ENROLL_MATCH_THRESHOLD
-                  ? `Uji live berhasil. Kecocokan ${avg}% dengan wajah yang baru didaftarkan.`
-                  : `Kecocokan ${avg}%. Arahkan wajah lurus ke kamera (minimal ${ENROLL_MATCH_THRESHOLD}%).`
-              );
+              clearWarning();
+              setStatus(`Verifikasi liveness ${lv.step.index + 1}/${lv.step.total}: ${lv.step.label}`);
+            } else {
+              clearWarning();
+              const pose = checkHeadPose(det, 'front');
+              if (!ready || !pose.ok) {
+                scoresRef.current = [];
+                setTestScore(0);
+                setQualityOk(false);
+                setMesh(mapped);
+                setStatus(
+                  !quality.ok
+                    ? `${quality.reason || 'Gambar kurang jelas'}. Posisikan wajah di depan kamera`
+                    : `Sesuaikan posisi: ${pose.guide || 'arahkan wajah lurus ke kamera'}`
+                );
+              } else {
+                const match = bestMatchForUser(det.descriptor, trainedRef.current);
+                const score = match ? match.score : 0;
+                const recent = [...scoresRef.current.slice(-4), score];
+                scoresRef.current = recent;
+                const avg = Math.round(recent.reduce((a, b) => a + b, 0) / recent.length);
+                setTestScore(avg);
+                setQualityOk(true);
+                setMesh(mapped);
+                setStatus(
+                  avg >= ENROLL_MATCH_THRESHOLD
+                    ? `Uji live berhasil. Kecocokan ${avg}% dengan wajah yang baru didaftarkan.`
+                    : `Kecocokan ${avg}%. Arahkan wajah lurus ke kamera (minimal ${ENROLL_MATCH_THRESHOLD}%).`
+                );
+              }
             }
           } else {
             setQualityOk(ready);
@@ -272,14 +312,20 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
           setQualityOk(false);
           setMesh(null);
           if (currentPhase === 'capture') {
+            setWarningMsg('');
+            setWarningLevel('');
+            setLivenessStep(null);
             if (recordingRef.current) {
-              setStatus('Wajah tidak terdeteksi. Posisikan wajah di depan kamera (perekaman tetap berjalan)');
+              setStatus('Wajah tidak terdeteksi. Posisikan wajah di depan kamera (verifikasi liveness menunggu)');
             } else {
               setStatus('Posisikan wajah lurus ke kamera');
             }
           } else if (currentPhase === 'test') {
             scoresRef.current = [];
             setTestScore(0);
+            setWarningMsg('');
+            setWarningLevel('');
+            setLivenessStep(null);
             setStatus('Wajah tidak terdeteksi. Arahkan wajah lurus ke kamera');
           }
         }
@@ -332,7 +378,20 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
   const testReady = detected && qualityOk && testScore >= ENROLL_MATCH_THRESHOLD;
   const isTest = phase === 'test';
   const busy = phase === 'training';
-  const direction = ENROLL_STEPS[Math.min(stepIndex, TOTAL_STEPS - 1)].label;
+  const challengeActive = Boolean(livenessStep && livenessStep.key !== 'done');
+  const directionLabel = complete
+    ? 'Sampel lengkap'
+    : isTest
+      ? challengeActive
+        ? `Liveness ${livenessStep.index + 1}/${livenessStep.total}: ${livenessStep.label}`
+        : 'Uji live kecocokan wajah'
+      : recording
+        ? challengeActive
+          ? `Liveness ${livenessStep.index + 1}/${livenessStep.total}: ${livenessStep.label}`
+          : complete
+            ? 'Sampel lengkap'
+            : 'Verifikasi liveness selesai'
+        : 'Verifikasi liveness sebelum merekam';
 
   function toggleRecording() {
     if (recordingRef.current) {
@@ -342,7 +401,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
         setStatus(
           descriptorsRef.current.length
             ? `${descriptorsRef.current.length} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul. Tekan Start untuk melanjutkan.`
-            : 'Wajah terdeteksi. Tekan Start untuk mulai menangkap sampel'
+            : 'Wajah terdeteksi. Tekan Start untuk mulai verifikasi liveness'
         );
       }
       return;
@@ -350,18 +409,19 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     if (complete || phaseRef.current !== 'capture') return;
     scoresRef.current = [];
     setTestScore(0);
+    settleRef.current = 0;
+    captureSessionRef.current.startFresh();
+    clearWarning();
+    setLivenessStep(null);
     recordingRef.current = true;
     setRecording(true);
-    setStatus('Merekam dimulai. Ikuti instruksi arah kepala');
+    setStatus('Verifikasi liveness dimulai. Ikuti instruksi gerakan wajah');
   }
 
   function resetSamples() {
     descriptorsRef.current = [];
     setCount(0);
-    stepRef.current = 0;
-    stepSamplesRef.current = 0;
     settleRef.current = 0;
-    setStepIndex(0);
     recordingRef.current = false;
     setRecording(false);
     avatarRef.current = '';
@@ -369,6 +429,10 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     setTrained([]);
     setTrainedCount(0);
     setTestScore(0);
+    captureSessionRef.current.startFresh();
+    testSessionRef.current.startFresh();
+    clearWarning();
+    setLivenessStep(null);
     if (phaseRef.current !== 'training') {
       goPhase('capture');
       setStatus('Posisikan wajah lurus ke kamera');
@@ -405,6 +469,9 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     if (descriptorsRef.current.length < ENROLL_TARGET_SAMPLES) return;
     recordingRef.current = false;
     setRecording(false);
+    testSessionRef.current.startFresh();
+    clearWarning();
+    setLivenessStep(null);
     goPhase('training');
     setStatus(`Melatih embedding wajah dari ${descriptorsRef.current.length} sampel...`);
     setTimeout(() => {
@@ -412,7 +479,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
       scoresRef.current = [];
       setTestScore(0);
       goPhase('test');
-      setStatus('Uji live. Arahkan wajah lurus ke kamera untuk mengukur kecocokan.');
+      setStatus('Uji live. Selesaikan verifikasi liveness untuk mengukur kecocokan.');
     }, 80);
   }
 
@@ -472,13 +539,13 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
         <div className="enroll-circle-wrap">
           <svg className="enroll-ring" viewBox="0 0 100 100" aria-hidden="true">
             <circle
-              className="enroll-ring-track"
+              className={`enroll-ring-track${warningLevel ? ` is-${warningLevel}` : ''}`}
               cx="50"
               cy="50"
               r={ENROLL_RING_RADIUS}
             />
             <circle
-              className={`enroll-ring-progress${complete ? ' is-complete' : ''}`}
+              className={`enroll-ring-progress${complete ? ' is-complete' : ''}${warningLevel ? ` is-${warningLevel}` : ''}`}
               cx="50"
               cy="50"
               r={ENROLL_RING_RADIUS}
@@ -486,7 +553,10 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
               strokeDashoffset={ringOffset}
             />
           </svg>
-          <div className={`enroll-circle${recording ? ' is-capturing' : ''}`} ref={stageRef}>
+          <div
+            className={`enroll-circle${recording ? ' is-capturing' : ''}${warningLevel ? ` is-${warningLevel}` : ''}`}
+            ref={stageRef}
+          >
             <video ref={videoRef} className="enroll-video" autoPlay playsInline muted />
             {mesh && (
               <svg
@@ -513,11 +583,13 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
 
         <div className="enroll-direction">
           <Icon name={complete ? 'check' : 'target'} size={15} />
-          <strong>{complete ? 'Sampel lengkap' : isTest ? 'Uji live kecocokan wajah' : direction}</strong>
+          <strong>{directionLabel}</strong>
         </div>
-        {isTest && (
+        {(isTest || recording) && !warningLevel && (
           <p className="enroll-direction-sub">
-            Minimal {ENROLL_MATCH_THRESHOLD}% kecocokan agar wajah bisa disimpan.
+            {isTest
+              ? `Selesaikan gerakan liveness lalu tahan wajah lurus. Minimal ${ENROLL_MATCH_THRESHOLD}% kecocokan agar wajah bisa disimpan.`
+              : 'Wajah asli dicek gerakan, kedalaman, dan artefak layar sebelum sampel dihitung.'}
           </p>
         )}
       </div>
@@ -533,7 +605,13 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
               {count}/{ENROLL_TARGET_SAMPLES}
             </span>
           </div>
-          {complete && (
+          {warningMsg && (
+            <div className={`enroll-warning${warningLevel === 'reset' ? ' is-reset' : ''}`} role="alert">
+              <Icon name="alert" size={15} />
+              <span>{warningMsg}</span>
+            </div>
+          )}
+          {complete && !warningMsg && (
             <p className="enroll-done-label">
               <Icon name="check" size={13} />
               100 sampel berhasil dikumpulkan
@@ -549,7 +627,12 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
               <Icon name="camera" size={14} />
               {recording ? 'Jeda' : 'Start'}
             </button>
-            <button type="button" className="btn ghost sm" onClick={resetSamples} disabled={!count || busy}>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={resetSamples}
+              disabled={(!count && !warningMsg) || busy}
+            >
               <Icon name="refresh" size={14} />
               Reset
             </button>
@@ -579,6 +662,12 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
             </p>
             <span className="enroll-counter sm">{testScore}%</span>
           </div>
+          {warningMsg && (
+            <div className={`enroll-warning${warningLevel === 'reset' ? ' is-reset' : ''}`} role="alert">
+              <Icon name="alert" size={15} />
+              <span>{warningMsg}</span>
+            </div>
+          )}
           <p className="enroll-direction-sub">
             Pembanding: {trainedCount} sampel menjadi {trained.length} centroid embedding.
           </p>

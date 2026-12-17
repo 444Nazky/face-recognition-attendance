@@ -3174,6 +3174,33 @@ body:has(.m-shell) {
 .scan-simple-status.tone-error {
   color: #dc2626;
 }
+.scan-simple-status.tone-warning {
+  color: #d97706;
+}
+.scan-liveness-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+}
+.scan-liveness-warning .ic {
+  flex: none;
+  margin-top: 1px;
+}
+.scan-liveness-warning.is-reset {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
 @media (max-height: 640px) {
   .scan-simple-body {
     gap: 18px;
