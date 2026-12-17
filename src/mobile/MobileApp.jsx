@@ -17,7 +17,7 @@ import {
   todayStr,
 } from '../lib/store.js';
 import { saveLocations } from '../lib/office.js';
-import { verifyGeofence } from '../lib/geo.js';
+import { setGeofenceEnabled, verifyGeofence } from '../lib/geo.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -603,6 +603,7 @@ export default function MobileApp() {
         const faces = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
         const sameData = JSON.stringify(users) === JSON.stringify(localUsers);
         if (Array.isArray(res.locations)) saveLocations(res.locations);
+        if (typeof res.settings?.geofenceEnabled === 'boolean') setGeofenceEnabled(res.settings.geofenceEnabled);
 
         await minCheck;
 

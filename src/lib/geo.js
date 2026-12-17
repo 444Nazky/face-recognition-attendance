@@ -1,6 +1,24 @@
 import { getLocations } from './office.js';
 
 const EARTH_RADIUS_M = 6371000;
+const GEOFENCE_KEY = 'absensi.geofenceEnabled';
+
+export function isGeofenceEnabled() {
+  try {
+    const raw = localStorage.getItem(GEOFENCE_KEY);
+    return raw === null ? true : raw === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export function setGeofenceEnabled(enabled) {
+  try {
+    localStorage.setItem(GEOFENCE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // abaikan
+  }
+}
 
 // Jarak dua koordinat dalam meter (formula haversine).
 export function distanceMeters(lat1, lng1, lat2, lng2) {
@@ -41,6 +59,8 @@ export function getCurrentPosition() {
 
 // Pastikan perangkat berada di dalam radius titik kantor yang aktif.
 export async function verifyGeofence() {
+  // Mode testing developer: admin mematikan geofencing di dashboard.
+  if (!isGeofenceEnabled()) return null;
   const location = getActiveLocation();
   if (!location) {
     throw new Error('Lokasi kantor belum diatur. Minta admin mengisi titik geofence di dashboard Lokasi.');
