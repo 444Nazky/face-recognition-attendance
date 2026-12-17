@@ -2806,8 +2806,8 @@ body:has(.m-shell) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 28px;
-  padding-bottom: 6vh;
+  gap: 24px;
+  padding-bottom: 18vh;
 }
 .scan-ring-wrap {
   position: relative;
@@ -2889,33 +2889,6 @@ body:has(.m-shell) {
   background: #ffffff;
   color: #ef4444;
 }
-.scan-mesh-layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.scan-mesh {
-  filter: drop-shadow(0 0 2.5px rgba(16, 185, 129, 0.8));
-}
-.scan-mesh-dot {
-  fill: #34d399;
-  stroke: #10b981;
-  stroke-width: 0.5;
-}
-.scan-mesh.is-capturing .scan-mesh-dot {
-  animation: scanMeshPulse 1.1s ease-in-out infinite;
-}
-@keyframes scanMeshPulse {
-  0%,
-  100% {
-    opacity: 0.8;
-  }
-  50% {
-    opacity: 1;
-  }
-}
 .scan-simple-oval {
   position: absolute;
   inset: 0;
@@ -2936,47 +2909,33 @@ body:has(.m-shell) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
   width: 100%;
   max-width: 320px;
 }
-.scan-direction {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: #0f172a;
-  font-size: 13px;
+.scan-simple-status {
+  margin: 0;
+  min-height: 27px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   text-align: center;
-}
-.scan-direction .ic {
   color: #9ca3af;
-  flex: none;
   transition: color 0.2s ease;
 }
-.scan-simple-caption.tone-scanning .scan-direction .ic {
+.scan-simple-status.tone-scanning {
   color: #2563eb;
 }
-.scan-simple-caption.tone-success .scan-direction .ic {
+.scan-simple-status.tone-success {
   color: #10b981;
 }
-.scan-simple-caption.tone-error .scan-direction .ic {
+.scan-simple-status.tone-error {
   color: #ef4444;
-}
-.scan-direction strong {
-  font-weight: 600;
-}
-.scan-direction-sub {
-  margin: 0;
-  max-width: 300px;
-  text-align: center;
-  font-size: 11px;
-  line-height: 1.5;
-  color: #475569;
 }
 @media (max-height: 640px) {
   .scan-simple-body {
-    gap: 20px;
-    padding-bottom: 1vh;
+    gap: 18px;
+    padding-bottom: 8vh;
   }
   .scan-ring-wrap {
     width: min(62vw, 264px);
