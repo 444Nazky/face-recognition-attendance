@@ -87,7 +87,7 @@ function isFaceInGuide(mapped) {
   return nx * nx + ny * ny <= 1;
 }
 
-export default function FaceEnrollCapture({ onReady, profile = {} }) {
+export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
   const [phase, setPhase] = useState('starting'); // starting | capture | collected | training | test | error
   const [status, setStatus] = useState('Menyiapkan model pengenalan wajah...');
   const [detected, setDetected] = useState(false);
@@ -206,13 +206,13 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
 
                 setMesh(mapped);
                 if (!ready) {
-                  // Perekaman dijeda: tidak ada sampel yang masuk saat pengguna bergerak.
+                  // Tidak ada sampel yang masuk saat pengguna bergerak.
                   settleRef.current = 0;
-                  setStatus(`Perekaman dijeda - ${guide || 'sesuaikan posisi wajah'}`);
+                  setStatus(`Sesuaikan posisi: ${guide || 'arahkan wajah ke kamera'}`);
                 } else if (settleRef.current < SETTLE_FRAMES) {
                   settleRef.current += 1;
                   setStatus(
-                    `Perekaman dijeda - tahan posisi (${settleRef.current}/${SETTLE_FRAMES})...`
+                    `Tahan posisi (${settleRef.current}/${SETTLE_FRAMES})...`
                   );
                 } else {
                   if (!avatarRef.current) avatarRef.current = captureSnapshot(video, 240);
@@ -230,7 +230,7 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
                     mouthRef.current.reset();
                     mouthDoneRef.current = false;
                     setStepIndex(stepRef.current);
-                    setStatus(`Perekaman dijeda. Bersiap: ${ENROLL_STEPS[stepRef.current].label}`);
+                    setStatus(`Bersiap: ${ENROLL_STEPS[stepRef.current].label}`);
                   }
                   if (next >= ENROLL_TARGET_SAMPLES) {
                     recordingRef.current = false;
@@ -357,7 +357,7 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
       if (phaseRef.current === 'capture' && descriptorsRef.current.length < ENROLL_TARGET_SAMPLES) {
         setStatus(
           descriptorsRef.current.length
-            ? `Perekaman dijeda. ${descriptorsRef.current.length} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul. Tekan Start untuk melanjutkan.`
+            ? `${descriptorsRef.current.length} / ${ENROLL_TARGET_SAMPLES} sampel terkumpul. Tekan Start untuk melanjutkan.`
             : 'Wajah terdeteksi. Tekan Start untuk mulai menangkap sampel'
         );
       }
@@ -460,6 +460,11 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
             <Icon name="refresh" size={14} />
             Coba Lagi
           </button>
+          {onClose && (
+            <button type="button" className="btn ghost" onClick={onClose}>
+              Tutup
+            </button>
+          )}
         </div>
       </div>
     );
@@ -474,6 +479,11 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
           <span>{profile.username ? `@${profile.username}` : 'Akun baru'}</span>
         </div>
         <span className={`enroll-counter${complete ? ' is-done' : ''}`}>{count}/{ENROLL_TARGET_SAMPLES} sampel</span>
+        {onClose && (
+          <button type="button" className="enroll-close" onClick={onClose} aria-label="Tutup pendaftaran wajah">
+            <Icon name="x" size={18} />
+          </button>
+        )}
       </div>
 
       <div className="enroll-fill">
@@ -525,11 +535,11 @@ export default function FaceEnrollCapture({ onReady, profile = {} }) {
           <Icon name={complete ? 'check' : 'target'} size={15} />
           <strong>{complete ? 'Sampel lengkap' : isTest ? 'Uji live kecocokan wajah' : direction}</strong>
         </div>
-        <p className="enroll-direction-sub">
-          {isTest
-            ? `Minimal ${ENROLL_MATCH_THRESHOLD}% kecocokan agar wajah bisa disimpan.`
-            : 'Ikuti instruksi (depan, kiri, kanan, buka mulut). Perekaman otomatis dijeda saat wajah belum sesuai instruksi.'}
-        </p>
+        {isTest && (
+          <p className="enroll-direction-sub">
+            Minimal {ENROLL_MATCH_THRESHOLD}% kecocokan agar wajah bisa disimpan.
+          </p>
+        )}
       </div>
 
       {!isTest ? (

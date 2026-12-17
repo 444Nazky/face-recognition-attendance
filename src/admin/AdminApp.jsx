@@ -97,20 +97,29 @@ function UserModal({ modal, onClose, onSaved, notify }) {
     setStep('face');
   }
 
-  const title =
-    step === 'face'
-      ? `Pendaftaran Wajah • ${existing?.name || form.name || 'Karyawan Baru'}`
-      : editing
-        ? `Edit Karyawan · ${existing?.name}`
-        : 'Tambah Karyawan Baru';
+  const title = editing ? `Edit Karyawan · ${existing?.name}` : 'Tambah Karyawan Baru';
+
+  if (step === 'face') {
+    return (
+      <div className="face-fullpage">
+        <FaceEnrollCapture
+          profile={{ name: existing?.name || form.name, username: existing?.username || '' }}
+          onClose={() => (faceOnly ? onClose() : setStep('form'))}
+          onReady={({ descriptors, avatar }) => saveUser({ faceDescriptors: descriptors, avatar })}
+        />
+        {errorMsg && <p className="form-error face-fullpage-note">{errorMsg}</p>}
+        {saving && <p className="saving-note face-fullpage-note">Menyimpan data &amp; wajah ke server...</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !saving && onClose()}>
-      <div className={`modal${step === 'face' ? ' modal-narrow modal-enroll' : ''}`} role="dialog" aria-modal="true">
+      <div className="modal" role="dialog" aria-modal="true">
         <div className="modal-head">
           <div>
             <h3>{title}</h3>
-            {step === 'form' && <p>Lengkapi data akun karyawan.</p>}
+            <p>Lengkapi data akun karyawan.</p>
           </div>
           <button className="icon-btn" type="button" onClick={onClose} disabled={saving} aria-label="Tutup">
             <Icon name="x" size={16} />
@@ -168,31 +177,6 @@ function UserModal({ modal, onClose, onSaved, notify }) {
             </div>
           )}
 
-          {step === 'face' && (
-            <div className="face-step">
-              <FaceEnrollCapture
-                profile={{ name: existing?.name || form.name, username: existing?.username || '' }}
-                onReady={({ descriptors, avatar }) => saveUser({ faceDescriptors: descriptors, avatar })}
-              />
-              {errorMsg && <p className="form-error">{errorMsg}</p>}
-              {saving && <p className="saving-note">Menyimpan data & wajah ke server...</p>}
-              <div className="modal-actions">
-                <button type="button" className="btn ghost" onClick={onClose} disabled={saving}>
-                  Batal
-                </button>
-                {!faceOnly && (
-                  <button type="button" className="btn ghost" onClick={() => setStep('form')} disabled={saving}>
-                    Kembali ke Data
-                  </button>
-                )}
-                {!faceOnly && editing && (
-                  <button type="button" className="btn ghost" onClick={() => saveUser()} disabled={saving}>
-                    Simpan Tanpa Ganti Wajah
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
