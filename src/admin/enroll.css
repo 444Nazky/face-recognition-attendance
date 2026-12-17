@@ -135,7 +135,7 @@
 
 .enroll-circle-wrap {
   position: relative;
-  width: min(72vh, 72vw, 560px);
+  width: min(calc(100dvh - 250px), 84vw);
   aspect-ratio: 1;
   max-width: 100%;
   flex: none;
@@ -413,7 +413,7 @@
   }
 
   .enroll-circle-wrap {
-    width: min(68vw, 300px);
+    width: min(84vw, calc(100dvh - 230px));
   }
 
   .enroll-direction {
