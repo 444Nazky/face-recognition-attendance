@@ -8,10 +8,8 @@ import {
   captureSnapshot,
   checkFrameQuality,
   checkScanPose,
-  createBlinkTracker,
   detectFace,
   euclideanDistance,
-  eyeOpenness,
   identifyBestMatch,
   loadFaceModels,
   openCamera,
@@ -24,15 +22,15 @@ import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.j
 // bingkai supaya descriptor cukup stabil.
 const SCAN_SAMPLE_WINDOW = 3;
 const SCAN_STABLE_FRAMES = Math.max(2, Math.min(GOOD_FRAMES_REQUIRED, 2));
-const SCAN_MISMATCH_LIMIT = 15;
+const SCAN_MISMATCH_LIMIT = 8;
 // Feedback sukses/gagal tampil 2,5 detik lalu kamera kembali ke kondisi siap.
 const FEEDBACK_MS = 2500;
 // Jeda antar siklus deteksi dibuat singkat agar antrean cepat terlayani.
-const SCAN_TICK_MS = 80;
+const SCAN_TICK_MS = 60;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
-// Batas waktu pengguna menampilkan kedipan setelah wajah cocok.
-const LIVENESS_TIMEOUT_MS = 12000;
+// Wajah yang tidak dikenali harus langsung dilaporkan maksimal 2 detik.
+const UNKNOWN_FACE_TIMEOUT_MS = 2000;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
@@ -71,6 +69,7 @@ export default function FaceScanOverlay({
   const [toastInfo, setToastInfo] = useState(null);
   const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
+  const [verifiedUser, setVerifiedUser] = useState(null);
 
   const stageRef = useRef(null);
   const videoRef = useRef(null);
@@ -83,9 +82,7 @@ export default function FaceScanOverlay({
   const badRef = useRef(0);
   const samplesRef = useRef([]);
   const skipUntilRef = useRef(0);
-  const blinkTrackerRef = useRef(createBlinkTracker());
-  const livenessRef = useRef(false);
-  const matchSinceRef = useRef(0);
+  const scanStartRef = useRef(0);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
   const guardRef = useRef(guardReady);
@@ -110,14 +107,13 @@ export default function FaceScanOverlay({
     badRef.current = 0;
     samplesRef.current = [];
     skipUntilRef.current = 0;
-    blinkTrackerRef.current.reset();
-    livenessRef.current = false;
-    matchSinceRef.current = 0;
+    scanStartRef.current = 0;
     setPhase('starting');
     setCameraOn(false);
     setProgress(0);
     setHintText('');
     setToastInfo(null);
+    setVerifiedUser(null);
     setFatalError('');
 
     const registeredUsers = (usersRef.current || []).filter((u) => (u.faceDescriptors || []).length > 0);
@@ -138,12 +134,11 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      blinkTrackerRef.current.reset();
-      livenessRef.current = false;
-      matchSinceRef.current = 0;
+      scanStartRef.current = 0;
       setProgress(0);
       setHintText('');
       setToastInfo(null);
+      setVerifiedUser(null);
       setErrorText('');
       setPhase('ready');
     };
@@ -178,11 +173,14 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      blinkTrackerRef.current.reset();
-      livenessRef.current = false;
-      matchSinceRef.current = 0;
+      scanStartRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setHintText('');
+      setVerifiedUser({
+        name: match.name || '',
+        nip: match.nip || '',
+        department: match.department || '',
+      });
       setToastInfo({
         key: record.id,
         type: 'success',
@@ -206,12 +204,11 @@ export default function FaceScanOverlay({
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
-      blinkTrackerRef.current.reset();
-      livenessRef.current = false;
-      matchSinceRef.current = 0;
+      scanStartRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setProgress(0);
       setHintText('');
+      setVerifiedUser(null);
       setErrorText(message);
       setToastInfo({
         key: `error-${Date.now()}`,
@@ -255,19 +252,14 @@ export default function FaceScanOverlay({
             samplesRef.current = [];
             stableRef.current = 0;
             badRef.current = 0;
-            matchSinceRef.current = 0;
+            scanStartRef.current = 0;
             setHintText(!quality.ok ? quality.reason : pose.guide);
             setProgress(0);
             setPhase('ready');
           } else {
             setHintText('');
             setPhase('scanning');
-
-            // Liveness: wajah asli harus berkedip. Foto/cetakan statis tidak lolos.
-            if (blinkTrackerRef.current.update(eyeOpenness(det)).blinked) {
-              livenessRef.current = true;
-              matchSinceRef.current = 0;
-            }
+            if (!scanStartRef.current) scanStartRef.current = Date.now();
 
             const rawDescriptor = Array.from(det.descriptor);
             const previousAvg =
@@ -284,12 +276,13 @@ export default function FaceScanOverlay({
               sampleCount >= 2 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
             const match = identifyBestMatch(descriptor, registeredUsers);
             const currentScore = match ? match.score : 0;
+            const isMatch = Boolean(match && currentScore >= MATCH_SCORE_THRESHOLD);
             const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
 
             if (!fullWindow) {
               stableRef.current = 0;
               badRef.current = 0;
-            } else if (match && currentScore >= MATCH_SCORE_THRESHOLD) {
+            } else if (isMatch) {
               stableRef.current += 1;
               badRef.current = 0;
             } else {
@@ -303,40 +296,36 @@ export default function FaceScanOverlay({
             const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
             setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
 
-            if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && !livenessRef.current) {
-              // Wajah cocok tetapi belum ada kedipan: minta liveness, jangan catat dulu.
-              if (!matchSinceRef.current) matchSinceRef.current = Date.now();
-              setHintText('Kedipkan mata untuk verifikasi');
-              if (Date.now() - matchSinceRef.current > LIVENESS_TIMEOUT_MS) {
-                triggerError('Verifikasi liveness gagal', 'Kedipkan mata saat wajah dipindai.');
+            const scanElapsed = Date.now() - scanStartRef.current;
+            if (!isMatch && scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
+              triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
+            } else if (fullWindow && isMatch && stableRef.current >= SCAN_STABLE_FRAMES) {
+              // Validasi per wajah: tipe absen harus sesuai status hari ini.
+              const state = getDailyState(match.username, recordsRef.current, todayStr());
+              if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
+                triggerError(
+                  'Anda sudah absen masuk',
+                  'Silakan absen pulang.',
+                );
+              } else if (requestedType === 'out' && state.nextType === 'in') {
+                triggerError(
+                  state.outRec
+                    ? 'Anda sudah absen pulang'
+                    : 'Anda belum absen masuk hari ini',
+                  state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
+                );
+              } else {
+                triggerSuccess(match);
               }
-            } else if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
-            // Validasi per wajah: tipe absen harus sesuai status hari ini.
-            const state = getDailyState(match.username, recordsRef.current, todayStr());
-            if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
-              triggerError(
-                'Anda sudah absen masuk',
-                'Silakan absen pulang.',
-              );
-            } else if (requestedType === 'out' && state.nextType === 'in') {
-              triggerError(
-                state.outRec
-                  ? 'Anda sudah absen pulang'
-                  : 'Anda belum absen masuk hari ini',
-                state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
-              );
-            } else {
-              triggerSuccess(match);
-            }
-            } else if (fullWindow && badRef.current >= SCAN_MISMATCH_LIMIT) {
-              triggerError();
+            } else if (!isMatch && fullWindow && badRef.current >= SCAN_MISMATCH_LIMIT) {
+              triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
             }
           }
         } else {
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
-          matchSinceRef.current = 0;
+          scanStartRef.current = 0;
           setHintText('');
           setProgress(0);
           setPhase('ready');
@@ -436,7 +425,10 @@ export default function FaceScanOverlay({
               strokeDashoffset={ringDone ? 0 : 100 - progress}
             />
           </svg>
-          <div className="scan-simple-circle" ref={stageRef}>
+          <div
+            className={`scan-simple-circle${phase === 'success' ? ' is-success' : ''}`}
+            ref={stageRef}
+          >
             <video ref={videoRef} className="scan-simple-video" autoPlay playsInline muted />
             {!cameraOn && (
               <div className="scan-simple-loading">
@@ -450,6 +442,23 @@ export default function FaceScanOverlay({
             )}
           </div>
         </div>
+
+        {phase === 'success' && verifiedUser && (
+          <div className="scan-id-card" role="status" aria-live="polite">
+            <div className="scan-id-row">
+              <span>Nama Lengkap</span>
+              <strong>{verifiedUser.name || '-'}</strong>
+            </div>
+            <div className="scan-id-row">
+              <span>NIP / ID</span>
+              <strong>{verifiedUser.nip || '-'}</strong>
+            </div>
+            <div className="scan-id-row">
+              <span>Departemen</span>
+              <strong>{verifiedUser.department || '-'}</strong>
+            </div>
+          </div>
+        )}
 
         <div className="scan-simple-caption">
           <p

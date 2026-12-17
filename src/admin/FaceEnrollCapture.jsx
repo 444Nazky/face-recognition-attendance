@@ -9,10 +9,8 @@ import {
   captureSnapshot,
   checkFrameQuality,
   checkHeadPose,
-  createBlinkTracker,
   detectFace,
   euclideanDistance,
-  eyeOpenness,
   loadFaceModels,
   openCamera,
   stopStream,
@@ -20,7 +18,7 @@ import {
 } from '../lib/face.js';
 import './enroll.css';
 
-// Perekaman dipecah per instruksi liveness: hadap depan, kiri, kanan, lalu kedip.
+// Perekaman dipecah per instruksi pose: hadap depan, kiri, lalu kanan.
 // Sampel hanya direkam setelah posisi wajah sesuai instruksi (perekaman dijeda
 // selama pengguna bergerak), supaya model tidak menerima bingkai dari posisi lama.
 const ENROLL_STEPS = (() => {
@@ -28,7 +26,6 @@ const ENROLL_STEPS = (() => {
     { key: 'front', label: 'Hadap lurus ke kamera' },
     { key: 'left', label: 'Toleh sedikit ke kiri' },
     { key: 'right', label: 'Toleh sedikit ke kanan' },
-    { key: 'blink', label: 'Kedipkan mata' },
   ];
   const per = Math.ceil(ENROLL_TARGET_SAMPLES / base.length);
   return base.map((step, idx) => ({
@@ -90,7 +87,6 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
   const [trained, setTrained] = useState([]);
   const [trainedCount, setTrainedCount] = useState(0);
   const [testScore, setTestScore] = useState(0);
-  const [testLiveness, setTestLiveness] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [retryKey, setRetryKey] = useState(0);
 
@@ -110,10 +106,6 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
   const stepRef = useRef(0);
   const stepSamplesRef = useRef(0);
   const settleRef = useRef(0);
-  const blinkRef = useRef(createBlinkTracker());
-  const blinkDoneRef = useRef(false);
-  const testBlinkRef = useRef(createBlinkTracker());
-  const testBlinkDoneRef = useRef(false);
 
   function goPhase(next) {
     phaseRef.current = next;
@@ -133,16 +125,11 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     stepRef.current = 0;
     stepSamplesRef.current = 0;
     settleRef.current = 0;
-    blinkRef.current = createBlinkTracker();
-    blinkDoneRef.current = false;
-    testBlinkRef.current = createBlinkTracker();
-    testBlinkDoneRef.current = false;
     setStepIndex(0);
     setCount(0);
     setTrained([]);
     setTrainedCount(0);
     setTestScore(0);
-    setTestLiveness(false);
     setRecording(false);
     setDetected(false);
     setQualityOk(false);
@@ -185,16 +172,9 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                 setStatus(`${quality.reason || 'Gambar kurang jelas'}. Posisikan wajah di depan kamera.`);
               } else {
                 const step = ENROLL_STEPS[Math.min(stepRef.current, TOTAL_STEPS - 1)];
-                const pose = checkHeadPose(det, step.key === 'blink' ? 'front' : step.key);
-                let stepReady = pose.ok;
-                let guide = pose.guide;
-                if (stepReady && step.key === 'blink') {
-                  if (blinkRef.current.update(eyeOpenness(det)).blinked) blinkDoneRef.current = true;
-                  if (!blinkDoneRef.current) {
-                    stepReady = false;
-                    guide = 'Kedipkan mata sekali untuk melanjutkan';
-                  }
-                }
+                const pose = checkHeadPose(det, step.key);
+                const stepReady = pose.ok;
+                const guide = pose.guide;
 
                 setMesh(mapped);
                 if (!stepReady) {
@@ -229,8 +209,6 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                       stepRef.current += 1;
                       stepSamplesRef.current = 0;
                       settleRef.current = 0;
-                      blinkRef.current.reset();
-                      blinkDoneRef.current = false;
                       setStepIndex(stepRef.current);
                       setStatus(`Bersiap: ${ENROLL_STEPS[stepRef.current].label}`);
                     }
@@ -260,9 +238,6 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
             if (!ready || !pose.ok) {
               scoresRef.current = [];
               setTestScore(0);
-              setTestLiveness(false);
-              testBlinkRef.current.reset();
-              testBlinkDoneRef.current = false;
               setQualityOk(false);
               setMesh(mapped);
               setStatus(
@@ -271,8 +246,6 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                   : `Sesuaikan posisi: ${pose.guide || 'arahkan wajah lurus ke kamera'}`
               );
             } else {
-              if (testBlinkRef.current.update(eyeOpenness(det)).blinked) testBlinkDoneRef.current = true;
-              setTestLiveness(testBlinkDoneRef.current);
               const match = bestMatchForUser(det.descriptor, trainedRef.current);
               const score = match ? match.score : 0;
               const recent = [...scoresRef.current.slice(-4), score];
@@ -282,11 +255,9 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
               setQualityOk(true);
               setMesh(mapped);
               setStatus(
-                !testBlinkDoneRef.current
-                  ? `Kedipkan mata untuk verifikasi liveness... (kecocokan ${avg}%)`
-                  : avg >= ENROLL_MATCH_THRESHOLD
-                    ? `Uji live berhasil. Kecocokan ${avg}% dengan wajah yang baru didaftarkan.`
-                    : `Kecocokan ${avg}%. Arahkan wajah lurus ke kamera (minimal ${ENROLL_MATCH_THRESHOLD}%).`
+                avg >= ENROLL_MATCH_THRESHOLD
+                  ? `Uji live berhasil. Kecocokan ${avg}% dengan wajah yang baru didaftarkan.`
+                  : `Kecocokan ${avg}%. Arahkan wajah lurus ke kamera (minimal ${ENROLL_MATCH_THRESHOLD}%).`
               );
             }
           } else {
@@ -306,9 +277,6 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
           } else if (currentPhase === 'test') {
             scoresRef.current = [];
             setTestScore(0);
-            setTestLiveness(false);
-            testBlinkRef.current.reset();
-            testBlinkDoneRef.current = false;
             setStatus('Wajah tidak terdeteksi. Arahkan wajah lurus ke kamera');
           }
         }
@@ -357,7 +325,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
   const retry = () => setRetryKey((k) => k + 1);
   const complete = count >= ENROLL_TARGET_SAMPLES;
   const progressPct = Math.min(100, Math.round((count / ENROLL_TARGET_SAMPLES) * 100));
-  const testReady = detected && qualityOk && testLiveness && testScore >= ENROLL_MATCH_THRESHOLD;
+  const testReady = detected && qualityOk && testScore >= ENROLL_MATCH_THRESHOLD;
   const isTest = phase === 'test';
   const busy = phase === 'training';
   const direction = ENROLL_STEPS[Math.min(stepIndex, TOTAL_STEPS - 1)].label;
@@ -389,11 +357,6 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     stepRef.current = 0;
     stepSamplesRef.current = 0;
     settleRef.current = 0;
-    blinkRef.current = createBlinkTracker();
-    blinkDoneRef.current = false;
-    testBlinkRef.current = createBlinkTracker();
-    testBlinkDoneRef.current = false;
-    setTestLiveness(false);
     setStepIndex(0);
     recordingRef.current = false;
     setRecording(false);
@@ -444,11 +407,8 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
       trainDescriptors();
       scoresRef.current = [];
       setTestScore(0);
-      testBlinkRef.current = createBlinkTracker();
-      testBlinkDoneRef.current = false;
-      setTestLiveness(false);
       goPhase('test');
-      setStatus('Uji live. Arahkan wajah lurus ke kamera lalu kedipkan mata.');
+      setStatus('Uji live. Arahkan wajah lurus ke kamera untuk mengukur kecocokan.');
     }, 80);
   }
 

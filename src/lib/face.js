@@ -85,7 +85,14 @@ export function identifyBestMatch(descriptor, users) {
   for (const candidate of users || []) {
     const match = bestMatchForUser(descriptor, candidate.faceDescriptors || []);
     if (match && (!top || match.similarity > top.similarity)) {
-      top = { ...match, username: candidate.username, name: candidate.name, position: candidate.position || '' };
+      top = {
+        ...match,
+        username: candidate.username,
+        name: candidate.name,
+        nip: candidate.nip || '',
+        department: candidate.department || '',
+        position: candidate.position || '',
+      };
     }
   }
   return top;
@@ -354,65 +361,4 @@ export function checkScanPose(detection) {
   return Math.abs(pose.yaw) <= 0.22
     ? { ok: true, yaw: pose.yaw, guide: '' }
     : { ok: false, yaw: pose.yaw, guide: 'Luruskan wajah menghadap kamera' };
-}
-
-// Rasio buka-kedipan mata (eye aspect ratio) dari landmark 68 titik.
-function eyeAspect(points) {
-  if (!points || points.length < 6) return null;
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const horizontal = dist(points[0], points[3]);
-  if (!horizontal) return null;
-  const vertical = dist(points[1], points[5]) + dist(points[2], points[4]);
-  return vertical / (2 * horizontal);
-}
-
-export function eyeOpenness(detection) {
-  const landmarks = detection?.landmarks;
-  if (!landmarks) return null;
-  const left = eyeAspect(landmarks.getLeftEye?.());
-  const right = eyeAspect(landmarks.getRightEye?.());
-  if (left == null || right == null) return null;
-  return (left + right) / 2;
-}
-
-// Deteksi kedipan relatif terhadap kondisi mata terbuka pengguna.
-// Mata tertutup singkat lalu terbuka kembali dianggap satu kedipan.
-export function createBlinkTracker() {
-  return {
-    baseline: 0,
-    closed: false,
-    closedFrames: 0,
-    blinked: false,
-    update(openness) {
-      this.blinked = false;
-      if (openness == null || !Number.isFinite(openness) || openness <= 0) return this;
-      if (this.baseline === 0) {
-        this.baseline = openness;
-        return this;
-      }
-      const ratio = openness / this.baseline;
-      if (ratio < 0.72) {
-        this.closed = true;
-        this.closedFrames += 1;
-      } else {
-        if (this.closed && this.closedFrames >= 2 && ratio >= 0.82) {
-          this.blinked = true;
-        }
-        this.closed = false;
-        this.closedFrames = 0;
-        if (openness > this.baseline) {
-          this.baseline = this.baseline * 0.7 + openness * 0.3;
-        } else {
-          this.baseline = this.baseline * 0.998 + openness * 0.002;
-        }
-      }
-      return this;
-    },
-    reset() {
-      this.baseline = 0;
-      this.closed = false;
-      this.closedFrames = 0;
-      this.blinked = false;
-    },
-  };
 }
