@@ -3053,33 +3053,99 @@ body:has(.m-shell) {
 }
 .scan-id-card {
   width: 100%;
-  max-width: 320px;
-  border: 1px solid #d1fae5;
-  background: #f0fdf4;
+  max-width: 340px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 16px;
-  padding: 12px 14px;
-  display: grid;
-  gap: 8px;
+  padding: 16px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
   animation: toastIn 220ms ease-out both;
 }
-.scan-id-row {
+.scan-id-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
-  font-size: 12px;
-  line-height: 1.35;
 }
-.scan-id-row span {
+.scan-id-avatar {
+  width: 44px;
+  height: 44px;
   flex: none;
+  border-radius: 50%;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: grid;
+  place-items: center;
+}
+.scan-id-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.scan-id-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: #64748b;
 }
-.scan-id-row strong {
-  min-width: 0;
+.scan-id-who strong {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
   color: #0f172a;
-  font-weight: 600;
-  text-align: right;
   word-break: break-word;
+}
+.scan-id-badge {
+  flex: none;
+  align-self: flex-start;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 9999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.scan-id-divider {
+  height: 1px;
+  background: #f1f5f9;
+  margin: 14px 0 12px;
+}
+.scan-id-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.scan-id-box {
+  min-width: 0;
+  background: #f8fafc;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.scan-id-box-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+.scan-id-box-value {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #0f172a;
+  word-break: break-word;
+}
+.scan-id-box-value.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .scan-simple-caption {
   display: flex;

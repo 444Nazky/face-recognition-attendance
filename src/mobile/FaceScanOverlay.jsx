@@ -35,6 +35,17 @@ const UNKNOWN_FACE_TIMEOUT_MS = 2000;
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
 
+function initials(name = '') {
+  return (
+    name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join('') || '?'
+  );
+}
+
 function formatWibTime(date) {
   try {
     const parts = new Intl.DateTimeFormat('en-GB', {
@@ -445,28 +456,37 @@ export default function FaceScanOverlay({
 
         {phase === 'success' && verifiedUser && (
           <div className="scan-id-card" role="status" aria-live="polite">
-            <div className="scan-id-row">
-              <span>Nama Lengkap</span>
-              <strong>{verifiedUser.name || '-'}</strong>
+            <div className="scan-id-head">
+              <span className="scan-id-avatar" aria-hidden="true">{initials(verifiedUser.name)}</span>
+              <div className="scan-id-who">
+                <span className="scan-id-label">Nama Lengkap</span>
+                <strong>{verifiedUser.name || '-'}</strong>
+              </div>
+              <span className="scan-id-badge">Terverifikasi</span>
             </div>
-            <div className="scan-id-row">
-              <span>NIP / ID</span>
-              <strong>{verifiedUser.nip || '-'}</strong>
-            </div>
-            <div className="scan-id-row">
-              <span>Departemen</span>
-              <strong>{verifiedUser.department || '-'}</strong>
+            <div className="scan-id-divider" aria-hidden="true" />
+            <div className="scan-id-grid">
+              <div className="scan-id-box">
+                <span className="scan-id-box-label">NIP / ID</span>
+                <strong className="scan-id-box-value mono">{verifiedUser.nip || '-'}</strong>
+              </div>
+              <div className="scan-id-box">
+                <span className="scan-id-box-label">Departemen</span>
+                <strong className="scan-id-box-value">{verifiedUser.department || '-'}</strong>
+              </div>
             </div>
           </div>
         )}
 
-        <div className="scan-simple-caption">
-          <p
-            className={`scan-simple-status tone-${tone}${failed && !fatalError ? ' animate-face-shake' : ''}`}
-          >
-            {statusText}
-          </p>
-        </div>
+        {!(phase === 'success' && !fatalError) && (
+          <div className="scan-simple-caption">
+            <p
+              className={`scan-simple-status tone-${tone}${failed && !fatalError ? ' animate-face-shake' : ''}`}
+            >
+              {statusText}
+            </p>
+          </div>
+        )}
       </div>
 
       {showToast && (
