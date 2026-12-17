@@ -225,7 +225,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
 
           const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
           const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
-          setProgress(Math.min(99, Math.round((sampleRatio * 0.65 + stableRatio * 0.35) * 100)));
+          setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
 
           if (fullWindow && match && currentScore >= MATCH_SCORE_THRESHOLD && stableRef.current >= SCAN_STABLE_FRAMES) {
             triggerSuccess(match);
@@ -278,7 +278,7 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const visualState = phase === 'starting' ? 'ready' : phase;
+  const visualState = phase;
   const statusText = fatalError
     ? fatalError
     : phase === 'success'
