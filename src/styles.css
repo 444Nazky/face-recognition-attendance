@@ -2821,10 +2821,13 @@ body:has(.m-shell) {
   inset: -10px;
   width: calc(100% + 20px);
   height: calc(100% + 20px);
-  transform: rotate(-90deg);
   overflow: visible;
   z-index: 3;
   pointer-events: none;
+}
+.scan-ring.-rotate-90 {
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
 }
 .scan-ring circle {
   fill: none;
