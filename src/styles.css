@@ -3136,6 +3136,9 @@ body:has(.m-shell) {
 .sync-item-ic.done {
   color: #10b981;
 }
+.sync-item-ic.muted {
+  color: #64748b;
+}
 .sync-item-ic .spinner {
   width: 13px;
   height: 13px;

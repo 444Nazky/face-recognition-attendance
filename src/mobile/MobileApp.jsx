@@ -19,6 +19,7 @@ import {
 import { saveLocations } from '../lib/office.js';
 import { setGeofenceEnabled, verifyGeofence } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
+import { downloadAndInstallApk } from '../lib/apkupdate.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -126,9 +127,11 @@ function SyncCard({ kind, title, card }) {
     const total = noData ? 0 : item.total;
     const done = noData ? 0 : item.done;
     const complete = total > 0 && done >= total;
-    const indeterminate = !complete && (noData || card.state !== 'done' || total === 0);
+    const finished = card.state === 'done';
+    // Animasi loading berhenti begitu proses sinkronisasi selesai.
+    const indeterminate = !complete && !finished;
     const pct = total ? Math.min(100, (done / total) * 100) : 0;
-    return { ...item, total, done, complete, indeterminate, pct };
+    return { ...item, total, done, complete, finished, indeterminate, pct };
   });
 
   const successDone = rows.reduce((sum, row) => sum + row.done, 0);
@@ -143,8 +146,8 @@ function SyncCard({ kind, title, card }) {
       {rows.map((row) => (
         <div className="sync-item" key={row.key}>
           <div className="sync-item-row">
-            <span className={`sync-item-ic${row.complete ? ' done' : ''}`}>
-              {row.complete ? <Icon name="check" size={14} /> : <span className="spinner scan-spinner" />}
+            <span className={`sync-item-ic${row.complete ? ' done' : row.finished ? ' muted' : ''}`}>
+              {row.complete || row.finished ? <Icon name="check" size={14} /> : <span className="spinner scan-spinner" />}
             </span>
             <span className="sync-item-label">{row.label}</span>
             <span className="sync-item-count">
@@ -652,8 +655,11 @@ export default function MobileApp() {
       }
     })();
 
-    await Promise.all([uploadTask, downloadTask]);
-    setSyncing(false);
+    try {
+      await Promise.all([uploadTask, downloadTask]);
+    } finally {
+      setSyncing(false);
+    }
   }
 
   async function handleUpdate() {
@@ -661,8 +667,13 @@ export default function MobileApp() {
       const info = await api.appVersion(endpoint);
       if (!info?.url) throw new Error('Belum ada berkas aplikasi di server.');
       const base = endpoint.replace(/\/api\/?$/, '');
-      window.open(`${base}${info.url}`, '_blank');
-      notify(`Membuka unduhan aplikasi versi ${info.latest}...`, 'success');
+      const res = await downloadAndInstallApk(`${base}${info.url}`);
+      notify(
+        res.native
+          ? `APK ${info.latest} terunduh. Izinkan pemasangan saat dialog Android muncul.`
+          : `Membuka unduhan aplikasi versi ${info.latest}...`,
+        'success'
+      );
     } catch (err) {
       notify(`Gagal memeriksa update: ${err.message}`, 'error');
     }
