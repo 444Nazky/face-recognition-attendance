@@ -317,19 +317,30 @@ export default function FaceScanOverlay({ users = [], records = [], onRecorded, 
             aria-hidden="true"
           >
             <circle cx="50" cy="50" r={RING_RADIUS} fill="none" stroke="#E5E7EB" strokeWidth={RING_STROKE} />
-            <circle
-              className="scan-ring-fill"
-              cx="50"
-              cy="50"
-              r={RING_RADIUS}
-              fill="none"
-              stroke={ringColor}
-              strokeWidth={RING_STROKE}
-              pathLength="100"
-              strokeDasharray="100"
-              strokeDashoffset={100 - progress}
-              strokeLinecap="round"
-            />
+            {phase === 'success' ? (
+              <circle
+                cx="50"
+                cy="50"
+                r={RING_RADIUS}
+                fill="none"
+                stroke="#10B981"
+                strokeWidth={RING_STROKE}
+              />
+            ) : (
+              <circle
+                className="scan-ring-fill"
+                cx="50"
+                cy="50"
+                r={RING_RADIUS}
+                fill="none"
+                stroke={ringColor}
+                strokeWidth={RING_STROKE}
+                pathLength="100"
+                strokeDasharray="100"
+                strokeDashoffset={100 - Math.max(0, Math.min(99, progress))}
+                strokeLinecap="round"
+              />
+            )}
           </svg>
 
           <div className="scan-simple-circle" ref={stageRef}>
