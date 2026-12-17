@@ -18,6 +18,7 @@ import {
 } from '../lib/store.js';
 import { saveLocations } from '../lib/office.js';
 import { setGeofenceEnabled, verifyGeofence } from '../lib/geo.js';
+import { assertAutomaticTime } from '../lib/timeguard.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -682,6 +683,8 @@ export default function MobileApp() {
   // Scan hanya dibuka bila perangkat berada di dalam radius titik kantor aktif.
   async function handleOpenScan(type) {
     try {
+      // Waktu perangkat wajib otomatis sebelum absensi bisa dimulai.
+      await assertAutomaticTime();
       const result = await verifyGeofence();
       setGeofence(result);
       setScanMode(type === 'out' ? 'out' : 'in');
@@ -690,6 +693,27 @@ export default function MobileApp() {
       notify(err.message, 'error');
     }
   }
+
+  // Jika waktu otomatis dimatikan saat kamera terbuka, scan langsung ditutup.
+  useEffect(() => {
+    if (!scanOpen) return undefined;
+    let alive = true;
+    const check = async () => {
+      try {
+        await assertAutomaticTime();
+      } catch (err) {
+        if (alive) {
+          setScanOpen(false);
+          notify(err.message, 'error');
+        }
+      }
+    };
+    const id = setInterval(check, 5000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [scanOpen]);
 
   // Tidak ada pengiriman otomatis: absensi hanya disimpan lokal dan baru
   // diunggah saat tombol Sinkronisasi di halaman Setting ditekan.
