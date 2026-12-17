@@ -141,17 +141,43 @@
   flex: none;
 }
 
-.enroll-circle {
-  position: relative;
+.enroll-ring {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  max-width: 100%;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.enroll-ring-track {
+  fill: none;
+  stroke: #e2e8f0;
+  stroke-width: 2.5;
+}
+
+.enroll-ring-progress {
+  fill: none;
+  stroke: #2563eb;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.2s ease-out, stroke 0.25s ease;
+}
+
+.enroll-ring-progress.is-complete {
+  stroke: #10b981;
+}
+
+.enroll-circle {
+  position: absolute;
+  inset: 12px;
   border: none;
   outline: none;
   border-radius: 9999px;
   overflow: hidden;
   background: #f1f5f9;
-  flex: none;
   transition: box-shadow 0.2s ease;
 }
 

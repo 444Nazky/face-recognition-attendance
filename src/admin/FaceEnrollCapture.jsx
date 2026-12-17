@@ -37,6 +37,9 @@ const TOTAL_STEPS = ENROLL_STEPS.length;
 const SETTLE_FRAMES = 5;
 // Batas simpangan descriptor antar sampel agar wajah tidak bertukar saat perekaman.
 const DESCRIPTOR_DRIFT_MAX = 0.6;
+// Ring progres 360° di sekeliling bingkai kamera pendaftaran wajah.
+const ENROLL_RING_RADIUS = 47;
+const ENROLL_RING_CIRCUMFERENCE = 2 * Math.PI * ENROLL_RING_RADIUS;
 
 function initials(name = '') {
   return (
@@ -324,6 +327,8 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
 
   const retry = () => setRetryKey((k) => k + 1);
   const complete = count >= ENROLL_TARGET_SAMPLES;
+  const progressPct = Math.min(100, Math.max(0, Math.round((count / ENROLL_TARGET_SAMPLES) * 100)));
+  const ringOffset = ENROLL_RING_CIRCUMFERENCE * (1 - progressPct / 100);
   const testReady = detected && qualityOk && testScore >= ENROLL_MATCH_THRESHOLD;
   const isTest = phase === 'test';
   const busy = phase === 'training';
@@ -465,6 +470,22 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
 
       <div className="enroll-fill">
         <div className="enroll-circle-wrap">
+          <svg className="enroll-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle
+              className="enroll-ring-track"
+              cx="50"
+              cy="50"
+              r={ENROLL_RING_RADIUS}
+            />
+            <circle
+              className={`enroll-ring-progress${complete ? ' is-complete' : ''}`}
+              cx="50"
+              cy="50"
+              r={ENROLL_RING_RADIUS}
+              strokeDasharray={ENROLL_RING_CIRCUMFERENCE}
+              strokeDashoffset={ringOffset}
+            />
+          </svg>
           <div className={`enroll-circle${recording ? ' is-capturing' : ''}`} ref={stageRef}>
             <video ref={videoRef} className="enroll-video" autoPlay playsInline muted />
             {mesh && (
