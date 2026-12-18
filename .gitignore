@@ -4,3 +4,16 @@ data/
 release/*.apk
 .playwright-mcp/
 *.log
+
+# Phase 1 benchmark harness local artifacts
+benchmarks/models/*
+!benchmarks/models/manifest.json
+benchmarks/android-biometric/.gradle/
+benchmarks/android-biometric/build/
+benchmarks/android-biometric/app/build/
+benchmarks/android-biometric/local.properties
+benchmarks/results/
+*.part
+
+# Python bytecode
+__pycache__/

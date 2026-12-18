@@ -1,383 +1,204 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
-import FaceEnrollCapture from './FaceEnrollCapture.jsx';
+import AdminLogin from './AdminLogin.jsx';
+import EmployeeModal from './EmployeeModal.jsx';
+import EnrollmentModal from './EnrollmentModal.jsx';
+import HistoryModal from './HistoryModal.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
 import AttendancePage from './pages/AttendancePage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
 import SitesPage from './pages/SitesPage.jsx';
 import RecapPage from './pages/RecapPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
-import { api } from '../lib/api.js';
+import DevicesPage from './pages/DevicesPage.jsx';
+import AuditPage from './pages/AuditPage.jsx';
+import { adminApi, setOnUnauthorized } from '../lib/ts/adminApi.ts';
 import { applyTheme, saveTheme } from '../lib/theme.js';
 import karyamasLogo from '../../assets/karyamasv.svg';
 import './corporate.css';
 
 function formatDate(iso) {
   if (!iso) return '-';
-  const d = new Date(iso);
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 }
-
 function todayLocalStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-
 function readSavedTheme() {
-  try {
-    const saved = localStorage.getItem('absensi.theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    // abaikan
-  }
+  try { const saved = localStorage.getItem('absensi.theme'); if (saved === 'light' || saved === 'dark') return saved; } catch { /* ignore */ }
   return 'dark';
 }
-
-function UserModal({ modal, onClose, onSaved, notify }) {
-  const editing = modal.type === 'edit';
-  const faceOnly = modal.type === 'face';
-  const existing = modal.user || null;
-  const [step, setStep] = useState(faceOnly ? 'face' : 'form');
-  const [form, setForm] = useState({
-    name: existing?.name || '',
-    nip: existing?.nip || '',
-    department: existing?.department || '',
-  });
-  const [saving, setSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-
-  function update(field, value) {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  }
-
-  function validateForm() {
-    if (!form.name.trim()) return 'Nama wajib diisi.';
-    return '';
-  }
-
-  async function saveUser({ faceDescriptors, avatar } = {}) {
-    setErrorMsg('');
-    setSaving(true);
-    try {
-      const data = { name: form.name.trim(), nip: form.nip.trim(), department: form.department.trim() };
-      if (editing || faceOnly) {
-        const payload = faceOnly
-          ? { faceDescriptors, avatar }
-          : {
-              ...data,
-              ...(faceDescriptors ? { faceDescriptors } : {}),
-              ...(avatar ? { avatar } : {}),
-            };
-        await api.updateUser(existing.id, payload);
-        notify(faceOnly || faceDescriptors ? 'Data karyawan & wajah berhasil disimpan.' : 'Data karyawan berhasil diperbarui.', 'success');
-      } else {
-        await api.createUser({
-          ...data,
-          faceDescriptors: faceDescriptors || [],
-          avatar: avatar || ''
-        });
-        notify(faceDescriptors?.length ? 'Karyawan baru & wajah berhasil didaftarkan.' : 'Karyawan baru berhasil didaftarkan (belum ada wajah).', 'success');
-      }
-      onSaved();
-    } catch (err) {
-      setErrorMsg(err.message || 'Gagal menyimpan karyawan.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function goFace() {
-    const err = validateForm();
-    if (err) {
-      setErrorMsg(err);
-      return;
-    }
-    setErrorMsg('');
-    setStep('face');
-  }
-
-  const title = editing ? `Edit Karyawan · ${existing?.name}` : 'Tambah Karyawan Baru';
-
-  if (step === 'face') {
-    return (
-      <div className="face-fullpage">
-        <FaceEnrollCapture
-          profile={{ name: existing?.name || form.name, username: existing?.username || '' }}
-          onClose={() => (faceOnly ? onClose() : setStep('form'))}
-          onReady={({ descriptors, avatar }) => saveUser({ faceDescriptors: descriptors, avatar })}
-        />
-        {errorMsg && <p className="form-error face-fullpage-note">{errorMsg}</p>}
-        {saving && <p className="saving-note face-fullpage-note">Menyimpan data &amp; wajah ke server...</p>}
-      </div>
-    );
-  }
-
-  return (
-    <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !saving && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true">
-        <div className="modal-head">
-          <div>
-            <h3>{title}</h3>
-            <p>Lengkapi data akun karyawan.</p>
-          </div>
-          <button className="icon-btn" type="button" onClick={onClose} disabled={saving} aria-label="Tutup">
-            <Icon name="x" size={16} />
-          </button>
-        </div>
-
-        <div className="modal-body">
-          {step === 'form' && (
-            <div className="admin-form">
-              <div className="form-grid">
-                <div className="field-group">
-                  <label>Nama lengkap</label>
-                  <div className="input">
-                    <Icon name="user" size={14} />
-                    <input value={form.name} onChange={(e) => update('name', e.target.value)} placeholder="Contoh: Arya Rahman" />
-                  </div>
-                </div>
-                <div className="field-group">
-                  <label>NIP</label>
-                  <div className="input">
-                    <Icon name="user" size={14} />
-                    <input value={form.nip} onChange={(e) => update('nip', e.target.value)} placeholder="Contoh: 12345678" inputMode="numeric" autoComplete="off" />
-                  </div>
-                </div>
-                <div className="field-group" style={{ gridColumn: '1 / -1' }}>
-                  <label>Departemen</label>
-                  <div className="input">
-                    <Icon name="grid" size={14} />
-                    <input value={form.department} onChange={(e) => update('department', e.target.value)} placeholder="Nama departemen" />
-                  </div>
-                </div>
-              </div>
-
-              {errorMsg && <p className="form-error">{errorMsg}</p>}
-
-              <div className="modal-actions">
-                <button type="button" className="btn ghost" onClick={onClose} disabled={saving}>
-                  Batal
-                </button>
-                {!editing && (
-                  <button type="button" className="btn ghost" onClick={() => saveUser()} disabled={saving}>
-                    {saving ? 'Menyimpan...' : 'Simpan Tanpa Wajah'}
-                  </button>
-                )}
-                {editing && (
-                  <button type="button" className="btn ghost" onClick={() => saveUser()} disabled={saving}>
-                    {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
-                  </button>
-                )}
-                <button type="button" className="btn primary" onClick={goFace} disabled={saving}>
-                  <Icon name="camera" size={14} />
-                  {editing ? 'Daftarkan Ulang Wajah' : 'Lanjut Daftarkan Wajah'}
-                </button>
-              </div>
-            </div>
-          )}
-
-        </div>
-      </div>
-    </div>
-  );
-}
+function hasPerm(session, perm) { return Boolean(session?.admin?.permissions?.includes(perm)); }
 
 const NAV = [
-  { key: 'overview', label: 'Ringkasan', icon: 'home', section: 'Utama' },
-  { key: 'attendance', label: 'Kehadiran', icon: 'clock', section: 'Utama' },
-  { key: 'employees', label: 'Karyawan', icon: 'users', section: 'Manajemen' },
-  { key: 'sites', label: 'Lokasi', icon: 'pin', section: 'Manajemen' },
-  { key: 'recap', label: 'Rekap & Ekspor', icon: 'download', section: 'Laporan' },
-  { key: 'settings', label: 'Pengaturan', icon: 'settings', section: 'Sistem' },
+  { key: 'overview', label: 'Ringkasan', icon: 'home', section: 'Utama', perm: 'attendance.read' },
+  { key: 'attendance', label: 'Kehadiran', icon: 'clock', section: 'Utama', perm: 'attendance.read' },
+  { key: 'employees', label: 'Karyawan & Biometrik', icon: 'users', section: 'Manajemen', perm: 'employees.read' },
+  { key: 'devices', label: 'Perangkat', icon: 'server', section: 'Manajemen', perm: 'devices.read' },
+  { key: 'sites', label: 'Lokasi', icon: 'pin', section: 'Manajemen', perm: 'employees.write' },
+  { key: 'recap', label: 'Rekap', icon: 'download', section: 'Laporan', perm: 'attendance.read' },
+  { key: 'audit', label: 'Audit Log', icon: 'list', section: 'Laporan', perm: 'audit.read' },
+  { key: 'settings', label: 'Pengaturan', icon: 'settings', section: 'Sistem', perm: null },
 ];
-
 const TITLES = {
-  overview: ['Ringkasan', 'Kehadiran hari ini dan aktivitas terbaru di seluruh operasional'],
+  overview: ['Ringkasan', 'Kehadiran dan aktivitas karyawan'],
   attendance: ['Kehadiran', 'Log absen masuk & pulang dari aplikasi mobile'],
-  employees: ['Karyawan', 'Master data karyawan dan pendaftaran wajah'],
+  employees: ['Karyawan & Biometrik', 'Data karyawan dan enrollment wajah tersupervisi'],
+  devices: ['Perangkat', 'Registrasi, approval, revocation terminal Android'],
   sites: ['Lokasi', 'Titik geofence operasional'],
-  recap: ['Rekap & Ekspor', 'Rekapitulasi bulanan dan unduhan payroll'],
-  settings: ['Pengaturan', 'Endpoint API dan kebijakan keamanan absensi'],
+  recap: ['Rekap', 'Rekapitulasi bulanan'],
+  audit: ['Audit Log', 'Jejak aktivitas admin dan perangkat'],
+  settings: ['Pengaturan', 'Endpoint API dan informasi sistem'],
 };
 
 export default function AdminApp() {
+  const [session, setSession] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [tab, setTab] = useState('overview');
   const [theme, setTheme] = useState(readSavedTheme);
-  const [users, setUsers] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [stats, setStats] = useState({ users: 0, withFace: 0, todayAttendance: 0, totalAttendance: 0 });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
 
+  useEffect(() => { applyTheme(theme); }, [theme]);
+  function toggleTheme() { setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark')); }
+  const notify = useCallback((msg, kind = 'info') => { setToast({ msg, kind }); setTimeout(() => setToast(null), 3200); }, []);
+
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
-  function toggleTheme() {
-    setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark'));
-  }
-
-  const notify = useCallback((msg, kind = 'info') => {
-    setToast({ msg, kind });
-    setTimeout(() => setToast(null), 3200);
+    setOnUnauthorized(() => { setSession(null); setOnUnauthorized(null); });
+    adminApi.session()
+      .then((s) => setSession(s))
+      .catch(() => {})
+      .finally(() => setCheckingSession(false));
+    return () => setOnUnauthorized(null);
   }, []);
 
   const loadAll = useCallback(async () => {
+    if (!session) return;
     setLoading(true);
     try {
-      const [u, a, s] = await Promise.all([api.listUsers(), api.listAttendance('?limit=500'), api.stats()]);
-      setUsers(u.users || []);
+      const [e, a] = await Promise.all([adminApi.listEmployees(), adminApi.listAttendance(500)]);
+      setEmployees(e.employees || []);
       setAttendance(a.attendance || []);
-      setStats(s || { users: 0, withFace: 0, todayAttendance: 0, totalAttendance: 0 });
+      if (hasPerm(session, 'attendance.read')) {
+        try { setStats(await adminApi.stats()); } catch { /* operator may not have attendance.read */ }
+      }
     } catch (err) {
-      notify(`Gagal memuat data: ${err.message}`, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [notify]);
+      if (err.status !== 401) notify(`Gagal memuat data: ${err.message}`, 'error');
+    } finally { setLoading(false); }
+  }, [session, notify]);
 
+  useEffect(() => { loadAll(); }, [loadAll]);
+
+  const visibleNav = useMemo(() => NAV.filter((item) => !item.perm || hasPerm(session, item.perm)), [session]);
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (visibleNav.length && !visibleNav.some((n) => n.key === tab)) setTab(visibleNav[0].key);
+  }, [visibleNav, tab]);
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) =>
-      [u.name, u.username, u.nip, u.department, u.position].some((v) => String(v || '').toLowerCase().includes(q))
-    );
-  }, [users, search]);
+    if (!q) return employees;
+    return employees.filter((u) => [u.name, u.employeeId, u.nip, u.department, u.username].some((v) => String(v || '').toLowerCase().includes(q)));
+  }, [employees, search]);
 
-  async function handleDelete(user) {
-    if (!window.confirm(`Hapus karyawan "${user.name}"? Data absensinya juga akan terhapus.`)) return;
-    try {
-      await api.deleteUser(user.id);
-      notify('Karyawan dihapus.', 'success');
-      loadAll();
-    } catch (err) {
-      notify(`Gagal menghapus: ${err.message}`, 'error');
-    }
-  }
-
-  function handleLogout() {
+  async function handleLogout() {
     if (!window.confirm('Keluar dari dashboard admin di perangkat ini?')) return;
-    try {
-      localStorage.removeItem('absensi.session');
-    } catch {
-      // abaikan
-    }
-    window.location.reload();
+    try { await adminApi.logout(); } catch { /* ignore */ }
+    setSession(null);
   }
+  async function handleToggleActive(user) {
+    const next = !user.active;
+    if (!window.confirm(`${next ? 'Aktifkan' : 'Nonaktifkan'} karyawan ${user.name}?`)) return;
+    try { await adminApi.updateEmployee(user.id, { active: next }); notify(`Karyawan ${next ? 'diaktifkan' : 'dinonaktifkan'}.`, 'success'); await loadAll(); }
+    catch (err) { notify(`Gagal mengubah status: ${err.message}`, 'error'); }
+  }
+
+  if (checkingSession) return <div style={{ padding: 32 }}>Memeriksa sesi admin...</div>;
+  if (!session) return <AdminLogin onLogin={(s) => { setSession(s); notify('Login berhasil.', 'success'); }} />;
 
   const today = todayLocalStr();
   let section = '';
-  const [title, subtitle] = TITLES[tab];
+  const [title, subtitle] = TITLES[tab] || ['Dashboard', ''];
 
   return (
     <div className="admin-app">
       <aside className="admin-sidebar">
-        <div className="brand">
-          <img className="brand-logo" src={karyamasLogo} alt="Logo Karyamas" />
-          <div>
-            <strong>Absensi</strong>
-            <span>Dashboard Admin</span>
-          </div>
-        </div>
-
+        <div className="brand"><img className="brand-logo" src={karyamasLogo} alt="Logo Karyamas" /><div><strong>Absensi</strong><span>Dashboard Admin</span></div></div>
         <nav className="nav">
-          {NAV.map((item) => {
+          {visibleNav.map((item) => {
             const head = item.section !== section ? <span className="nav-label" key={`s-${item.section}`}>{item.section}</span> : null;
             section = item.section;
             return [
               head,
               <button key={item.key} className={`nav-item ${tab === item.key ? 'active' : ''}`} onClick={() => setTab(item.key)}>
-                <Icon name={item.icon} size={17} />
-                {item.label}
-                {item.key === 'employees' && <span className="count">{users.length}</span>}
+                <Icon name={item.icon} size={17} />{item.label}
+                {item.key === 'employees' && hasPerm(session, 'employees.read') && <span className="count">{employees.length}</span>}
                 {item.key === 'attendance' && <span className="count">{stats.todayAttendance}</span>}
               </button>,
             ];
           })}
         </nav>
-
         <div className="sidebar-foot">
           <div className="sidebar-profile">
             <div className="admin-row">
-              <span className="av">AD</span>
-              <div>
-                <strong>Admin HR</strong>
-                <span>admin@kantor.local</span>
-              </div>
+              <span className="av">{session.admin.email.slice(0, 2).toUpperCase()}</span>
+              <div><strong>{session.admin.role}</strong><span>{session.admin.email}</span></div>
             </div>
-            <button type="button" className="btn ghost sm logout-btn" onClick={handleLogout}>
-              <Icon name="logout" size={13} />
-              Keluar
-            </button>
+            <button type="button" className="btn ghost sm logout-btn" onClick={handleLogout}><Icon name="logout" size={13} /> Keluar</button>
           </div>
         </div>
       </aside>
 
       <div className="admin-main">
         <header className="admin-topbar">
-          <div className="crumb">
-            <h1>{title}</h1>
-            <p>{subtitle}</p>
-          </div>
-          {tab === 'employees' && (
-            <button className="btn primary top-action" type="button" onClick={() => setModal({ type: 'create' })}>
-              <Icon name="plus" size={15} />
-              Tambah Karyawan
-            </button>
+          <div className="crumb"><h1>{title}</h1><p>{subtitle}</p></div>
+          {tab === 'employees' && hasPerm(session, 'employees.write') && (
+            <button className="btn primary top-action" type="button" onClick={() => setModal({ type: 'create' })}><Icon name="plus" size={15} /> Tambah Karyawan</button>
           )}
           <div className="top-right">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
-            <span className="date-chip">
-              <Icon name="calendar" size={14} />
-              {formatDate(new Date().toISOString())}
-            </span>
-            <button className="icon-btn" type="button" onClick={loadAll} aria-label="Muat ulang" title="Muat ulang">
-              <Icon name="refresh" size={16} />
-            </button>
+            <span className="date-chip"><Icon name="calendar" size={14} />{formatDate(new Date().toISOString())}</span>
+            <button className="icon-btn" type="button" onClick={loadAll} aria-label="Muat ulang" title="Muat ulang"><Icon name="refresh" size={16} /></button>
           </div>
         </header>
 
         <main className="admin-content">
-          {tab === 'overview' && <OverviewPage users={users} attendance={attendance} stats={stats} today={today} />}
-          {tab === 'attendance' && <AttendancePage users={users} attendance={attendance} />}
+          {tab === 'overview' && <OverviewPage users={employees} attendance={attendance} stats={stats} today={today} />}
+          {tab === 'attendance' && <AttendancePage users={employees} attendance={attendance} />}
           {tab === 'employees' && (
             <EmployeesPage
-              users={filteredUsers}
-              stats={stats}
-              loading={loading}
-              search={search}
-              onSearch={setSearch}
-              onFace={(user) => setModal({ type: 'face', user })}
-              onEdit={(user) => setModal({ type: 'edit', user })}
-              onDelete={handleDelete}
+              users={filteredUsers} stats={stats} loading={loading} search={search} onSearch={setSearch}
+              onEnroll={(u) => setModal({ type: 'enroll', user: u })}
+              onEdit={(u) => setModal({ type: 'edit', user: u })}
+              onHistory={(u) => setModal({ type: 'history', user: u })}
+              onToggleActive={handleToggleActive}
+              canWrite={hasPerm(session, 'employees.write')}
+              canEnroll={hasPerm(session, 'enrollment.write')}
             />
           )}
-          {tab === 'sites' && <SitesPage userCount={users.length} notify={notify} />}
-          {tab === 'recap' && <RecapPage users={users} attendance={attendance} notify={notify} />}
-          {tab === 'settings' && <SettingsPage notify={notify} />}
+          {tab === 'devices' && <DevicesPage canManage={hasPerm(session, 'devices.manage')} notify={notify} onChanged={loadAll} />}
+          {tab === 'sites' && <SitesPage userCount={employees.length} notify={notify} />}
+          {tab === 'recap' && <RecapPage users={employees} attendance={attendance} notify={notify} />}
+          {tab === 'audit' && <AuditPage />}
+          {tab === 'settings' && <SettingsPage notify={notify} session={session} />}
         </main>
       </div>
 
-      {modal && (
-        <UserModal
-          key={`${modal.type}-${modal.user?.id || 'new'}`}
-          modal={modal}
-          onClose={() => setModal(null)}
-          onSaved={() => {
-            setModal(null);
-            loadAll();
-          }}
-          notify={notify}
-        />
-      )}
-
+      {modal?.type === 'create' || modal?.type === 'edit' ? (
+        <EmployeeModal employee={modal.user} notify={notify} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadAll(); }} />
+      ) : null}
+      {modal?.type === 'enroll' ? (
+        <EnrollmentModal employee={modal.user} notify={notify} onClose={() => setModal(null)} onDone={loadAll} />
+      ) : null}
+      {modal?.type === 'history' ? (
+        <HistoryModal employee={modal.user} canRevoke={hasPerm(session, 'templates.revoke')} notify={notify} onClose={() => setModal(null)} onChanged={loadAll} />
+      ) : null}
       {toast && <div className={`toast admin-toast ${toast.kind}`}>{toast.msg}</div>}
     </div>
   );

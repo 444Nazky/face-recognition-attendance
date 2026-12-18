@@ -1,3 +1,4 @@
+import { getCsrfToken } from './ts/adminApi.ts';
 const LS = {
   locations: 'absensi.locations',
 };
@@ -67,23 +68,23 @@ export function saveLocations(list) {
 // Sinkronkan titik geofence lewat server agar dashboard admin dan aplikasi
 // mobile memakai daftar lokasi yang sama.
 export async function fetchLocationsFromServer() {
-  const res = await fetch('/api/locations');
+  const res = await fetch('/api/admin/locations');
   if (!res.ok) throw new Error('Gagal memuat lokasi dari server.');
   const data = await res.json();
   return Array.isArray(data.locations) ? data.locations : [];
 }
 
 export async function fetchGeofenceEnabled() {
-  const res = await fetch('/api/settings');
+  const res = await fetch('/api/admin/geofence');
   if (!res.ok) throw new Error('Gagal memuat status geofencing.');
   const data = await res.json();
   return data.geofenceEnabled !== false;
 }
 
 export async function saveGeofenceEnabled(enabled) {
-  const res = await fetch('/api/settings', {
+  const res = await fetch('/api/admin/geofence', {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
     body: JSON.stringify({ geofenceEnabled: enabled }),
   });
   const data = await res.json().catch(() => ({}));
@@ -92,9 +93,9 @@ export async function saveGeofenceEnabled(enabled) {
 }
 
 export async function saveLocationsToServer(list) {
-  const res = await fetch('/api/locations', {
+  const res = await fetch('/api/admin/locations', {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
     body: JSON.stringify({ locations: list }),
   });
   const data = await res.json().catch(() => ({}));

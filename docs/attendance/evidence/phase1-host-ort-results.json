@@ -1,0 +1,245 @@
+{
+  "generated_at": "2026-12-18T01:17:08.432905+00:00",
+  "scope": "host_x86_64_cpu_compatibility_only_NOT_android_hardware",
+  "host": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "processor": "13th Gen Intel(R) Core(TM) i7-13650HX",
+    "python": "3.14.10",
+    "onnxruntime": "1.32.0",
+    "onnx": "1.23.2",
+    "providers": [
+      "AzureExecutionProvider",
+      "CPUExecutionProvider"
+    ]
+  },
+  "models": [
+    {
+      "id": "yunet_2023mar",
+      "file": "face_detection_yunet_2023mar.onnx",
+      "status": "ok",
+      "opset": [
+        [
+          "ai.onnx",
+          11
+        ]
+      ],
+      "ir_version": 6,
+      "producer": "pytorch 1.7",
+      "session_init_ms": 8.69,
+      "synthetic_latency_ms": {
+        "p50": 2.42,
+        "p95": 2.51,
+        "min": 2.39,
+        "max": 2.55
+      },
+      "input": {
+        "name": "input",
+        "shape": [
+          1,
+          3,
+          640,
+          640
+        ],
+        "dtype": "tensor(float)"
+      },
+      "output_shapes": [
+        [
+          1,
+          6400,
+          1
+        ],
+        [
+          1,
+          1600,
+          1
+        ],
+        [
+          1,
+          400,
+          1
+        ],
+        [
+          1,
+          6400,
+          1
+        ],
+        [
+          1,
+          1600,
+          1
+        ],
+        [
+          1,
+          400,
+          1
+        ],
+        [
+          1,
+          6400,
+          4
+        ],
+        [
+          1,
+          1600,
+          4
+        ],
+        [
+          1,
+          400,
+          4
+        ],
+        [
+          1,
+          6400,
+          10
+        ],
+        [
+          1,
+          1600,
+          10
+        ],
+        [
+          1,
+          400,
+          10
+        ]
+      ],
+      "output_dtypes": [
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)",
+        "tensor(float)"
+      ],
+      "deterministic_shape_dummy_only": true
+    },
+    {
+      "id": "auraface_v1_glintr100",
+      "file": "glintr100.onnx",
+      "status": "ok",
+      "opset": [
+        [
+          "ai.onnx",
+          11
+        ]
+      ],
+      "ir_version": 6,
+      "producer": "pytorch 2.3.0",
+      "session_init_ms": 220.61,
+      "synthetic_latency_ms": {
+        "p50": 42.09,
+        "p95": 42.69,
+        "min": 41.68,
+        "max": 43.38
+      },
+      "input": {
+        "name": "data",
+        "shape": [
+          1,
+          3,
+          112,
+          112
+        ],
+        "dtype": "tensor(float)"
+      },
+      "output_shapes": [
+        [
+          1,
+          512
+        ]
+      ],
+      "output_dtypes": [
+        "tensor(float)"
+      ],
+      "deterministic_shape_dummy_only": true
+    },
+    {
+      "id": "minifasnet_v2",
+      "file": "2.7_80x80_MiniFASNetV2.onnx",
+      "status": "ok",
+      "opset": [
+        [
+          "ai.onnx",
+          11
+        ]
+      ],
+      "ir_version": 6,
+      "producer": "pytorch 2.16.0",
+      "session_init_ms": 6.47,
+      "synthetic_latency_ms": {
+        "p50": 1.68,
+        "p95": 1.76,
+        "min": 1.64,
+        "max": 1.96
+      },
+      "input": {
+        "name": "input",
+        "shape": [
+          1,
+          3,
+          80,
+          80
+        ],
+        "dtype": "tensor(float)"
+      },
+      "output_shapes": [
+        [
+          1,
+          3
+        ]
+      ],
+      "output_dtypes": [
+        "tensor(float)"
+      ],
+      "deterministic_shape_dummy_only": true
+    },
+    {
+      "id": "minifasnet_v1se",
+      "file": "4_0_0_80x80_MiniFASNetV1SE.onnx",
+      "status": "ok",
+      "opset": [
+        [
+          "ai.onnx",
+          11
+        ]
+      ],
+      "ir_version": 6,
+      "producer": "pytorch 2.16.0",
+      "session_init_ms": 8.07,
+      "synthetic_latency_ms": {
+        "p50": 1.92,
+        "p95": 2.0,
+        "min": 1.87,
+        "max": 2.05
+      },
+      "input": {
+        "name": "input",
+        "shape": [
+          1,
+          3,
+          80,
+          80
+        ],
+        "dtype": "tensor(float)"
+      },
+      "output_shapes": [
+        [
+          1,
+          3
+        ]
+      ],
+      "output_dtypes": [
+        "tensor(float)"
+      ],
+      "deterministic_shape_dummy_only": true
+    }
+  ]
+}

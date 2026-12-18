@@ -3,6 +3,7 @@ package com.karyamas.absensi;
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
+import com.karyamas.absensi.terminal.BiometricTerminalPlugin;
 
 public class MainActivity extends BridgeActivity {
 
@@ -11,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScreenBrightnessPlugin.class);
         registerPlugin(TimeSettingsPlugin.class);
         registerPlugin(ApkUpdaterPlugin.class);
+        registerPlugin(BiometricTerminalPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

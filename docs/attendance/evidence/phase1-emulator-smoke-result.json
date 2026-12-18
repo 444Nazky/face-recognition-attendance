@@ -1,0 +1,182 @@
+{
+  "scope": "emulator_smoke_compatibility_NOT_physical_hardware",
+  "warning": "Measured on Android emulator Pixel_API_34 (x86_64, software CPU, API 34). These are NOT benchmark results for real Android phones and must not be used as hardware performance evidence.",
+  "emulator_avd": "Pixel_API_34",
+  "emulator_boot": "Android 14, sdk_gphone64_x86_64, 4 vCPU, totalMem 2474MB, maxHeap 192MB, org.gradle launch -memory 2048",
+  "model_results": {
+    "schema": 1,
+    "generatedAtEpochMs": 1797556852944,
+    "scope": "android_device_phase1_harness",
+    "device": {
+      "manufacturer": "Google",
+      "model": "sdk_gphone64_x86_64",
+      "device": "emu64xa",
+      "hardware": "ranchu",
+      "abis": [
+        "x86_64",
+        "arm64-v8a"
+      ],
+      "androidRelease": "14",
+      "sdkInt": 34,
+      "cpuCores": 4,
+      "totalMemMb": 2474,
+      "maxHeapMb": 192,
+      "onnxruntimeCoordinate": "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
+    },
+    "modelDir": "/data/user/0/com.karyamas.benchmark/files/models",
+    "modelDirExists": true,
+    "modelDirFiles": [
+      "2.7_80x80_MiniFASNetV2.onnx",
+      "4_0_0_80x80_MiniFASNetV1SE.onnx",
+      "face_detection_yunet_2023mar.onnx",
+      "glintr100.onnx"
+    ],
+    "models": [
+      {
+        "id": "yunet_2023mar",
+        "file": "face_detection_yunet_2023mar.onnx",
+        "role": "face_detection",
+        "status": "ok",
+        "sizeBytes": 232589,
+        "inputShape": [
+          1,
+          3,
+          640,
+          640
+        ],
+        "inputName": "input",
+        "threads": 4,
+        "sessionInitMs": 17.024,
+        "runs": 30,
+        "p50Ms": 3.758,
+        "p95Ms": 3.9,
+        "minMs": 3.657,
+        "maxMs": 3.922,
+        "pssBeforeKb": 63257,
+        "pssAfterKb": 119789,
+        "deltaPssKb": 56532,
+        "syntheticInputOnly": true,
+        "note": "Synthetic tensor latency; NOT recognition accuracy and NOT full CameraX pipeline latency."
+      },
+      {
+        "id": "auraface_v1_glintr100",
+        "file": "glintr100.onnx",
+        "role": "face_embedding",
+        "status": "ok",
+        "sizeBytes": 260694151,
+        "inputShape": [
+          1,
+          3,
+          112,
+          112
+        ],
+        "inputName": "data",
+        "threads": 4,
+        "sessionInitMs": 1001.942,
+        "runs": 15,
+        "p50Ms": 76.835,
+        "p95Ms": 164.408,
+        "minMs": 73.993,
+        "maxMs": 164.408,
+        "pssBeforeKb": 88914,
+        "pssAfterKb": 377004,
+        "deltaPssKb": 288090,
+        "syntheticInputOnly": true,
+        "note": "Synthetic tensor latency; NOT recognition accuracy and NOT full CameraX pipeline latency."
+      },
+      {
+        "id": "minifasnet_v2",
+        "file": "2.7_80x80_MiniFASNetV2.onnx",
+        "role": "passive_pad",
+        "status": "ok",
+        "sizeBytes": 1743495,
+        "inputShape": [
+          1,
+          3,
+          80,
+          80
+        ],
+        "inputName": "input",
+        "threads": 4,
+        "sessionInitMs": 16.037,
+        "runs": 30,
+        "p50Ms": 1.081,
+        "p95Ms": 2.047,
+        "minMs": 0.963,
+        "maxMs": 2.058,
+        "pssBeforeKb": 100612,
+        "pssAfterKb": 109052,
+        "deltaPssKb": 8440,
+        "syntheticInputOnly": true,
+        "note": "Synthetic tensor latency; NOT recognition accuracy and NOT full CameraX pipeline latency."
+      },
+      {
+        "id": "minifasnet_v1se",
+        "file": "4_0_0_80x80_MiniFASNetV1SE.onnx",
+        "role": "passive_pad",
+        "status": "ok",
+        "sizeBytes": 1742663,
+        "inputShape": [
+          1,
+          3,
+          80,
+          80
+        ],
+        "inputName": "input",
+        "threads": 4,
+        "sessionInitMs": 15.032,
+        "runs": 30,
+        "p50Ms": 1.07,
+        "p95Ms": 1.625,
+        "minMs": 1.031,
+        "maxMs": 1.818,
+        "pssBeforeKb": 93776,
+        "pssAfterKb": 100950,
+        "deltaPssKb": 7174,
+        "syntheticInputOnly": true,
+        "note": "Synthetic tensor latency; NOT recognition accuracy and NOT full CameraX pipeline latency."
+      }
+    ],
+    "matcher1toN": {
+      "syntheticComputeOnly": true,
+      "employees": 1000,
+      "templatesPerEmployee": 3,
+      "dimension": 512,
+      "probes": 10,
+      "p50Ms": 3.246,
+      "p95Ms": 3.264,
+      "note": "Synthetic vectors, compute-only; not an accuracy benchmark. sink=0.17252782"
+    },
+    "totalSyntheticBenchmarkMs": 4295.597,
+    "notes": "No physical device hardware results fabricated. Missing models are reported as missing_artifact. Android CameraX/full-pipeline accuracy and PAD APCER/BPCER require dataset runs on physical devices."
+  },
+  "camera_smoke": {
+    "schema": 1,
+    "generatedAtEpochMs": 1797557498172,
+    "scope": "android_camera_frame_stage_latency_preprocessing_and_yunet_only",
+    "frames": 9,
+    "preprocessSamplesMs": [
+      175.13352,
+      18.424739,
+      18.574748,
+      16.140746,
+      15.149415,
+      18.694191,
+      21.478914,
+      28.776953,
+      14.792381
+    ],
+    "detectorSamplesMs": [
+      1075.481008,
+      1047.795707,
+      1034.10056,
+      1109.176628,
+      1067.93506,
+      1083.169306,
+      1065.064467,
+      1030.113566,
+      1058.564191
+    ],
+    "note": "Front camera ImageAnalysis RGBA -> NCHW preprocessing + YuNet forward inference only. No face decode/postprocess, no accuracy metric."
+  }
+}

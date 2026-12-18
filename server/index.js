@@ -4,9 +4,12 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import selfsigned from 'selfsigned';
 import db from './db.js';
+import adminRouter from './phase2/adminRoutes.js';
+import deviceRouter from './phase2/deviceRoutes.js';
+import { requireAdmin } from './phase2/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, '..');
@@ -20,7 +23,7 @@ const HTTPS_ENABLED =
   !['0', 'false', 'off'].includes(String(process.env.HTTPS_ENABLED ?? '1').toLowerCase()) && HTTPS_PORT > 0;
 let httpsAvailable = false;
 
-app.use(express.json({ limit: '15mb' }));
+app.use(express.json({ limit: '15mb', verify: (req, _res, buf) => { req.rawBody = buf.toString('utf8'); } }));
 
 // Izinkan aplikasi Android (Capacitor, origin https://localhost) memanggil API LAN.
 app.use('/api', (req, res, next) => {
@@ -185,11 +188,11 @@ app.get('/api/sync', (_req, res) => {
   });
 });
 
-app.get('/api/settings', (_req, res) => {
+app.get('/api/settings', requireAdmin, (_req, res) => {
   res.json({ geofenceEnabled: geofenceEnabled() });
 });
 
-app.put('/api/settings', (req, res) => {
+app.put('/api/settings', requireAdmin, (req, res) => {
   const { geofenceEnabled: enabled } = req.body || {};
   if (typeof enabled !== 'boolean') {
     return res.status(422).json({ error: 'geofenceEnabled harus boolean' });
@@ -198,13 +201,13 @@ app.put('/api/settings', (req, res) => {
   res.json({ geofenceEnabled: enabled });
 });
 
-app.get('/api/locations', (_req, res) => {
+app.get('/api/locations', requireAdmin, (_req, res) => {
   const rows = db.prepare('SELECT * FROM locations ORDER BY active DESC, name ASC').all();
   res.json({ locations: rows.map(publicLocation) });
 });
 
 // Dashboard admin mengirim seluruh daftar titik geofence sekaligus.
-app.put('/api/locations', (req, res) => {
+app.put('/api/locations', requireAdmin, (req, res) => {
   try {
     const list = req.body?.locations;
     if (!Array.isArray(list)) return res.status(422).json({ error: 'locations harus berupa array' });
@@ -253,12 +256,12 @@ app.put('/api/locations', (req, res) => {
   }
 });
 
-app.get('/api/users', (_req, res) => {
+app.get('/api/users', requireAdmin, (_req, res) => {
   const rows = db.prepare('SELECT * FROM users ORDER BY id DESC').all();
   res.json({ users: rows.map(publicUser) });
 });
 
-app.post('/api/users', (req, res) => {
+app.post('/api/users', requireAdmin, (req, res) => {
   try {
     const {
       name,
@@ -334,7 +337,7 @@ app.post('/api/users', (req, res) => {
   }
 });
 
-app.put('/api/users/:id', (req, res) => {
+app.put('/api/users/:id', requireAdmin, (req, res) => {
   try {
     const id = Number(req.params.id);
     const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
@@ -386,7 +389,7 @@ app.put('/api/users/:id', (req, res) => {
   }
 });
 
-app.delete('/api/users/:id', (req, res) => {
+app.delete('/api/users/:id', requireAdmin, (req, res) => {
   const id = Number(req.params.id);
   const row = db.prepare('SELECT id FROM users WHERE id = ?').get(id);
   if (!row) return res.status(404).json({ error: 'Pengguna tidak ditemukan' });
@@ -395,7 +398,7 @@ app.delete('/api/users/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/attendance', (req, res) => {
+app.get('/api/attendance', requireAdmin, (req, res) => {
   const { date, username, limit } = req.query;
   const clauses = [];
   const params = [];
@@ -511,7 +514,7 @@ app.post('/api/attendance', (req, res) => {
   }
 });
 
-app.get('/api/stats', (_req, res) => {
+app.get('/api/stats', requireAdmin, (_req, res) => {
   const today = new Date().toISOString().slice(0, 10);
   const users = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
   const withFace = db
@@ -521,6 +524,9 @@ app.get('/api/stats', (_req, res) => {
   const totalAttendance = db.prepare('SELECT COUNT(*) AS c FROM attendance').get().c;
   res.json({ users, withFace, todayAttendance: todayCount, totalAttendance });
 });
+
+app.use('/api/admin', adminRouter);
+app.use('/api/device', deviceRouter);
 
 const releaseDir = path.join(rootDir, 'release');
 if (fs.existsSync(releaseDir)) {
@@ -586,9 +592,19 @@ async function start() {
       console.error(`HTTPS gagal berjalan: ${err.message}`);
     }
   }
-  app.listen(PORT, HOST, () => {
-    console.log(`Absensi server berjalan di http://${HOST}:${PORT}`);
+  return new Promise((resolve) => {
+    const server = app.listen(PORT, HOST, () => {
+      console.log(`Absensi server berjalan di http://${HOST}:${PORT}`);
+      resolve(server);
+    });
   });
 }
 
-start();
+export { app, start };
+
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  start().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
