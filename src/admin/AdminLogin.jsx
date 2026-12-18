@@ -7,144 +7,160 @@ import './AdminLogin.css';
 export default function AdminLogin({ onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [forgotHint, setForgotHint] = useState(false);
 
   async function submit(e) {
-    e.preventDefault();
-    if (!email.trim() || !password) {
-      setError('Email dan password wajib diisi.');
+    e?.preventDefault();
+    if (loading) return;
+    const uname = email.trim();
+    if (!uname || !password) {
+      setError('Isi email dan password administrator.');
       return;
     }
-    setBusy(true);
-    setError('');
-    setNotice('');
+    setLoading(true);
+    setError(null);
     try {
-      const session = await adminApi.login(email.trim(), password);
+      const session = await adminApi.login(uname, password);
       onLogin(session);
     } catch (err) {
-      setError(err.message || 'Login gagal.');
+      setError(err.message || 'Login admin gagal. Coba lagi.');
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
-  }
-
-  function showSupportNotice() {
-    setError('');
-    setNotice('Hubungi tim IT Karyamas untuk mereset password akun admin Anda.');
   }
 
   return (
     <div className="admin-login-page">
+      <div className="admin-login-bg" aria-hidden="true">
+        <span className="admin-login-glow admin-login-glow-navy" />
+        <span className="admin-login-glow admin-login-glow-amber" />
+      </div>
+
       <div className="admin-login-card">
+        <div className="admin-login-tint" aria-hidden="true" />
+        <div className="admin-login-tint admin-login-tint-amber" aria-hidden="true" />
         <div className="admin-login-dots" aria-hidden="true" />
-        <svg
-          className="admin-login-ribbons"
-          viewBox="0 0 1040 620"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path d="M-40 592 C 130 588, 270 578, 410 562 S 720 482, 1090 502" fill="none" stroke="rgba(251,191,36,0.22)" strokeWidth="1.4" />
-          <path d="M-40 610 C 150 606, 290 596, 430 580 S 740 500, 1090 520" fill="none" stroke="rgba(251,191,36,0.10)" strokeWidth="1" />
-          <path d="M-40 578 C 130 574, 270 566, 410 552 S 720 472, 1090 492" fill="none" stroke="rgba(59,130,246,0.18)" strokeWidth="1.6" />
-          <path d="M-40 620 C 170 615, 310 604, 450 588 S 760 508, 1090 528" fill="none" stroke="rgba(59,130,246,0.08)" strokeWidth="1" />
-        </svg>
 
         <section className="admin-login-brand">
-          <div className="admin-login-logo-row">
-            <span className="admin-login-logo">
-              <img src={karyamasLogo} alt="Logo Karyamas" />
-            </span>
-            <div className="admin-login-logo-text">
-              <strong>Absensi</strong>
-              <span>KARYAMAS PLANTATION</span>
+          <svg className="admin-login-ribbon" aria-hidden="true" viewBox="0 0 200 100" fill="none">
+            <path d="M10 80C65 40 130 25 190 20" stroke="#FDB813" strokeWidth="6" strokeLinecap="round" />
+            <path d="M25 95C80 65 140 52 195 48" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" />
+          </svg>
+
+          <div className="admin-login-brand-inner">
+            <div className="admin-login-logo-row">
+              <span className="admin-login-logo">
+                <img src={karyamasLogo} alt="Simbol Karyamas Plantation" />
+              </span>
+              <div className="admin-login-logo-text">
+                <p>Absensi</p>
+                <p>Karyamas Plantation</p>
+              </div>
+            </div>
+
+            <h1 className="admin-login-headline">
+              Login ke platform
+              <br />
+              <span>Dashboard Admin<br />Absensi.</span>
+            </h1>
+
+            <p className="admin-login-desc">
+              Pantau kehadiran karyawan, verifikasi wajah, dan laporan absensi secara real-time.
+            </p>
+
+            <div className="admin-login-brand-foot">
+              <p>Sistem Manajemen Absensi Wajah • Karyamas Plantation</p>
+              <p>created by @nazky</p>
             </div>
           </div>
-
-          <h1 className="admin-login-headline">
-            Login ke platform
-            <em>Dashboard Admin</em>
-            <em>Absensi.</em>
-          </h1>
-
-          <p className="admin-login-desc">
-            Pantau kehadiran karyawan, verifikasi wajah, dan laporan absensi secara real-time.
-          </p>
-
-          <footer className="admin-login-brand-foot">
-            <p>Sistem Manajemen Absensi Wajah • KARYAMAS Plantation</p>
-            <p>created by @nazky</p>
-          </footer>
         </section>
 
         <section className="admin-login-form-col">
-          <header className="admin-login-form-head">
-            <h2>Sign in</h2>
-            <p>Gunakan akun admin Absensi Anda.</p>
-          </header>
+          <h2>Sign in</h2>
+          <p className="admin-login-form-sub">Gunakan akun admin Absensi Anda.</p>
 
-          <form onSubmit={submit} noValidate>
-            <div className="admin-login-field">
-              <label htmlFor="admin-login-email">Email atau Username</label>
+          <form onSubmit={submit} className="admin-login-form">
+            <div>
+              <label htmlFor="admin-login-email" className="admin-login-label">
+                Email atau Username
+              </label>
               <input
                 id="admin-login-email"
                 type="text"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
                 autoComplete="username"
-                placeholder="nama@perusahaan.com"
+                value={email}
+                onChange={(e) => { setError(null); setEmail(e.target.value); }}
+                placeholder="admin@karyamas.co.id"
+                className="admin-login-input"
               />
             </div>
 
-            <div className="admin-login-field">
-              <label htmlFor="admin-login-password">Password</label>
-              <div className="admin-login-input-wrap">
+            <div>
+              <label htmlFor="admin-login-password" className="admin-login-label">
+                Password
+              </label>
+              <div className="admin-login-pw">
                 <input
                   id="admin-login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  type={showPw ? 'text' : 'password'}
                   autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => { setError(null); setPassword(e.target.value); }}
                   placeholder="Masukkan password"
+                  className="admin-login-input"
                 />
                 <button
                   type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label={showPw ? 'Sembunyikan password' : 'Tampilkan password'}
                   className="admin-login-eye"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                 >
-                  <Icon name={showPassword ? 'eyeOff' : 'eye'} size={16} />
+                  <Icon name={showPw ? 'eyeOff' : 'eye'} size={16} />
                 </button>
               </div>
             </div>
 
             <div className="admin-login-options">
               <label className="admin-login-remember">
-                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-                <span className="admin-login-check" aria-hidden="true"><Icon name="check" size={11} /></span>
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                />
                 Remember me
               </label>
-              <button type="button" className="admin-login-link" onClick={showSupportNotice}>
+              <button
+                type="button"
+                onClick={() => setForgotHint((v) => !v)}
+                className="admin-login-forgot"
+              >
                 Lupa password?
               </button>
             </div>
 
-            {error && <div className="admin-login-alert" role="alert">{error}</div>}
-            {notice && <div className="admin-login-notice" role="status">{notice}</div>}
+            {forgotHint && (
+              <p className="admin-login-hint">
+                Hubungi IT Karyamas untuk reset password akun admin.
+              </p>
+            )}
 
-            <button className="admin-login-submit" type="submit" disabled={busy}>
-              {busy ? 'Memeriksa...' : 'Sign in'}
+            {error && (
+              <p role="alert" className="admin-login-error">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" disabled={loading} className="admin-login-submit">
+              {loading ? 'Memeriksa…' : 'Sign in'}
             </button>
           </form>
 
           <p className="admin-login-form-foot">
-            Butuh akses administrator?{' '}
-            <button type="button" className="admin-login-link" onClick={showSupportNotice}>
-              Hubungi tim IT Karyamas
-            </button>
+            Butuh akses administrator? <span>Hubungi tim IT Karyamas</span>
           </p>
         </section>
       </div>
