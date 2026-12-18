@@ -46,6 +46,47 @@ export const PAD_CONFIDENT_SPOOF = 0.3;
 export const PAD_DECISION_THRESHOLD = 0.5;
 export const PAD_INCONCLUSIVE_BAND = 0.1;
 
+// ---------------------------------------------------------------------------
+// Kurva progres ring scan
+// ---------------------------------------------------------------------------
+// Progres sengaja tidak linear: setelah wajah terdeteksi ring bergerak cepat,
+// lalu melambat di ekor selama pemeriksaan keaslian wajah (PAD) berjalan.
+// Dengan begitu pengguna melihat respons instan tanpa progress bar "macet".
+export const SCAN_PROGRESS_PAD_START = 8;
+export const SCAN_PROGRESS_PAD_END = 55;
+export const SCAN_PROGRESS_RECOGNIZE_START = 60;
+export const SCAN_PROGRESS_RECOGNIZE_MAX = 99;
+
+/** Ease-out kubik: cepat di awal, halus dan lambat di akhir (0..1). */
+export function scanProgressEase(t) {
+  const clamped = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
+  return 1 - (1 - clamped) ** 3;
+}
+
+/** Progres selama observasi PAD, hanya dipakai saat wajah benar-benar terdeteksi. */
+export function padStageProgress(elapsedMs, maxMs = PAD_MAX_OBSERVATION_MS) {
+  const span = Number.isFinite(maxMs) && maxMs > 0 ? maxMs : PAD_MAX_OBSERVATION_MS;
+  const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  const eased = scanProgressEase(elapsed / span);
+  return Math.round(
+    SCAN_PROGRESS_PAD_START + (SCAN_PROGRESS_PAD_END - SCAN_PROGRESS_PAD_START) * eased,
+  );
+}
+
+/** Progres saat descriptor dikumpulkan dan identitas dicocokkan. */
+export function recognizeStageProgress(sampleRatio, stableRatio) {
+  const sample = Math.min(1, Math.max(0, Number.isFinite(sampleRatio) ? sampleRatio : 0));
+  const stable = Math.min(1, Math.max(0, Number.isFinite(stableRatio) ? stableRatio : 0));
+  const eased = scanProgressEase(sample * 0.5 + stable * 0.5);
+  return Math.min(
+    SCAN_PROGRESS_RECOGNIZE_MAX,
+    Math.round(
+      SCAN_PROGRESS_RECOGNIZE_START +
+        (SCAN_PROGRESS_RECOGNIZE_MAX - SCAN_PROGRESS_RECOGNIZE_START) * eased,
+    ),
+  );
+}
+
 /**
  * Menentukan langkah berikutnya untuk jendela observasi PAD.
  * `observations` berisi probabilitas "wajah asli" yang valid (0..1).

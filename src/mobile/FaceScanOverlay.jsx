@@ -23,10 +23,13 @@ import {
   SCAN_COOLDOWN_DEFAULT_SEC,
   SCAN_DETECT_TIMEOUT_MS,
   ScanAttemptGate,
+  SCAN_PROGRESS_RECOGNIZE_START,
   nextNotificationState,
   normalizeCooldownSec,
   notificationFor,
   padDebugLabel,
+  padStageProgress,
+  recognizeStageProgress,
   withTimeout,
 } from '../lib/scanPolicy.js';
 
@@ -517,7 +520,7 @@ export default function FaceScanOverlay({
             if (decision.action === 'collect') {
               setHintText('Memeriksa keaslian wajah...');
               setPhase('scanning');
-              const progressPct = Math.min(50, Math.round((padSession.elapsed(Date.now()) / padMaxObservationMs) * 50));
+              const progressPct = padStageProgress(padSession.elapsed(Date.now()), padMaxObservationMs);
               setProgress(progressPct);
               return;
             }
@@ -542,7 +545,7 @@ export default function FaceScanOverlay({
               debugRef.current.padState = 'real';
               scanStage = 'recognize';
               setHintText('Memverifikasi identitas...');
-              setProgress(60);
+              setProgress(SCAN_PROGRESS_RECOGNIZE_START);
               return;
             }
           }
@@ -582,11 +585,11 @@ export default function FaceScanOverlay({
             badRef.current += 1;
           }
 
-          // Progres ring naik bertahap mengikuti sampel dan stabilitas wajah,
-          // lalu 100% saat verifikasi berhasil.
+          // Progres ring naik cepat setelah wajah terdeteksi lalu melambat
+          // mendekati akhir; 100% hanya saat verifikasi benar-benar berhasil.
           const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
           const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
-          setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
+          setProgress(recognizeStageProgress(sampleRatio, stableRatio));
 
           const scanElapsed = Date.now() - (faceSeenAtRef.current || Date.now());
           if (!isMatch && scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {

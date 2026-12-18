@@ -9,8 +9,11 @@ import {
   nextNotificationState,
   normalizeCooldownSec,
   notificationFor,
+  padStageProgress,
   padWindowDecision,
   presentationVerdict,
+  recognizeStageProgress,
+  scanProgressEase,
 } from '../../src/lib/scanPolicy.js';
 
 describe('scan policy', () => {
@@ -41,6 +44,37 @@ describe('scan policy', () => {
     expect(boxAreaJump(100, 50)).toBe(true);
     expect(boxAreaJump(0, 50)).toBe(false);
     expect(boxAreaJump(NaN, 50)).toBe(false);
+  });
+});
+
+describe('scan progress curve', () => {
+  it('eases out: fast right after detection, slow at the tail', () => {
+    expect(scanProgressEase(0)).toBe(0);
+    expect(scanProgressEase(1)).toBe(1);
+    expect(scanProgressEase(0.25)).toBeGreaterThan(0.25);
+    expect(scanProgressEase(0.5)).toBeGreaterThan(0.5);
+    const firstQuarter = scanProgressEase(0.25) - scanProgressEase(0);
+    const lastQuarter = scanProgressEase(1) - scanProgressEase(0.75);
+    expect(firstQuarter).toBeGreaterThan(lastQuarter);
+    expect(scanProgressEase(Number.NaN)).toBe(0);
+    expect(scanProgressEase(2)).toBe(1);
+    expect(scanProgressEase(-1)).toBe(0);
+  });
+
+  it('keeps PAD progress within its band and advances fastest at the start', () => {
+    expect(padStageProgress(0)).toBe(8);
+    expect(padStageProgress(2000)).toBe(55);
+    expect(padStageProgress(1000)).toBeGreaterThan((8 + 55) / 2);
+    expect(padStageProgress(9999)).toBe(55);
+    expect(padStageProgress(Number.NaN)).toBe(8);
+  });
+
+  it('recognizes progress only climbs from 60 toward 99', () => {
+    expect(recognizeStageProgress(0, 0)).toBe(60);
+    expect(recognizeStageProgress(1, 1)).toBe(99);
+    expect(recognizeStageProgress(0.5, 0.5)).toBeGreaterThan(60);
+    expect(recognizeStageProgress(Number.NaN, Number.NaN)).toBe(60);
+    expect(recognizeStageProgress(2, 2)).toBe(99);
   });
 });
 
