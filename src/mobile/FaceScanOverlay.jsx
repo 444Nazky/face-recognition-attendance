@@ -467,9 +467,7 @@ export default function FaceScanOverlay({
       </div>
 
       <div className="scan-simple-body">
-        <div
-          className={`scan-circle-wrap relative flex items-center justify-center p-2.5${failed && !fatalError ? ' animate-face-shake' : ''}`}
-        >
+        <div className="scan-circle-wrap relative flex items-center justify-center p-2.5">
           <svg
             className="scan-progress-ring absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
             viewBox="0 0 100 100"
