@@ -19,13 +19,13 @@
 .admin-login-card {
   position: relative;
   isolation: isolate;
-  width: min(1040px, 100%);
-  min-height: 580px;
+  width: min(840px, 100%);
+  min-height: 470px;
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 56px;
-  padding: 48px;
-  border-radius: 26px;
+  gap: 40px;
+  padding: 36px 40px;
+  border-radius: 22px;
   border: 1px solid rgba(255, 255, 255, 0.06);
   overflow: hidden;
   background:
@@ -77,8 +77,8 @@
 }
 
 .admin-login-logo {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   flex: none;
   display: grid;
   place-items: center;
@@ -103,7 +103,7 @@
 
 .admin-login-logo-text strong {
   color: #ffffff;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -117,10 +117,10 @@
 }
 
 .admin-login-headline {
-  margin: 54px 0 0;
+  margin: 32px 0 0;
   color: #ffffff;
-  font-size: clamp(30px, 3.6vw, 44px);
-  line-height: 1.14;
+  font-size: clamp(27px, 3vw, 32px);
+  line-height: 1.16;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -132,19 +132,20 @@
 }
 
 .admin-login-desc {
-  margin: 22px 0 0;
-  max-width: 420px;
+  margin: 16px 0 0;
+  max-width: 380px;
   color: #94a3b8;
-  font-size: 14.5px;
-  line-height: 1.65;
+  font-size: 13.5px;
+  line-height: 1.6;
 }
 
 .admin-login-brand-foot {
   margin-top: auto;
-  padding-top: 56px;
+  padding-top: 28px;
+  padding-bottom: 22px;
   color: rgba(148, 163, 184, 0.55);
-  font-size: 11px;
-  line-height: 1.7;
+  font-size: 10.5px;
+  line-height: 1.6;
 }
 
 .admin-login-brand-foot p {
@@ -168,20 +169,20 @@
 .admin-login-form-head h2 {
   margin: 0;
   color: #ffffff;
-  font-size: 26px;
+  font-size: 23px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .admin-login-form-head p {
-  margin: 8px 0 0;
+  margin: 7px 0 0;
   color: #94a3b8;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .admin-login-form-col form {
-  margin-top: 30px;
+  margin-top: 24px;
 }
 
 .admin-login-field {
@@ -191,18 +192,18 @@
 }
 
 .admin-login-field + .admin-login-field {
-  margin-top: 16px;
+  margin-top: 13px;
 }
 
 .admin-login-field label {
   color: #cbd5e1;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .admin-login-field input {
   width: 100%;
-  height: 46px;
+  height: 42px;
   padding: 0 14px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -259,7 +260,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 16px 0 20px;
+  margin: 14px 0 16px;
 }
 
 .admin-login-remember {
@@ -344,7 +345,7 @@
 
 .admin-login-submit {
   width: 100%;
-  height: 46px;
+  height: 42px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -370,10 +371,10 @@
 }
 
 .admin-login-form-foot {
-  margin: 20px 0 0;
+  margin: 16px 0 0;
   text-align: center;
   color: #64748b;
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 

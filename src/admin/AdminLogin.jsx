@@ -47,10 +47,10 @@ export default function AdminLogin({ onLogin }) {
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          <path d="M-40 560 C 220 470, 420 610, 700 520 S 980 430, 1090 470" fill="none" stroke="rgba(251,191,36,0.22)" strokeWidth="1.4" />
-          <path d="M-40 585 C 240 500, 430 640, 720 548 S 990 460, 1090 500" fill="none" stroke="rgba(251,191,36,0.10)" strokeWidth="1" />
-          <path d="M-40 530 C 200 445, 390 580, 660 495 S 960 405, 1090 445" fill="none" stroke="rgba(59,130,246,0.18)" strokeWidth="1.6" />
-          <path d="M-40 610 C 260 535, 450 660, 740 570 S 1000 490, 1090 525" fill="none" stroke="rgba(59,130,246,0.08)" strokeWidth="1" />
+          <path d="M-40 592 C 130 588, 270 578, 410 562 S 720 482, 1090 502" fill="none" stroke="rgba(251,191,36,0.22)" strokeWidth="1.4" />
+          <path d="M-40 610 C 150 606, 290 596, 430 580 S 740 500, 1090 520" fill="none" stroke="rgba(251,191,36,0.10)" strokeWidth="1" />
+          <path d="M-40 578 C 130 574, 270 566, 410 552 S 720 472, 1090 492" fill="none" stroke="rgba(59,130,246,0.18)" strokeWidth="1.6" />
+          <path d="M-40 620 C 170 615, 310 604, 450 588 S 760 508, 1090 528" fill="none" stroke="rgba(59,130,246,0.08)" strokeWidth="1" />
         </svg>
 
         <section className="admin-login-brand">
