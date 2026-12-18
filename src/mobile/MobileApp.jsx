@@ -20,7 +20,6 @@ import { saveLocations } from '../lib/office.js';
 import { setGeofenceEnabled, verifyGeofence } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
-import { loadAntiSpoofModel } from '../lib/antispoof.js';
 import { loadFaceModels } from '../lib/face.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -477,10 +476,9 @@ export default function MobileApp() {
     applyTheme(theme);
   }, [theme]);
 
-  // Muat model pengenalan wajah dan anti-spoofing di awal agar scan pertama cepat.
+  // Muat model pengenalan wajah di awal agar scan pertama cepat.
   useEffect(() => {
     loadFaceModels().catch(() => {});
-    loadAntiSpoofModel().catch(() => {});
   }, []);
 
   function toggleTheme() {

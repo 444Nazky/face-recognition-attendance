@@ -16,8 +16,6 @@ import {
 } from '../lib/face.js';
 import { getDailyState, todayStr } from '../lib/store.js';
 import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.js';
-import { LivenessSession, SPOOF_WARNING_TEXT } from '../lib/liveness.js';
-import { loadAntiSpoofModel, predictAntiSpoof } from '../lib/antispoof.js';
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
 // bingkai supaya descriptor cukup stabil.
@@ -29,11 +27,8 @@ const FEEDBACK_MS = 2500;
 const SCAN_TICK_MS = 16;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
-// Wajah tidak dikenal harus dilaporkan maksimal 4 detik (termasuk pemanasan liveness).
+// Wajah tidak dikenal harus dilaporkan maksimal 4 detik.
 const UNKNOWN_FACE_TIMEOUT_MS = 3500;
-// Anti-spoofing cukup dijalankan berkala; hasil terakhir tetap segar untuk liveness.
-const ANTISPOOF_INTERVAL_MS = 250;
-const ANTISPOOF_MAX_FAILURES = 3;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
@@ -84,7 +79,6 @@ export default function FaceScanOverlay({
   const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
   const [verifiedUser, setVerifiedUser] = useState(null);
-  const [livenessWarning, setLivenessWarning] = useState(null);
 
   const stageRef = useRef(null);
   const videoRef = useRef(null);
@@ -102,9 +96,6 @@ export default function FaceScanOverlay({
   const lastFaceAtRef = useRef(0);
   const unknownTimerRef = useRef(null);
   const settledRef = useRef(false);
-  const spoofBlockedRef = useRef(false);
-  const antiCacheRef = useRef({ at: 0, result: null });
-  const antiFailRef = useRef(0);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
   const guardRef = useRef(guardReady);
@@ -133,9 +124,6 @@ export default function FaceScanOverlay({
     faceSeenAtRef.current = 0;
     lastFaceAtRef.current = 0;
     settledRef.current = false;
-    spoofBlockedRef.current = false;
-    antiCacheRef.current = { at: 0, result: null };
-    antiFailRef.current = 0;
     if (unknownTimerRef.current) {
       clearTimeout(unknownTimerRef.current);
       unknownTimerRef.current = null;
@@ -147,8 +135,6 @@ export default function FaceScanOverlay({
     setToastInfo(null);
     setVerifiedUser(null);
     setFatalError('');
-    setLivenessWarning(null);
-    const liveness = new LivenessSession({ autoRestart: true, passive: true });
 
     const registeredUsers = (usersRef.current || []).filter((u) => (u.faceDescriptors || []).length > 0);
     if (!registeredUsers.length) {
@@ -179,17 +165,12 @@ export default function FaceScanOverlay({
       badRef.current = 0;
       scanStartRef.current = 0;
       settledRef.current = false;
-      spoofBlockedRef.current = false;
-      antiCacheRef.current = { at: 0, result: null };
-      antiFailRef.current = 0;
       clearFaceDeadline();
-      liveness.startFresh();
       setProgress(0);
       setHintText('');
       setToastInfo(null);
       setVerifiedUser(null);
       setErrorText('');
-      setLivenessWarning(null);
       setPhase('ready');
     };
 
@@ -201,7 +182,6 @@ export default function FaceScanOverlay({
     const triggerSuccess = (match) => {
       if (settledRef.current) return;
       settledRef.current = true;
-      spoofBlockedRef.current = false;
       clearFaceDeadline();
       const now = new Date();
       const date = todayStr(now);
@@ -228,10 +208,8 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
-      liveness.startFresh();
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setHintText('');
-      setLivenessWarning(null);
       setVerifiedUser({
         name: match.name || '',
         nip: match.nip || '',
@@ -259,18 +237,15 @@ export default function FaceScanOverlay({
     const triggerError = (message = 'Wajah tidak dikenal', subtitle = 'Coba lagi dengan pencahayaan cukup') => {
       if (settledRef.current) return;
       settledRef.current = true;
-      spoofBlockedRef.current = false;
       clearFaceDeadline();
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
-      liveness.startFresh();
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setProgress(0);
       setHintText('');
       setVerifiedUser(null);
-      setLivenessWarning(null);
       setErrorText(message);
       setToastInfo({
         key: `error-${Date.now()}`,
@@ -290,10 +265,6 @@ export default function FaceScanOverlay({
       const check = () => {
         unknownTimerRef.current = null;
         if (!runRef.current || cancelled || settledRef.current || !faceSeenAtRef.current) return;
-        if (spoofBlockedRef.current) {
-          unknownTimerRef.current = setTimeout(check, 200);
-          return;
-        }
         const elapsed = Date.now() - faceSeenAtRef.current;
         if (elapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
           triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
@@ -334,72 +305,7 @@ export default function FaceScanOverlay({
           if (!faceSeenAtRef.current) faceSeenAtRef.current = seenNow;
           scheduleUnknownDeadline();
           const box = det.detection?.box;
-          let antiSpoof = null;
-          try {
-            // Throttle inferensi anti-spoofing agar siklus deteksi wajah tetap cepat.
-            if (
-              antiCacheRef.current.result &&
-              seenNow - antiCacheRef.current.at < ANTISPOOF_INTERVAL_MS
-            ) {
-              antiSpoof = antiCacheRef.current.result;
-            } else {
-              antiSpoof = await predictAntiSpoof(video, box);
-              if (antiSpoof) antiCacheRef.current = { result: antiSpoof, at: Date.now() };
-            }
-            if (antiSpoof) antiFailRef.current = 0;
-          } catch (err) {
-            antiFailRef.current += 1;
-            console.warn('antispoof error', err);
-            if (antiFailRef.current >= ANTISPOOF_MAX_FAILURES) {
-              triggerError('Gagal memeriksa keaslian wajah', 'Muat ulang aplikasi lalu coba lagi');
-              return;
-            }
-          }
-          if (!runRef.current || cancelled || settledRef.current) return;
-          const lv = liveness.evaluate({
-            detection: det,
-            video,
-            box,
-            now: Date.now(),
-            antiSpoof,
-          });
-          if (lv.blocked || lv.spoof) {
-            console.warn('liveness spoof terdeteksi:', lv.reason || lv.spoofLevel);
-            spoofBlockedRef.current = true;
-            samplesRef.current = [];
-            stableRef.current = 0;
-            badRef.current = 0;
-            scanStartRef.current = 0;
-            setLivenessWarning({
-              level: lv.restartRequired || lv.spoofLevel === 'reset' ? 'reset' : 'warn',
-              text: SPOOF_WARNING_TEXT,
-            });
-            setHintText(SPOOF_WARNING_TEXT);
-            setProgress(0);
-            setPhase('ready');
-          } else if (!lv.challengeDone || !lv.livenessOk) {
-            spoofBlockedRef.current = false;
-            samplesRef.current = [];
-            stableRef.current = 0;
-            badRef.current = 0;
-            scanStartRef.current = 0;
-            setLivenessWarning(null);
-            const total = lv.step?.total || 1;
-            const idx = lv.step?.index || 0;
-            const frac = total ? (idx + (lv.step?.progress || 0)) / total : 0;
-            setProgress(
-              lv.challengeDone ? 20 : Math.min(99, Math.round(frac * 100))
-            );
-            setHintText(
-              lv.challengeDone
-                ? 'Memeriksa keaslian wajah...'
-                : lv.guide || lv.step?.label || 'Ikuti instruksi liveness'
-            );
-            setPhase('scanning');
-          } else {
-          spoofBlockedRef.current = false;
-          setLivenessWarning(null);
-          const quality = checkFrameQuality(video, det.detection?.box);
+          const quality = checkFrameQuality(video, box);
           const pose = checkScanPose(det);
           if (!quality.ok || !pose.ok) {
             samplesRef.current = [];
@@ -472,13 +378,11 @@ export default function FaceScanOverlay({
               }
             }
           }
-          }
         } else {
           // Deteksi bisa sesekali gagal satu bingkai; jangan langsung membuang
           // batas waktu wajah tidak dikenal kecuali wajah benar-benar hilang.
           if (!lastFaceAtRef.current || Date.now() - lastFaceAtRef.current >= 700) {
             clearFaceDeadline();
-            spoofBlockedRef.current = false;
           }
           samplesRef.current = [];
           stableRef.current = 0;
@@ -499,7 +403,7 @@ export default function FaceScanOverlay({
     (async () => {
       try {
         // Muat model bersamaan dengan membuka kamera agar scan pertama langsung cepat.
-        const modelsPromise = Promise.all([loadFaceModels(), loadAntiSpoofModel()]);
+        const modelsPromise = loadFaceModels();
         modelsPromise.catch(() => {});
         const stream = await openCamera(videoRef.current, 'user');
         if (cancelled) {
@@ -534,35 +438,24 @@ export default function FaceScanOverlay({
 
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : phase === 'scanning' ? 'scanning' : 'idle';
   const failed = phase === 'error';
-  const livenessLevel = livenessWarning?.level || '';
-  const ringDone = phase === 'success' || failed || Boolean(livenessWarning);
+  const ringDone = phase === 'success' || failed;
   const ringColor = phase === 'success'
     ? '#10B981'
-    : failed || livenessLevel === 'reset'
+    : failed
       ? '#EF4444'
-      : livenessLevel === 'warn'
-        ? '#F59E0B'
-        : progress > 0
-          ? '#2563EB'
-          : '#9CA3AF';
+      : progress > 0
+        ? '#2563EB'
+        : '#9CA3AF';
   const statusText = fatalError
     ? fatalError
     : phase === 'success'
       ? 'Verifikasi berhasil'
       : phase === 'error'
         ? errorText || 'Wajah tidak dikenali'
-        : livenessWarning
-          ? livenessLevel === 'reset'
-            ? 'Verifikasi liveness direset. Posisikan wajah asli untuk memulai ulang.'
-            : 'Wajah tidak asli terdeteksi'
-          : phase === 'scanning'
-            ? hintText || 'Memindai wajah...'
-            : hintText || 'Posisikan wajah Anda';
-  const statusTone = phase === 'error' || livenessLevel === 'reset'
-    ? 'error'
-    : livenessLevel === 'warn'
-      ? 'warning'
-      : tone;
+        : phase === 'scanning'
+          ? hintText || 'Memindai wajah...'
+          : hintText || 'Posisikan wajah Anda';
+  const statusTone = phase === 'error' ? 'error' : tone;
   const showToast = (phase === 'success' || phase === 'error') && !fatalError && toastInfo;
 
   return (
@@ -642,19 +535,10 @@ export default function FaceScanOverlay({
         {!(phase === 'success' && !fatalError) && (
           <div className="scan-simple-caption">
             <p
-              className={`scan-simple-status tone-${statusTone}${(failed || livenessWarning) && !fatalError ? ' animate-face-shake' : ''}`}
+              className={`scan-simple-status tone-${statusTone}${failed && !fatalError ? ' animate-face-shake' : ''}`}
             >
               {statusText}
             </p>
-            {livenessWarning && (
-              <div
-                className={`scan-liveness-warning${livenessLevel === 'reset' ? ' is-reset' : ''}`}
-                role="alert"
-              >
-                <Icon name="alert" size={15} />
-                <span>{livenessWarning.text}</span>
-              </div>
-            )}
           </div>
         )}
       </div>
