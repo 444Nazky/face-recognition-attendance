@@ -3,8 +3,8 @@ package com.karyamas.absensi.terminal
 import android.content.Context
 import android.graphics.Bitmap
 import com.karyamas.absensi.terminal.biometric.ArcFaceOnnxEmbedder
+import com.karyamas.absensi.terminal.biometric.CustomAntiSpoofingPad
 import com.karyamas.absensi.terminal.biometric.FaceFrame
-import com.karyamas.absensi.terminal.biometric.MiniFasNetPad
 import com.karyamas.absensi.terminal.biometric.ModelRegistry
 import com.karyamas.absensi.terminal.biometric.ModelRegistryConfig
 import com.karyamas.absensi.terminal.biometric.PassivePadAggregator
@@ -42,7 +42,12 @@ class TerminalRuntime(context: Context) {
             registry = registry,
             detector = YunetDetector(registry.detector.modelId, File(modelDir, registry.detector.modelFile), registry.detector.inputSize, registry.detector.scoreThreshold, registry.detector.nmsThreshold),
             embedder = ArcFaceOnnxEmbedder(registry.embedding.modelId, File(modelDir, registry.embedding.modelFile), registry.embedding.dimension, registry.embedding.inputSize),
-            pad = MiniFasNetPad(registry.pad.modelId, File(modelDir, registry.pad.modelFile), registry.pad.inputSize, registry.pad.allowInAttendance),
+            pad = CustomAntiSpoofingPad(
+                registry.pad.modelId,
+                File(modelDir, registry.pad.modelFile),
+                registry.pad.inputSize,
+                allowedInAttendance = registry.pad.allowInAttendance,
+            ),
         )
         pipeline = p
         return p

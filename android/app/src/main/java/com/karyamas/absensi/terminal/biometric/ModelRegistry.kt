@@ -70,8 +70,10 @@ object ModelRegistry {
             productionEnabled = false,
         ),
         pad = PadConfig(
-            modelId = "minifasnet-v2",
-            modelFile = "2.7_80x80_MiniFASNetV2.onnx",
+            modelId = "antispoofing-bin-1.5-128",
+            modelFile = "AntiSpoofing_bin_1.5_128.onnx",
+            inputSize = 128,
+            threshold = 0.5f,
             experimental = true,
             internalBenchmarkOnly = true,
             productionEnabled = false,
