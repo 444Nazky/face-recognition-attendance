@@ -364,6 +364,7 @@ export default function FaceScanOverlay({
             antiSpoof,
           });
           if (lv.blocked || lv.spoof) {
+            console.warn('liveness spoof terdeteksi:', lv.reason || lv.spoofLevel);
             spoofBlockedRef.current = true;
             samplesRef.current = [];
             stableRef.current = 0;

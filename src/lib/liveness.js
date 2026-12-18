@@ -9,9 +9,12 @@ export const SPOOF_WARNING_TEXT =
 
 // Ambang model CNN anti-spoofing (probabilitas kelas live).
 const MODEL_FAKE_MAX = ANTISPOOF_FAKE_THRESHOLD;
-const MODEL_STRONG_FAKE = 0.2;
 const MODEL_FRESH_MS = 1500;
 const MODEL_FAKE_STREAK = 2;
+// Spoof pasif hanya dipicu bila sinyal bertahan cukup lama, bukan sekadar
+// beberapa tick cepat yang bisa membaca frame kamera yang sama.
+const FROZEN_HOLD_MS = 1200;
+const ARTIFACT_HOLD_MS = 700;
 
 export const LIVENESS_ACTIONS = [
   { key: 'front', label: 'Hadap lurus ke kamera', guide: 'Hadap lurus ke kamera' },
@@ -30,8 +33,6 @@ const PARALLAX_MIN = 0.055;
 const PARALLAX_MIN_SAMPLES = 4;
 const PARALLAX_MIN_EXCURSION = 0.18;
 const STEP_TIMEOUT_MS = 15000;
-const FROZEN_STREAK_LIMIT = 6;
-const ARTIFACT_STREAK_LIMIT = 3;
 const SHAPE_INDICES = [0, 4, 8, 12, 16, 27, 30, 33, 36, 39, 42, 45, 48, 54, 57, 60, 64, 67];
 
 function avg(points) {
@@ -300,11 +301,12 @@ export class LivenessSession {
     this.cleanFrames = 0;
     this.modelResult = null;
     this.modelFakeStreak = 0;
+    this.lastAntiRef = null;
     this.prevGray = null;
     this.prevShape = null;
     this.motionWindow = [];
-    this.frozenStreak = 0;
-    this.artifactStreak = 0;
+    this.frozenSince = 0;
+    this.artifactSince = 0;
     this.baseYaw = null;
     this.baseNoseRel = null;
     this.parallaxRatios = [];
@@ -325,6 +327,8 @@ export class LivenessSession {
     this.baseNoseRel = null;
     this.parallaxRatios = [];
     this.modelFakeStreak = 0;
+    this.frozenSince = 0;
+    this.artifactSince = 0;
   }
 
   startFresh() {
@@ -333,11 +337,12 @@ export class LivenessSession {
     this.restartRequired = false;
     this.restartAt = 0;
     this.cleanFrames = 0;
-    this.frozenStreak = 0;
-    this.artifactStreak = 0;
+    this.frozenSince = 0;
+    this.artifactSince = 0;
     this.lastReason = '';
     this.passiveFrames = 0;
     this.modelFakeStreak = 0;
+    this.lastAntiRef = null;
     this._newChallenge();
   }
 
@@ -441,15 +446,20 @@ export class LivenessSession {
     const artifacts = analyzeArtifacts(video, box, this.prevGray);
     if (artifacts) this.prevGray = artifacts.gray;
 
-    if (antiSpoof && typeof antiSpoof.real === 'number') {
+    if (
+      antiSpoof &&
+      typeof antiSpoof.real === 'number' &&
+      antiSpoof !== this.lastAntiRef
+    ) {
+      this.lastAntiRef = antiSpoof;
       this.modelResult = { real: antiSpoof.real, at: now };
       this.modelFakeStreak = antiSpoof.real < MODEL_FAKE_MAX ? this.modelFakeStreak + 1 : 0;
     }
     const modelFresh = Boolean(this.modelResult && now - this.modelResult.at <= MODEL_FRESH_MS);
     const modelSpoof =
       modelFresh &&
-      (this.modelResult.real < MODEL_STRONG_FAKE ||
-        (this.modelResult.real < MODEL_FAKE_MAX && this.modelFakeStreak >= MODEL_FAKE_STREAK));
+      this.modelResult.real < MODEL_FAKE_MAX &&
+      this.modelFakeStreak >= MODEL_FAKE_STREAK;
     // Terima wajah asli sejak ambang bawah agar skor di zona abu-abu tidak membuat scan macet.
     const modelLive = Boolean(
       modelFresh && !modelSpoof && this.modelResult.real >= MODEL_FAKE_MAX
@@ -473,9 +483,21 @@ export class LivenessSession {
     }
 
     if (artifacts) {
-      this.frozenStreak = artifacts.frozen ? this.frozenStreak + 1 : 0;
-      this.artifactStreak = artifacts.artifactFlag ? this.artifactStreak + 1 : 0;
+      if (artifacts.frozen) {
+        if (!this.frozenSince) this.frozenSince = now;
+      } else {
+        this.frozenSince = 0;
+      }
+      if (artifacts.artifactFlag) {
+        if (!this.artifactSince) this.artifactSince = now;
+      } else {
+        this.artifactSince = 0;
+      }
     }
+    const frozenSpoof =
+      this.frozenSince > 0 && now - this.frozenSince >= FROZEN_HOLD_MS;
+    const artifactSpoof =
+      this.artifactSince > 0 && now - this.artifactSince >= ARTIFACT_HOLD_MS;
 
     const motionSpan = this.motionWindow.length > 1 ? now - this.motionWindow[0].t : 0;
     let avgMotion = 0;
@@ -505,9 +527,9 @@ export class LivenessSession {
       median(this.parallaxRatios) < PARALLAX_MIN;
 
     let spoofReason = '';
-    if (this.frozenStreak >= FROZEN_STREAK_LIMIT) spoofReason = 'frozen';
+    if (frozenSpoof) spoofReason = 'frozen';
     else if (modelSpoof) spoofReason = 'model';
-    else if (this.artifactStreak >= ARTIFACT_STREAK_LIMIT) spoofReason = 'artifact';
+    else if (artifactSpoof) spoofReason = 'artifact';
     else if (!this.passive && parallaxFlat) spoofReason = 'flat';
     else if (staticSpoof) spoofReason = 'static';
 
