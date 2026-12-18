@@ -7,6 +7,8 @@ export const SCAN_COOLDOWN_DEFAULT_SEC = 3;
 export const PRESENTATION_ANALYSIS_MS = 2000;
 export const PRESENTATION_JUMP_MAX = 3;
 export const PRESENTATION_BOX_JUMP_MAX = 3;
+export const SCAN_DETECT_TIMEOUT_MS = 4000;
+export const PAD_INFERENCE_TIMEOUT_MS = 1800;
 
 export function normalizeCooldownSec(value) {
   const n = Number(value);
@@ -54,15 +56,21 @@ export const PAD_INCONCLUSIVE_BAND = 0.1;
  * 2 detik adalah batas atas, bukan waktu tunggu wajib: keputusan dini hanya
  * diambil bila semua observasi sepakat dengan keyakinan tinggi.
  */
-export function padWindowDecision({ elapsedMs, observations = [], maxMs = PAD_MAX_OBSERVATION_MS }) {
+export function padWindowDecision({ elapsedMs, observations = [], errors = 0, maxMs = PAD_MAX_OBSERVATION_MS }) {
   const valid = (Array.isArray(observations) ? observations : []).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1);
+  const errorCount = Number.isFinite(Number(errors)) ? Math.max(0, Math.floor(Number(errors))) : 0;
   if (valid.length >= PAD_MIN_OBSERVATIONS) {
     if (valid.every((v) => v >= PAD_CONFIDENT_REAL)) return { action: 'decide', verdict: 'real', reason: 'confident_real' };
     if (valid.every((v) => v <= PAD_CONFIDENT_SPOOF)) return { action: 'decide', verdict: 'spoof', reason: 'confident_spoof' };
   }
   const elapsed = Number.isFinite(elapsedMs) ? elapsedMs : 0;
-  if (elapsed < maxMs) return { action: 'collect', count: valid.length };
+  if (elapsed < maxMs) return { action: 'collect', count: valid.length, errors: errorCount };
   if (valid.length < PAD_MIN_OBSERVATIONS_AT_TIMEOUT) {
+    // Inference failures are a separate outcome from inconclusive valid frames
+    // and must never be converted into a spoof or real classification.
+    if (errorCount > 0) {
+      return { action: 'error', reason: 'pad_inference_error', count: valid.length, errors: errorCount };
+    }
     return { action: 'inconclusive', reason: 'insufficient_observations', count: valid.length };
   }
   const mean = valid.reduce((a, b) => a + b, 0) / valid.length;
@@ -74,16 +82,48 @@ export function padWindowDecision({ elapsedMs, observations = [], maxMs = PAD_MA
 // ---------------------------------------------------------------------------
 // Notifikasi hasil scan (dipisah per kategori)
 // ---------------------------------------------------------------------------
+export const UNKNOWN_NOTIFICATION_TEXT = 'Wajah tidak dikenal. Silakan coba lagi.';
 export const SPOOF_NOTIFICATION_TEXT = 'absen jgn pake foto woi';
 
-export function notificationFor(kind) {
-  switch (kind) {
+/**
+ * Label debug di atas hitbox. Probabilitas ditampilkan apa adanya dari model:
+ * state real -> persen real, state spoof -> persen fake (1 - pReal).
+ */
+export function padDebugLabel({ state = null, realProbability = null } = {}) {
+  const p = realProbability === null || realProbability === undefined ? NaN : Number(realProbability);
+  const pct = Number.isFinite(p) && p >= 0 && p <= 1 ? Math.round(p * 100) : null;
+  if (state === 'real') return pct === null ? 'REAL' : `REAL ${pct}%`;
+  if (state === 'spoof') return pct === null ? 'FAKE' : `FAKE ${100 - pct}%`;
+  if (state === 'error') return 'PAD ERROR';
+  if (pct === null) return 'FACE';
+  return `ANALYZING ${pct}%`;
+}
+
+export const SCAN_TERMINAL_OUTCOMES = [
+  'matched',
+  'unknown',
+  'spoof',
+  'ambiguous',
+  'pad_inconclusive',
+  'pad_error',
+  'inference_timeout',
+  'camera_error',
+  'processing',
+];
+
+export function notificationFor(kind) {  switch (kind) {
     case 'unknown':
-      return { title: 'Wajah tidak dikenal', subtitle: 'Silakan coba lagi.' };
+      return { title: UNKNOWN_NOTIFICATION_TEXT, subtitle: 'Coba lagi dengan pencahayaan cukup.' };
     case 'spoof':
       return { title: SPOOF_NOTIFICATION_TEXT, subtitle: 'Wajah asli diperlukan.' };
     case 'ambiguous':
       return { title: 'Wajah belum jelas', subtitle: 'Posisikan wajah lagi.' };
+    case 'pad_inconclusive':
+      return { title: 'Keaslian wajah belum dapat dipastikan', subtitle: 'Coba lagi dengan pencahayaan cukup.' };
+    case 'pad_error':
+      return { title: 'Pemeriksaan keaslian wajah gagal', subtitle: 'Coba lagi.' };
+    case 'inference_timeout':
+      return { title: 'Pemindaian waktu habis', subtitle: 'Coba lagi.' };
     case 'camera':
       return { title: 'Kamera bermasalah', subtitle: 'Periksa izin kamera lalu coba lagi.' };
     case 'processing':
@@ -114,4 +154,137 @@ export function nextAttemptId(current) {
 
 export function isLateResult(attemptId, currentAttemptId) {
   return attemptId !== currentAttemptId;
+}
+
+export function withTimeout(promise, ms, code = 'INFERENCE_TIMEOUT') {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const waitMs = Number.isFinite(ms) ? Math.max(1, Math.round(ms)) : 1;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const err = new Error(code);
+      err.code = code;
+      reject(err);
+    }, waitMs);
+    Promise.resolve(promise).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+/**
+ * Tracks one scan attempt id + settled flag. Every terminal outcome calls
+ * settle(), incrementing the id so late PAD/detection results from the old
+ * attempt are rejected by isActive(). startNew() always restores recoverability.
+ */
+export class ScanAttemptGate {
+  constructor() {
+    this.attemptId = 0;
+    this.settled = false;
+  }
+
+  startNew() {
+    this.attemptId = nextAttemptId(this.attemptId);
+    this.settled = false;
+    return this.attemptId;
+  }
+
+  current() {
+    return this.attemptId;
+  }
+
+  isActive(attemptId) {
+    return !this.settled && !isLateResult(attemptId, this.attemptId);
+  }
+
+  isSettled() {
+    return this.settled;
+  }
+
+  settle(attemptId) {
+    if (attemptId !== undefined && isLateResult(attemptId, this.attemptId)) return false;
+    if (this.settled) return false;
+    this.settled = true;
+    this.attemptId = nextAttemptId(this.attemptId);
+    return true;
+  }
+}
+
+/**
+ * Bounded PAD observation session. Rejects late results from previous
+ * attempts, never runs past maxMs, and keeps inference errors separate.
+ */
+export class PadObservationSession {
+  constructor({ maxMs = PAD_MAX_OBSERVATION_MS } = {}) {
+    this.maxMs = Number.isFinite(maxMs) && maxMs > 0 ? maxMs : PAD_MAX_OBSERVATION_MS;
+    this.activeAttemptId = null;
+    this.startMs = 0;
+    this.observations = [];
+    this.errors = 0;
+  }
+
+  start(attemptId, nowMs) {
+    if (this.activeAttemptId !== attemptId || !this.startMs) {
+      this.activeAttemptId = attemptId;
+      this.startMs = nowMs;
+      this.observations = [];
+      this.errors = 0;
+    }
+    return this;
+  }
+
+  reset(attemptId = null) {
+    this.activeAttemptId = attemptId;
+    this.startMs = 0;
+    this.observations = [];
+    this.errors = 0;
+  }
+
+  recordResult(attemptId, probability) {
+    if (this.activeAttemptId !== attemptId) return false;
+    const value = Number(probability);
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      this.errors += 1;
+      return false;
+    }
+    this.observations.push(value);
+    return true;
+  }
+
+  recordError(attemptId) {
+    if (this.activeAttemptId !== attemptId) return false;
+    this.errors += 1;
+    return true;
+  }
+
+  elapsed(nowMs) {
+    if (!this.startMs) return 0;
+    return Math.max(0, nowMs - this.startMs);
+  }
+
+  remainingMs(nowMs) {
+    if (!this.startMs) return this.maxMs;
+    return Math.max(0, this.maxMs - this.elapsed(nowMs));
+  }
+
+  evaluate(nowMs) {
+    return padWindowDecision({
+      elapsedMs: this.elapsed(nowMs),
+      observations: this.observations,
+      errors: this.errors,
+      maxMs: this.maxMs,
+    });
+  }
 }

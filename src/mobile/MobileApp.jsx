@@ -23,6 +23,7 @@ import { setGeofenceEnabled, verifyGeofence } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
 import { loadFaceModels } from '../lib/face.js';
+import { createAntiSpoofPad } from '../lib/antiSpoof.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -500,6 +501,8 @@ export default function MobileApp() {
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
   const toastTimer = useRef(null);
+  const padProviderRef = useRef(null);
+  if (!padProviderRef.current) padProviderRef.current = createAntiSpoofPad();
 
   useEffect(() => {
     applyTheme(theme);
@@ -789,6 +792,7 @@ export default function MobileApp() {
         geofence={geofence}
         guardReady={scanGuardReady}
         cooldownSec={scanCooldownSec}
+        padProvider={padProviderRef.current}
       />
     );
   }
