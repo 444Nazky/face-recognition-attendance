@@ -550,7 +550,9 @@ export default function FaceScanOverlay({
             }
           }
 
-          if (!Array.isArray(det.descriptor) || det.descriptor.length !== 128) {
+          // face-api mengembalikan descriptor sebagai Float32Array, bukan Array
+          // biasa; cukup cek panjangnya agar tidak selalu dianggap gagal.
+          if (!det.descriptor || det.descriptor.length !== 128) {
             const n = notificationFor('processing');
             triggerError(n.title, n.subtitle, 'processing', attemptId);
             return;
