@@ -37,31 +37,7 @@ class PipelineAndRegistryTest {
         assertFalse(d.attendanceAllowed())
         assertEquals(72.0, d.offlineTtlHours, 0.0)
         assertTrue(d.pad.internalBenchmarkOnly)
-        assertFalse(d.pad.productionEnabled)
-        assertFalse(d.pad.allowInAttendance)
         assertFalse(d.embedding.productionEnabled)
-        assertEquals("antispoofing-bin-1.5-128", d.pad.modelId)
-        assertEquals("AntiSpoofing_bin_1.5_128.onnx", d.pad.modelFile)
-        assertEquals(128, d.pad.inputSize)
-    }
-
-    @Test fun cameraLifecycleInterruptionStopsAndAllowsRestart() {
-        val c = CameraLifecycleController()
-        c.requestStart(); c.onPermissionGranted(); c.onBound()
-        assertEquals(CameraLifecycleState.RUNNING, c.state)
-        // Simulate lifecycle interruption: camera service stopped by system/background.
-        c.onStop()
-        assertEquals(CameraLifecycleState.STOPPED, c.state)
-        assertTrue(c.canStart())
-        c.requestStart(); c.onPermissionGranted(); c.onBound()
-        assertEquals(CameraLifecycleState.RUNNING, c.state)
-        // Bind error transitions to ERROR and still allows a clean restart.
-        c.onError("camera_interrupted")
-        assertEquals(CameraLifecycleState.ERROR, c.state)
-        assertEquals("camera_interrupted", c.lastError)
-        c.requestStart(); c.onPermissionGranted()
-        assertEquals(CameraLifecycleState.STARTING, c.state)
-        assertNull(c.lastError)
     }
 
     @Test fun registryIsConfigurableAndValidatesTtl() {

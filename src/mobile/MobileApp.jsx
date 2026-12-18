@@ -9,8 +9,6 @@ import {
   getEndpoint,
   getServerName,
   getSyncData,
-  getScanCooldownSec,
-  setScanCooldownSec,
   normalizeEndpoint,
   saveAttendance,
   setEndpoint as persistEndpoint,
@@ -23,7 +21,6 @@ import { setGeofenceEnabled, verifyGeofence } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
 import { loadFaceModels } from '../lib/face.js';
-import { createAntiSpoofPad } from '../lib/antiSpoof.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -178,7 +175,7 @@ function SyncCard({ kind, title, card }) {
 }
 
 /* ---------------- Pengaturan / Server ---------------- */
-function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, onSync, onUpdate, scanCooldownSec, onScanCooldownChange }) {
+function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, onSync, onUpdate }) {
   const [name, setName] = useState(serverName);
   const [url, setUrl] = useState(endpoint);
   const [editing, setEditing] = useState(false);
@@ -286,32 +283,6 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
         </div>
 
         {draftNote && <p className="draft-note">{draftNote}</p>}
-      </div>
-
-      <div className="card server-card" style={{ marginTop: 12 }}>
-        <div className="server-card-head">
-          <div>
-            <h2 className="h2">Jeda Antar Scan</h2>
-            <p className="sub">Waktu tunggu setelah satu hasil scan sebelum pemindaian berikutnya.</p>
-          </div>
-        </div>
-        <div style={{ padding: '0 16px 18px' }}>
-          <input
-            type="range"
-            min="1"
-            max="10"
-            step="1"
-            value={scanCooldownSec}
-            onChange={(e) => onScanCooldownChange(Number(e.target.value))}
-            style={{ width: '100%' }}
-            aria-label="Jeda antar scan dalam detik"
-          />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="sub">1 detik</span>
-            <strong>{scanCooldownSec} detik</strong>
-            <span className="sub">10 detik</span>
-          </div>
-        </div>
       </div>
 
       {banner && (
@@ -496,13 +467,10 @@ export default function MobileApp() {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanMode, setScanMode] = useState('in');
   const [scanGuardReady, setScanGuardReady] = useState(true);
-  const [scanCooldownSec, setScanCooldownSecState] = useState(getScanCooldownSec);
   const [geofence, setGeofence] = useState(null);
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
   const toastTimer = useRef(null);
-  const padProviderRef = useRef(null);
-  if (!padProviderRef.current) padProviderRef.current = createAntiSpoofPad();
 
   useEffect(() => {
     applyTheme(theme);
@@ -791,8 +759,6 @@ export default function MobileApp() {
         requestedType={scanMode}
         geofence={geofence}
         guardReady={scanGuardReady}
-        cooldownSec={scanCooldownSec}
-        padProvider={padProviderRef.current}
       />
     );
   }
@@ -825,8 +791,6 @@ export default function MobileApp() {
             syncing={syncing}
             onSync={handleSync}
             onUpdate={handleUpdate}
-            scanCooldownSec={scanCooldownSec}
-            onScanCooldownChange={(value) => setScanCooldownSecState(setScanCooldownSec(value))}
           />
         )}
 
