@@ -246,7 +246,9 @@
   color: #64748b;
 }
 
-.admin-login-input:focus {
+.admin-login-input:focus,
+.admin-login-input:focus-visible {
+  outline: none;
   border-color: #fdb813;
   box-shadow: 0 0 0 2px rgba(253, 184, 19, 0.25);
 }
