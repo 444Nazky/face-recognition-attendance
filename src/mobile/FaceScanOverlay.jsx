@@ -16,19 +16,31 @@ import {
 } from '../lib/face.js';
 import { getDailyState, todayStr } from '../lib/store.js';
 import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.js';
+import {
+  PAD_MAX_OBSERVATION_MS,
+  SCAN_COOLDOWN_DEFAULT_SEC,
+  boxAreaJump,
+  isLateResult,
+  nextAttemptId,
+  nextNotificationState,
+  normalizeCooldownSec,
+  notificationFor,
+  padWindowDecision,
+  presentationVerdict,
+} from '../lib/scanPolicy.js';
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
 // bingkai supaya descriptor cukup stabil.
 const SCAN_SAMPLE_WINDOW = 2;
 const SCAN_STABLE_FRAMES = 1;
-// Feedback sukses/gagal tampil 2,5 detik lalu kamera kembali ke kondisi siap.
-const FEEDBACK_MS = 2500;
+// Feedback sukses/gagal memakai jeda dari pengaturan (1-10 detik) lalu kamera kembali siap.
 // Jeda antar siklus deteksi singkat agar wajah dikenal selesai di bawah 1 detik.
 const SCAN_TICK_MS = 16;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
 // Wajah tidak dikenal harus dilaporkan maksimal 4 detik.
 const UNKNOWN_FACE_TIMEOUT_MS = 3500;
+
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
@@ -70,7 +82,11 @@ export default function FaceScanOverlay({
   requestedType = 'in',
   geofence = null,
   guardReady = true,
+  cooldownSec = SCAN_COOLDOWN_DEFAULT_SEC,
+  padProvider = null,
+  padMaxObservationMs = PAD_MAX_OBSERVATION_MS,
 }) {
+  const feedbackMs = normalizeCooldownSec(cooldownSec) * 1000;
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
   const [cameraOn, setCameraOn] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -96,6 +112,16 @@ export default function FaceScanOverlay({
   const lastFaceAtRef = useRef(0);
   const unknownTimerRef = useRef(null);
   const settledRef = useRef(false);
+  const padStartRef = useRef(0);
+  const padObservationsRef = useRef([]);
+  const padBusyRef = useRef(false);
+  const attemptRef = useRef(0);
+  const notificationRef = useRef({ kind: null, streak: 0 });
+  const analysisStartRef = useRef(0);
+  const descriptorJumpsRef = useRef(0);
+  const boxJumpsRef = useRef(0);
+  const prevDescriptorRef = useRef(null);
+  const prevBoxAreaRef = useRef(0);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
   const guardRef = useRef(guardReady);
@@ -124,6 +150,16 @@ export default function FaceScanOverlay({
     faceSeenAtRef.current = 0;
     lastFaceAtRef.current = 0;
     settledRef.current = false;
+    padStartRef.current = 0;
+    padObservationsRef.current = [];
+    padBusyRef.current = false;
+    analysisStartRef.current = 0;
+    descriptorJumpsRef.current = 0;
+    boxJumpsRef.current = 0;
+    prevDescriptorRef.current = null;
+    prevBoxAreaRef.current = 0;
+    attemptRef.current = nextAttemptId(attemptRef.current);
+    notificationRef.current = { kind: null, streak: 0 };
     if (unknownTimerRef.current) {
       clearTimeout(unknownTimerRef.current);
       unknownTimerRef.current = null;
@@ -165,6 +201,14 @@ export default function FaceScanOverlay({
       badRef.current = 0;
       scanStartRef.current = 0;
       settledRef.current = false;
+      padStartRef.current = 0;
+      padObservationsRef.current = [];
+      analysisStartRef.current = 0;
+      descriptorJumpsRef.current = 0;
+      boxJumpsRef.current = 0;
+      prevDescriptorRef.current = null;
+      prevBoxAreaRef.current = 0;
+      attemptRef.current = nextAttemptId(attemptRef.current);
       clearFaceDeadline();
       setProgress(0);
       setHintText('');
@@ -176,7 +220,7 @@ export default function FaceScanOverlay({
 
     const scheduleReset = () => {
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-      resetTimerRef.current = setTimeout(resetToReady, FEEDBACK_MS);
+      resetTimerRef.current = setTimeout(resetToReady, feedbackMs);
     };
 
     const triggerSuccess = (match) => {
@@ -208,7 +252,9 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
-      skipUntilRef.current = Date.now() + FEEDBACK_MS;
+      attemptRef.current = nextAttemptId(attemptRef.current);
+      notificationRef.current = { kind: null, streak: 0 };
+      skipUntilRef.current = Date.now() + feedbackMs;
       setHintText('');
       setVerifiedUser({
         name: match.name || '',
@@ -234,7 +280,7 @@ export default function FaceScanOverlay({
       }
     };
 
-    const triggerError = (message = 'Wajah tidak dikenal', subtitle = 'Coba lagi dengan pencahayaan cukup') => {
+    const triggerError = (message = 'Wajah tidak dikenal', subtitle = 'Coba lagi dengan pencahayaan cukup', kind = 'unknown') => {
       if (settledRef.current) return;
       settledRef.current = true;
       clearFaceDeadline();
@@ -242,18 +288,24 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
-      skipUntilRef.current = Date.now() + FEEDBACK_MS;
+      attemptRef.current = nextAttemptId(attemptRef.current);
+      skipUntilRef.current = Date.now() + feedbackMs;
       setProgress(0);
       setHintText('');
       setVerifiedUser(null);
       setErrorText(message);
-      setToastInfo({
-        key: `error-${Date.now()}`,
-        type: 'error',
-        title: message,
-        subtitle,
-        time: formatWibTime(new Date()),
-      });
+      const notification = nextNotificationState(notificationRef.current, kind);
+      notificationRef.current = notification.state;
+      if (notification.notify) {
+        setToastInfo({
+          key: `error-${Date.now()}`,
+          type: 'error',
+          kind,
+          title: message,
+          subtitle,
+          time: formatWibTime(new Date()),
+        });
+      }
       setPhase('error');
       scheduleReset();
     };
@@ -267,7 +319,8 @@ export default function FaceScanOverlay({
         if (!runRef.current || cancelled || settledRef.current || !faceSeenAtRef.current) return;
         const elapsed = Date.now() - faceSeenAtRef.current;
         if (elapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
-          triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
+          const unknownNotification = notificationFor('unknown');
+          triggerError(unknownNotification.title, unknownNotification.subtitle, 'unknown');
           return;
         }
         unknownTimerRef.current = setTimeout(check, Math.max(50, UNKNOWN_FACE_TIMEOUT_MS - elapsed));
@@ -298,7 +351,9 @@ export default function FaceScanOverlay({
       busyRef.current = true;
       try {
         const det = await detectFace(video, { inputSize: 256 });
-        if (!runRef.current || cancelled || settledRef.current) return;
+        if (!runRef.current || cancelled) return;
+        // Selama feedback, lewati frame tetapi loop tetap hidup (finally menjadwalkan).
+        if (settledRef.current) return;
         if (det) {
           const seenNow = Date.now();
           lastFaceAtRef.current = seenNow;
@@ -320,6 +375,82 @@ export default function FaceScanOverlay({
             setPhase('scanning');
             if (!scanStartRef.current) scanStartRef.current = Date.now();
 
+            const frameNow = Date.now();
+            // PAD_OBSERVATION hanya aktif bila provider PAD nyata tersedia.
+            // Tanpa model PAD (kondisi saat ini di WebView) tidak ada klaim spoof:
+            // pesan spoof TIDAK PERNAH muncul dari wajah tidak dikenal/error/timeout.
+            let padPending = false;
+            if (typeof padProvider === 'function') {
+              if (!padStartRef.current) padStartRef.current = frameNow;
+              const attemptId = attemptRef.current;
+              if (!padBusyRef.current) {
+                padBusyRef.current = true;
+                Promise.resolve()
+                  .then(() => padProvider(video, det))
+                  .then((observation) => {
+                    if (isLateResult(attemptId, attemptRef.current)) return; // hasil terlambat diabaikan
+                    const probability = Number(observation?.realProbability);
+                    if (Number.isFinite(probability) && probability >= 0 && probability <= 1) {
+                      padObservationsRef.current.push(probability);
+                    }
+                  })
+                  .catch(() => {})
+                  .finally(() => {
+                    padBusyRef.current = false;
+                  });
+              }
+              const decision = padWindowDecision({
+                elapsedMs: frameNow - padStartRef.current,
+                observations: padObservationsRef.current,
+                maxMs: padMaxObservationMs,
+              });
+              if (decision.action === 'collect') {
+                padPending = true;
+                setHintText('Memeriksa keaslian wajah...');
+                setPhase('scanning');
+                setProgress(Math.min(50, Math.round(((frameNow - padStartRef.current) / padMaxObservationMs) * 50)));
+              } else if (decision.action === 'inconclusive') {
+                padPending = true;
+                const n = notificationFor('processing');
+                triggerError(n.title, n.subtitle, 'processing');
+              } else if (decision.verdict === 'spoof') {
+                padPending = true;
+                const n = notificationFor('spoof');
+                triggerError(n.title, n.subtitle, 'spoof');
+              }
+            }
+
+            if (!padPending && typeof padProvider !== 'function') {
+              // Fallback heuristik presentasi (BUKAN model PAD tersertifikasi):
+              // jendela maksimal 2 detik; lompatan descriptor/box berulang
+              // menandakan objek yang digerakkan (foto/layar).
+              if (!analysisStartRef.current) analysisStartRef.current = frameNow;
+              const boxArea = Math.max(1, Number(box?.width || 0) * Number(box?.height || 0));
+              const rawForDrift = Array.from(det.descriptor);
+              if (prevDescriptorRef.current && euclideanDistance(rawForDrift, prevDescriptorRef.current) > DESCRIPTOR_DRIFT_MAX) {
+                descriptorJumpsRef.current += 1;
+              }
+              prevDescriptorRef.current = rawForDrift;
+              if (boxAreaJump(prevBoxAreaRef.current, boxArea)) boxJumpsRef.current += 1;
+              prevBoxAreaRef.current = boxArea;
+              const verdict = presentationVerdict({
+                analysisElapsedMs: frameNow - analysisStartRef.current,
+                descriptorJumps: descriptorJumpsRef.current,
+                boxJumps: boxJumpsRef.current,
+              });
+              if (verdict === 'analyzing') {
+                padPending = true;
+                setHintText('Menganalisis wajah...');
+                setPhase('scanning');
+                setProgress(Math.min(40, Math.round(((frameNow - analysisStartRef.current) / 2000) * 40)));
+              } else if (verdict === 'suspicious') {
+                padPending = true;
+                const n = notificationFor('spoof');
+                triggerError(n.title, n.subtitle, 'spoof');
+              }
+            }
+
+            if (!padPending) {
             const rawDescriptor = Array.from(det.descriptor);
             const previousAvg =
               samplesRef.current.length >= 2 ? averageDescriptors(samplesRef.current) : null;
@@ -357,7 +488,8 @@ export default function FaceScanOverlay({
 
             const scanElapsed = Date.now() - (faceSeenAtRef.current || Date.now());
             if (!isMatch && scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
-              triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
+              const unknownNotification = notificationFor('unknown');
+          triggerError(unknownNotification.title, unknownNotification.subtitle, 'unknown');
             } else if (fullWindow && isMatch && stableRef.current >= SCAN_STABLE_FRAMES) {
               // Validasi per wajah: tipe absen harus sesuai status hari ini.
               const state = getDailyState(match.username, recordsRef.current, todayStr());
@@ -365,6 +497,7 @@ export default function FaceScanOverlay({
                 triggerError(
                   'Anda sudah absen masuk',
                   'Silakan absen pulang.',
+                  'schedule',
                 );
               } else if (requestedType === 'out' && state.nextType === 'in') {
                 triggerError(
@@ -372,10 +505,12 @@ export default function FaceScanOverlay({
                     ? 'Anda sudah absen pulang'
                     : 'Anda belum absen masuk hari ini',
                   state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
+                  'schedule',
                 );
               } else {
                 triggerSuccess(match);
               }
+            }
             }
           }
         } else {
@@ -383,6 +518,13 @@ export default function FaceScanOverlay({
           // batas waktu wajah tidak dikenal kecuali wajah benar-benar hilang.
           if (!lastFaceAtRef.current || Date.now() - lastFaceAtRef.current >= 700) {
             clearFaceDeadline();
+            padStartRef.current = 0;
+            padObservationsRef.current = [];
+            analysisStartRef.current = 0;
+            descriptorJumpsRef.current = 0;
+            boxJumpsRef.current = 0;
+            prevDescriptorRef.current = null;
+            prevBoxAreaRef.current = 0;
           }
           samplesRef.current = [];
           stableRef.current = 0;
@@ -394,10 +536,13 @@ export default function FaceScanOverlay({
         }
       } catch (err) {
         console.warn('face detect error', err);
+        const n = notificationFor('processing');
+        triggerError(n.title, n.subtitle, 'processing');
       } finally {
         busyRef.current = false;
+        // Selalu jadwalkan ulang dari finally: semua return di dalam try tetap aman.
+        if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, SCAN_TICK_MS);
       }
-      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, SCAN_TICK_MS);
     };
 
     (async () => {

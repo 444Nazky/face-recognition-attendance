@@ -1,10 +1,12 @@
 import { Capacitor } from '@capacitor/core';
+import { normalizeCooldownSec } from './scanPolicy.js';
 
 const KEYS = {
   endpoint: 'absensi.endpoint',
   serverName: 'absensi.serverName',
   sync: 'absensi.sync',
   attendance: 'absensi.attendance',
+  scanCooldown: 'absensi.scanCooldownSec',
 };
 
 const DEFAULT_SERVER_NAME = 'Intranet Kantor (LAN)';
@@ -80,6 +82,16 @@ export function setSyncData(serverTime, users) {
   };
   write(KEYS.sync, data);
   return data;
+}
+
+export function getScanCooldownSec() {
+  return normalizeCooldownSec(read(KEYS.scanCooldown, 3));
+}
+
+export function setScanCooldownSec(value) {
+  const n = normalizeCooldownSec(value);
+  write(KEYS.scanCooldown, n);
+  return n;
 }
 
 export function getAttendance() {
