@@ -191,19 +191,32 @@ export default function FaceScanOverlay({
       const canvas = meshCanvasRef.current;
       const video = videoRef.current;
       if (!canvas || !video || !video.videoWidth) return;
-      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+      // Samakan resolusi canvas dengan ukuran tampil supaya koordinat deteksi
+      // bisa dipetakan persis seperti video yang dirender.
+      const W = Math.round(canvas.clientWidth) || video.videoWidth;
+      const H = Math.round(canvas.clientHeight) || video.videoHeight;
+      if (canvas.width !== W || canvas.height !== H) {
+        canvas.width = W;
+        canvas.height = H;
       }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, W, H);
       const dbg = debugRef.current;
       const box = dbg.box;
       if (!box) return;
-      const W = canvas.width;
-      const mx = (x) => W - x;
-      const mxr = (x, w) => W - x - w;
+      // Video memakai object-fit: cover, jadi hitung skala dan crop yang sama
+      // agar hitbox/facemesh menempel tepat di wajah yang terlihat.
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const scale = Math.max(W / vw, H / vh);
+      const offsetX = (W - vw * scale) / 2;
+      const offsetY = (H - vh * scale) / 2;
+      const px = (x) => offsetX + x * scale;
+      const py = (y) => offsetY + y * scale;
+      // Video selfie dicerminkan (scaleX(-1)); koordinat ikut dicerminkan.
+      const mx = (x) => W - px(x);
+      const mxr = (x, w) => mx(x + w);
       const color = dbg.padState === 'real' ? '#00e676' : dbg.padState === 'spoof' ? '#ff1744' : '#ffb300';
 
       const pts = dbg.landmarks;
@@ -217,8 +230,8 @@ export default function FaceScanOverlay({
           for (let i = a; i <= b; i += 1) {
             const p = pts[i];
             if (!p) continue;
-            if (i === a) ctx.moveTo(mx(p.x), p.y);
-            else ctx.lineTo(mx(p.x), p.y);
+            if (i === a) ctx.moveTo(mx(p.x), py(p.y));
+            else ctx.lineTo(mx(p.x), py(p.y));
           }
           if (closed) ctx.closePath();
           ctx.stroke();
@@ -226,7 +239,7 @@ export default function FaceScanOverlay({
         ctx.fillStyle = 'rgba(0, 255, 200, 0.95)';
         for (const p of pts) {
           ctx.beginPath();
-          ctx.arc(mx(p.x), p.y, Math.max(1, W / 900), 0, 2 * Math.PI);
+          ctx.arc(mx(p.x), py(p.y), Math.max(1, W / 900), 0, 2 * Math.PI);
           ctx.fill();
         }
         ctx.restore();
@@ -236,7 +249,7 @@ export default function FaceScanOverlay({
       ctx.save();
       ctx.lineWidth = line;
       ctx.strokeStyle = color;
-      ctx.strokeRect(mxr(box.x, box.width), box.y, box.width, box.height);
+      ctx.strokeRect(mxr(box.x, box.width), py(box.y), box.width * scale, box.height * scale);
 
       const probability = dbg.padProbability;
       const label = padDebugLabel({ state: dbg.padState, realProbability: probability });
@@ -244,7 +257,7 @@ export default function FaceScanOverlay({
       ctx.font = `bold ${fontSize}px monospace`;
       const textWidth = ctx.measureText(label).width;
       const labelX = mxr(box.x, box.width);
-      const labelY = Math.max(0, box.y - fontSize - 8);
+      const labelY = Math.max(0, py(box.y) - fontSize - 8);
       ctx.fillStyle = color;
       ctx.globalAlpha = 0.9;
       ctx.fillRect(labelX, labelY, textWidth + 12, fontSize + 8);
