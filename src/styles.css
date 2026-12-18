@@ -3014,11 +3014,14 @@ body:has(.m-shell) {
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 9999px;
+  border-radius: 50%;
   border: 3px solid #e5e7eb;
   overflow: hidden;
   background: #000000;
   flex: none;
+  isolation: isolate;
+  -webkit-clip-path: circle(50% at 50% 50%);
+  clip-path: circle(50% at 50% 50%);
   transition: border-color 200ms ease, box-shadow 200ms ease;
 }
 .scan-simple-circle.is-success {
@@ -3042,6 +3045,9 @@ body:has(.m-shell) {
   transform: scaleX(-1);
   display: block;
   background: #000000;
+  border-radius: 50%;
+  -webkit-clip-path: circle(50% at 50% 50%);
+  clip-path: circle(50% at 50% 50%);
 }
 .scan-simple-fatal {
   position: absolute;
