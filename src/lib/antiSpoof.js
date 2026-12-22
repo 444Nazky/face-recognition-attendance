@@ -217,14 +217,15 @@ export function createAntiSpoofPad() {
     }
   };
 
-  return {
+  // FaceScanOverlay memanggil provider sebagai fungsi sekaligus mengakses
+  // properti load/reset/isBusy; semua properti ditempel pada fungsi evaluate.
+  return Object.assign(evaluate, {
     modelId: 'antispoofing-bin-1.5-128',
     licenseStatus: ANTISPOOF_LICENSE_STATUS,
     load,
     evaluate,
-    // Alias used by FaceScanOverlay as a provider function.
     pad: evaluate,
     reset: disposeWorker,
     isBusy: () => inFlight,
-  };
+  });
 }

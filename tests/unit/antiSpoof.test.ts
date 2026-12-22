@@ -61,6 +61,9 @@ describe('custom FaceAPI PAD preprocessing and output interpretation', () => {
 
   it('returns PAD_WORKER_UNAVAILABLE instead of faking a result when Worker is absent', async () => {
     const pad = createAntiSpoofPad();
+    // Provider harus callable karena FaceScanOverlay memanggilnya sebagai fungsi.
+    expect(typeof pad).toBe('function');
+    expect(pad.pad).toBe(pad);
     expect(pad.modelId).toBe('antispoofing-bin-1.5-128');
     expect(pad.licenseStatus).toBe(ANTISPOOF_LICENSE_STATUS);
     await expect(pad.load()).rejects.toMatchObject({ code: 'PAD_WORKER_UNAVAILABLE' });

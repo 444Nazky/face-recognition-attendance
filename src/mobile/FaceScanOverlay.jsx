@@ -29,7 +29,9 @@ import {
   nextNotificationState,
   normalizeCooldownSec,
   notificationFor,
+  padBoxColor,
   padDebugLabel,
+  padLiveState,
   padStageProgress,
   recognizeStageProgress,
   scanMaxElapsed,
@@ -122,8 +124,8 @@ export default function FaceScanOverlay({
   const unknownTimerRef = useRef(null);
   const notificationRef = useRef({ kind: null, streak: 0 });
   const meshCanvasRef = useRef(null);
-  // Debug sementara: data gambar terakhir untuk hitbox + facemesh.
-  const debugRef = useRef({ box: null, landmarks: null, padProbability: null, padState: null });
+  // Data overlay terakhir: hanya hitbox + label/status PAD (tanpa facemesh).
+  const debugRef = useRef({ box: null, padProbability: null, padState: null });
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
   const guardRef = useRef(guardReady);
@@ -190,8 +192,8 @@ export default function FaceScanOverlay({
       if (videoRef.current) videoRef.current.srcObject = null;
     };
 
-    // Gambar hitbox + facemesh 68 titik + label PAD di atas video (mode selfie
-    // dicerminkan, teks tetap terbaca). Hanya untuk diagnosis sementara.
+    // Gambar hitbox + label PAD di atas video (mode selfie dicerminkan, teks
+    // tetap terbaca). Hijau untuk wajah asli (real), merah untuk fake/spoof.
     const drawDebugOverlay = () => {
       const canvas = meshCanvasRef.current;
       const video = videoRef.current;
@@ -211,7 +213,7 @@ export default function FaceScanOverlay({
       const box = dbg.box;
       if (!box) return;
       // Video memakai object-fit: cover, jadi hitung skala dan crop yang sama
-      // agar hitbox/facemesh menempel tepat di wajah yang terlihat.
+      // agar hitbox menempel tepat di wajah yang terlihat.
       const vw = video.videoWidth;
       const vh = video.videoHeight;
       const scale = Math.max(W / vw, H / vh);
@@ -222,33 +224,7 @@ export default function FaceScanOverlay({
       // Video selfie dicerminkan (scaleX(-1)); koordinat ikut dicerminkan.
       const mx = (x) => W - px(x);
       const mxr = (x, w) => mx(x + w);
-      const color = dbg.padState === 'real' ? '#00e676' : dbg.padState === 'spoof' ? '#ff1744' : '#ffb300';
-
-      const pts = dbg.landmarks;
-      if (pts && pts.length >= 68) {
-        const ranges = [[0, 16], [17, 21], [22, 26], [27, 30], [31, 35], [36, 41, true], [42, 47, true], [48, 59, true], [60, 67, true]];
-        ctx.save();
-        ctx.lineWidth = Math.max(1, W / 640);
-        ctx.strokeStyle = 'rgba(0, 255, 200, 0.75)';
-        for (const [a, b, closed] of ranges) {
-          ctx.beginPath();
-          for (let i = a; i <= b; i += 1) {
-            const p = pts[i];
-            if (!p) continue;
-            if (i === a) ctx.moveTo(mx(p.x), py(p.y));
-            else ctx.lineTo(mx(p.x), py(p.y));
-          }
-          if (closed) ctx.closePath();
-          ctx.stroke();
-        }
-        ctx.fillStyle = 'rgba(0, 255, 200, 0.95)';
-        for (const p of pts) {
-          ctx.beginPath();
-          ctx.arc(mx(p.x), py(p.y), Math.max(1, W / 900), 0, 2 * Math.PI);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
+      const color = padBoxColor(dbg.padState);
 
       const line = Math.max(2, Math.round(W / 320));
       ctx.save();
@@ -483,11 +459,12 @@ export default function FaceScanOverlay({
           scheduleUnknownDeadline(attemptId);
           const box = det.detection?.box;
           debugRef.current.box = box || null;
-          debugRef.current.landmarks = det.landmarks?.positions || null;
           const quality = checkFrameQuality(video, box);
           const pose = checkScanPose(det);
           if (!quality.ok || !pose.ok) {
             pendingDecision = null;
+            debugRef.current.padProbability = null;
+            debugRef.current.padState = null;
             if (scanStage === 'pad') {
               padSession.reset(attemptId);
               scanStage = 'idle';
@@ -509,6 +486,8 @@ export default function FaceScanOverlay({
             scanStage = 'pad';
             padSession.start(attemptId, Date.now());
             nextPadProbeAt = 0;
+            debugRef.current.padProbability = null;
+            debugRef.current.padState = null;
           }
 
           if (padActive && scanStage === 'pad') {
@@ -528,6 +507,7 @@ export default function FaceScanOverlay({
                   if (Number.isFinite(probability) && probability >= 0 && probability <= 1) {
                     padSession.recordResult(attemptId, probability);
                     debugRef.current.padProbability = probability;
+                    debugRef.current.padState = padLiveState(probability);
                   } else {
                     padSession.recordError(attemptId);
                   }
@@ -664,7 +644,6 @@ export default function FaceScanOverlay({
           // Deteksi bisa sesekali gagal satu bingkai; jangan langsung membuang
           // batas waktu wajah tidak dikenal kecuali wajah benar-benar hilang.
           debugRef.current.box = null;
-          debugRef.current.landmarks = null;
           pendingDecision = null;
           if (scanStage === 'pad') {
             padSession.reset(attemptId);
@@ -828,7 +807,7 @@ export default function FaceScanOverlay({
             ref={stageRef}
           >
             <video ref={videoRef} className="scan-simple-video" autoPlay playsInline muted />
-            {/* Debug sementara: hitbox + facemesh + label PAD. */}
+            {/* Overlay hitbox hijau/merah + label PAD (tanpa facemesh). */}
             <canvas ref={meshCanvasRef} className="scan-debug-canvas" aria-hidden="true" />
             {!cameraOn && (
               <div className="scan-simple-loading">

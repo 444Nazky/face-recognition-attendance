@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PAD_COLOR_FAKE,
+  PAD_COLOR_NEUTRAL,
+  PAD_COLOR_REAL,
   PAD_MAX_OBSERVATION_MS,
   PRESENTATION_ANALYSIS_MS,
   SCAN_MAX_MS,
   SCAN_MIN_MS,
+  padBoxColor,
+  padLiveState,
   scanMaxElapsed,
   scanMinElapsed,
   scanTimeProgress,
@@ -108,6 +113,26 @@ describe('PAD observation window', () => {
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.55, 0.5, 0.45] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.8, 0.75, 0.7] })).toMatchObject({ action: 'decide', verdict: 'real' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.25, 0.3] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
+  });
+});
+
+describe('warna box PAD real vs fake', () => {
+  it('menentukan state live dari probabilitas real', () => {
+    expect(padLiveState(0.8)).toBe('real');
+    expect(padLiveState(0.5)).toBe('real');
+    expect(padLiveState(0.49)).toBe('spoof');
+    expect(padLiveState(0.2)).toBe('spoof');
+    expect(padLiveState(NaN)).toBeNull();
+    expect(padLiveState(-1)).toBeNull();
+    expect(padLiveState(2)).toBeNull();
+  });
+  it('real hijau, fake merah, tanpa state netral', () => {
+    expect(PAD_COLOR_REAL).toBe('#00e676');
+    expect(PAD_COLOR_FAKE).toBe('#ff1744');
+    expect(padBoxColor('real')).toBe(PAD_COLOR_REAL);
+    expect(padBoxColor('spoof')).toBe(PAD_COLOR_FAKE);
+    expect(padBoxColor('error')).toBe(PAD_COLOR_NEUTRAL);
+    expect(padBoxColor(null)).toBe(PAD_COLOR_NEUTRAL);
   });
 });
 

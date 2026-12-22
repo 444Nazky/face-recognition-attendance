@@ -50,6 +50,23 @@ export const PAD_CONFIDENT_REAL = 0.7;
 export const PAD_CONFIDENT_SPOOF = 0.3;
 export const PAD_DECISION_THRESHOLD = 0.5;
 export const PAD_INCONCLUSIVE_BAND = 0.1;
+export const PAD_COLOR_REAL = '#00e676';
+export const PAD_COLOR_FAKE = '#ff1744';
+export const PAD_COLOR_NEUTRAL = '#ffb300';
+
+/** State live box dari satu observasi PAD: hijau (real) atau merah (fake). */
+export function padLiveState(probability) {
+  const p = Number(probability);
+  if (!Number.isFinite(p) || p < 0 || p > 1) return null;
+  return p >= PAD_DECISION_THRESHOLD ? 'real' : 'spoof';
+}
+
+/** Warna bounding box: real hijau, fake merah, belum ada hasil netral. */
+export function padBoxColor(state) {
+  if (state === 'real') return PAD_COLOR_REAL;
+  if (state === 'spoof') return PAD_COLOR_FAKE;
+  return PAD_COLOR_NEUTRAL;
+}
 
 /** True bila hasil terminal sudah boleh diputuskan (min 3 detik tercapai). */
 export function scanMinElapsed(elapsedMs) {
