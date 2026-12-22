@@ -1,7 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { notificationFor } from '../scanPolicy.js';
 
-export type NativeFaceScanStatus = 'real' | 'spoof' | 'inconclusive' | 'error' | 'cancelled';
+export type NativeFaceScanStatus = 'real' | 'spoof' | 'inconclusive' | 'error' | 'cancelled' | 'closed';
 
 export interface NativeFaceScanResult {
   status: NativeFaceScanStatus;
@@ -9,8 +9,32 @@ export interface NativeFaceScanResult {
   images?: string[];
 }
 
+export interface NativeFaceScanOptions {
+  looping?: boolean;
+  cooldownSec?: number;
+}
+
+export interface NativeScanDecisionUser {
+  name?: string;
+  nip?: string;
+  department?: string;
+}
+
+export interface NativeScanDecision {
+  status: 'success' | 'error';
+  kind?: string;
+  title?: string;
+  subtitle?: string;
+  user?: NativeScanDecisionUser;
+}
+
 export interface NativeFaceScanPlugin {
-  scan(): Promise<NativeFaceScanResult>;
+  scan(options?: NativeFaceScanOptions): Promise<NativeFaceScanResult>;
+  addListener(
+    eventName: 'scanResult',
+    listener: (event: NativeFaceScanResult) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  submitDecision(decision: NativeScanDecision): Promise<{ accepted?: boolean }>;
 }
 
 export const NativeFaceScan = registerPlugin<NativeFaceScanPlugin>('NativeFaceScan');

@@ -3,7 +3,6 @@ import { Capacitor } from '@capacitor/core';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceScanOverlay from './FaceScanOverlay.jsx';
-import NativeScanFeedback from './NativeScanFeedback.jsx';
 import { api } from '../lib/api.js';
 import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
@@ -47,7 +46,6 @@ import {
 import { createAntiSpoofPad } from '../lib/antiSpoof.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const NATIVE_ERROR_FEEDBACK_MS = 2500;
 
 function loadImageFromDataUrl(src) {
   return new Promise((resolve, reject) => {
@@ -579,12 +577,10 @@ export default function MobileApp() {
   const [scanGuardReady, setScanGuardReady] = useState(true);
   const [scanCooldownSec, setScanCooldownSecState] = useState(getScanCooldownSec);
   const [scanLooping, setScanLoopingState] = useState(getScanLooping);
-  const [nativeScan, setNativeScan] = useState(null);
   const [geofence, setGeofence] = useState(null);
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
   const toastTimer = useRef(null);
-  const nativeTimerRef = useRef(null);
   const padProviderRef = useRef(null);
   if (!padProviderRef.current) padProviderRef.current = createAntiSpoofPad();
 
@@ -646,7 +642,6 @@ export default function MobileApp() {
     return () => {
       clearInterval(clock);
       if (toastTimer.current) clearTimeout(toastTimer.current);
-      if (nativeTimerRef.current) clearTimeout(nativeTimerRef.current);
     };
   }, []);
 
@@ -855,119 +850,133 @@ export default function MobileApp() {
     setPage(key);
   }
 
-  function clearNativeTimer() {
-    if (nativeTimerRef.current) {
-      clearTimeout(nativeTimerRef.current);
-      nativeTimerRef.current = null;
-    }
-  }
-
-  function closeNativeScan() {
-    clearNativeTimer();
-    setNativeScan(null);
-  }
-
-  function showNativeError(title, subtitle, kind = 'error', msg) {
-    clearNativeTimer();
-    setNativeScan({
-      phase: 'error',
-      kind,
-      title: title || notificationFor('processing').title,
-      subtitle: subtitle || '',
-      message: msg || '',
-    });
-    nativeTimerRef.current = setTimeout(() => {
-      nativeTimerRef.current = null;
-      setNativeScan(null);
-    }, NATIVE_ERROR_FEEDBACK_MS);
-  }
-
   async function runNativeScan(type, geofenceResult) {
-    clearNativeTimer();
-    setNativeScan({ phase: 'starting', message: 'Menyiapkan pemindai...' });
+    let listenerHandle = null;
+    let closed = false;
+    const users = syncData.users || [];
+
+    // Setiap hasil capture native diproses di sini lalu dikirim balik ke
+    // Activity untuk ditampilkan sebagai popup di layar scan yang sama.
+    const handleNativeAttempt = async (result) => {
+      if (closed) return;
+      let decision;
+      if (result?.status === 'real') {
+        const images = selectNativeImages(result);
+        if (!images.length) {
+          const unknown = notificationFor('unknown');
+          decision = {
+            status: 'error',
+            kind: 'unknown',
+            title: unknown.title,
+            subtitle: unknown.subtitle,
+          };
+        } else {
+          let match = null;
+          try {
+            match = await recognizeNativeImages(images, users);
+          } catch (err) {
+            console.warn('native face verify error', err);
+            match = null;
+          }
+          if (!match) {
+            const unknown = notificationFor('unknown');
+            decision = {
+              status: 'error',
+              kind: 'unknown',
+              title: unknown.title,
+              subtitle: unknown.subtitle,
+            };
+          } else {
+            const now = new Date();
+            const date = todayStr(now);
+            const state = getDailyState(match.username, getAttendance(), date);
+            const scheduleError = validateAttendanceRequest(type, state);
+            if (scheduleError) {
+              decision = {
+                status: 'error',
+                kind: 'schedule',
+                title: scheduleError.title,
+                subtitle: scheduleError.subtitle,
+              };
+            } else {
+              const mode = state.nextType;
+              const record = buildAttendanceRecord({
+                now,
+                match,
+                mode,
+                date,
+                photo: images[0],
+                geofence: geofenceResult,
+              });
+              try {
+                await handleRecorded(record);
+              } catch {
+                // data lokal tetap disimpan oleh handleRecorded
+              }
+              decision = {
+                status: 'success',
+                title: 'Berhasil',
+                subtitle: '',
+                user: {
+                  name: match.name || '',
+                  nip: match.nip || '',
+                  department: match.department || '',
+                },
+              };
+            }
+          }
+        }
+      } else {
+        const notice = notificationForNativeResult(result);
+        if (!notice) return;
+        decision = {
+          status: 'error',
+          kind: notice.kind,
+          title: notice.title,
+          subtitle: notice.subtitle,
+        };
+      }
+      try {
+        await NativeFaceScan.submitDecision(decision);
+      } catch (err) {
+        console.warn('submit native decision error', err);
+      }
+    };
+
+    try {
+      listenerHandle = await NativeFaceScan.addListener('scanResult', (result) => {
+        void handleNativeAttempt(result);
+      });
+    } catch (err) {
+      console.warn('listener NativeFaceScan tidak tersedia:', err?.message || err);
+    }
 
     let result;
     try {
-      result = await NativeFaceScan.scan();
+      result = await NativeFaceScan.scan({
+        looping: scanLooping,
+        cooldownSec: scanCooldownSec,
+      });
     } catch (err) {
       // Plugin native tidak tersedia: jatuh kembali ke pemindai web.
       console.warn('NativeFaceScan tidak tersedia, fallback ke web:', err?.message || err);
-      setNativeScan(null);
+      closed = true;
+      try { await listenerHandle?.remove?.(); } catch { /* ignore */ }
       setScanOpen(true);
       return;
     }
 
-    if (!result || result.status === 'cancelled') {
-      closeNativeScan();
-      return;
-    }
+    closed = true;
+    try { await listenerHandle?.remove?.(); } catch { /* ignore */ }
 
-    if (result.status !== 'real') {
-      const notice = notificationForNativeResult(result);
-      if (notice) showNativeError(notice.title, notice.subtitle, notice.kind);
-      else closeNativeScan();
-      return;
+    if (!result || result.status === 'cancelled' || result.status === 'closed') return;
+    const notice = notificationForNativeResult(result);
+    if (notice) {
+      notify(
+        `${notice.title}${notice.subtitle ? ` ${notice.subtitle}` : ''}`,
+        notice.kind === 'spoof' ? 'warning' : 'error',
+      );
     }
-
-    const images = selectNativeImages(result);
-    if (!images.length) {
-      const unknown = notificationFor('unknown');
-      showNativeError(unknown.title, unknown.subtitle, 'unknown');
-      return;
-    }
-
-    setNativeScan({ phase: 'verifying', message: 'Memverifikasi identitas...' });
-    let match = null;
-    try {
-      match = await recognizeNativeImages(images, syncData.users || []);
-    } catch (err) {
-      console.warn('native face verify error', err);
-      match = null;
-    }
-    if (!match) {
-      const unknown = notificationFor('unknown');
-      showNativeError(unknown.title, unknown.subtitle, 'unknown');
-      return;
-    }
-
-    const now = new Date();
-    const date = todayStr(now);
-    const state = getDailyState(match.username, records, date);
-    const scheduleError = validateAttendanceRequest(type, state);
-    if (scheduleError) {
-      showNativeError(scheduleError.title, scheduleError.subtitle, 'schedule');
-      return;
-    }
-
-    const mode = state.nextType;
-    const record = buildAttendanceRecord({
-      now,
-      match,
-      mode,
-      date,
-      photo: images[0],
-      geofence: geofenceResult,
-    });
-    try {
-      await handleRecorded(record);
-    } catch {
-      // data lokal tetap disimpan oleh handleRecorded
-    }
-
-    clearNativeTimer();
-    setNativeScan({
-      phase: 'success',
-      message: 'Berhasil',
-      user: {
-        name: match.name || '',
-        nip: match.nip || '',
-        department: match.department || '',
-      },
-    });
-    nativeTimerRef.current = setTimeout(() => {
-      nativeTimerRef.current = null;
-      setNativeScan(null);
-    }, Math.max(1, Number(scanCooldownSec) || 3) * 1000);
   }
 
   // Scan hanya dibuka bila perangkat berada di dalam radius titik kantor aktif.
@@ -989,7 +998,6 @@ export default function MobileApp() {
     } catch (err) {
       setScanGuardReady(true);
       setScanOpen(false);
-      if (useNative) closeNativeScan();
       notify(err.message, 'error');
     }
   }
@@ -1018,11 +1026,9 @@ export default function MobileApp() {
   // Tidak ada pengiriman otomatis: absensi hanya disimpan lokal dan baru
   // diunggah saat tombol Sinkronisasi di halaman Setting ditekan.
   async function handleRecorded(record) {
-    setRecords((prev) => {
-      const next = [...prev, record];
-      saveAttendance(next);
-      return next;
-    });
+    const next = [...getAttendance(), record];
+    saveAttendance(next);
+    setRecords(next);
     return { synced: false };
   }
 
@@ -1041,10 +1047,6 @@ export default function MobileApp() {
         padProvider={padProviderRef.current}
       />
     );
-  }
-
-  if (nativeScan) {
-    return <NativeScanFeedback state={nativeScan} onClose={closeNativeScan} />;
   }
 
   const clockMs = now + (syncData.clockOffsetMs || 0);

@@ -4,11 +4,14 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
@@ -20,6 +23,7 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
@@ -35,6 +39,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.getcapacitor.JSArray
+import com.getcapacitor.JSObject
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -54,6 +61,8 @@ class NativeScanActivity : AppCompatActivity() {
         const val EXTRA_STATUS = "status"
         const val EXTRA_MESSAGE = "message"
         const val EXTRA_IMAGES = "images"
+        const val EXTRA_LOOPING = "looping"
+        const val EXTRA_COOLDOWN_SEC = "cooldownSec"
 
         private const val PAD_MODEL_ASSET = "public/models/antispoof/AntiSpoofing_bin_1.5_128.onnx"
         private const val FRAME_INTERVAL_MS = 100L
@@ -66,6 +75,7 @@ class NativeScanActivity : AppCompatActivity() {
         private const val STATUS_POSITION = "Posisikan wajah Anda"
         private const val STATUS_SCANNING = "Memeriksa keaslian wajah..."
         private const val STATUS_TURN_STRAIGHT = "Posisikan wajah menghadap kamera"
+        private const val DECISION_TIMEOUT_MS = 12000L
 
         private const val TONE_NORMAL = 0
         private const val TONE_SCANNING = 1
@@ -74,13 +84,27 @@ class NativeScanActivity : AppCompatActivity() {
     }
 
     private lateinit var statusText: TextView
+    private lateinit var subtitleText: TextView
     private lateinit var overlayView: ScanOverlayView
     private lateinit var previewView: PreviewView
+    private lateinit var resultPhotoView: ImageView
+    private lateinit var idCardView: LinearLayout
+    private lateinit var cardAvatar: TextView
+    private lateinit var cardName: TextView
+    private lateinit var cardNip: TextView
+    private lateinit var cardDept: TextView
 
     private val colorText = Color.rgb(0x11, 0x18, 0x27)
     private val colorScanning = Color.rgb(0x25, 0x63, 0xEB)
+    private val colorSuccess = Color.rgb(0x10, 0xB9, 0x81)
     private val colorWarning = Color.rgb(0xD9, 0x77, 0x06)
     private val colorError = Color.rgb(0xDC, 0x26, 0x26)
+
+    private var looping = true
+    private var cooldownMs = 3000L
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var cooldownRunnable: Runnable? = null
+    private var decisionTimeoutRunnable: Runnable? = null
 
     private var previousBrightness: Float = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
     private var previousKeepScreenOn = false
@@ -104,6 +128,15 @@ class NativeScanActivity : AppCompatActivity() {
     @Volatile
     private var finishing = false
 
+    @Volatile
+    private var paused = false
+
+    @Volatile
+    private var waitingDecision = false
+
+    @Volatile
+    private var currentPhotoDataUrl: String? = null
+
     // State analyzer hanya disentuh dari analysisExecutor (single thread).
     private var lastProcessedAtMs = 0L
     private var lastFaceSeenAtMs = 0L
@@ -124,7 +157,12 @@ class NativeScanActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        looping = intent.getBooleanExtra(EXTRA_LOOPING, true)
+        cooldownMs = intent.getIntExtra(EXTRA_COOLDOWN_SEC, 3)
+            .coerceIn(1, 10)
+            .toLong() * 1000L
         analysisExecutor = Executors.newSingleThreadExecutor()
+        NativeFaceScanPlugin.attachScanner(this)
         configureWindow()
         applyMaxBrightness()
         buildUi()
@@ -267,6 +305,25 @@ class NativeScanActivity : AppCompatActivity() {
         }
         circleWrap.addView(previewView)
 
+        resultPhotoView = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+            scaleX = -1f
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            clipToOutline = true
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ).apply {
+                setMargins(previewMargin, previewMargin, previewMargin, previewMargin)
+            }
+        }
+        circleWrap.addView(resultPhotoView)
+
         val previewOutline = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -294,6 +351,8 @@ class NativeScanActivity : AppCompatActivity() {
         }
         circleWrap.addView(overlayView)
 
+        idCardView = buildIdCard()
+
         statusText = TextView(this).apply {
             text = STATUS_PREPARING
             textSize = 18f
@@ -309,11 +368,169 @@ class NativeScanActivity : AppCompatActivity() {
             }
         }
 
+        subtitleText = TextView(this).apply {
+            text = ""
+            textSize = 18f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(colorText)
+            gravity = Gravity.CENTER
+            maxWidth = dp(320)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(4)
+            }
+        }
+
         body.addView(circleWrap)
+        body.addView(idCardView)
         body.addView(statusText)
+        body.addView(subtitleText)
         root.addView(topBar)
         root.addView(body)
         setContentView(root)
+    }
+
+    private fun buildIdCard(): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.WHITE)
+                setStroke(dp(1), Color.rgb(0xE2, 0xE8, 0xF0))
+            }
+            elevation = dp(4).toFloat()
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(18)
+                leftMargin = dp(4)
+                rightMargin = dp(4)
+            }
+        }
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        cardAvatar = TextView(this).apply {
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(0x15, 0x80, 0x3D))
+            setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(0xDC, 0xFC, 0xE7))
+            }
+        }
+        head.addView(
+            cardAvatar,
+            LinearLayout.LayoutParams(dp(44), dp(44)),
+        )
+
+        val who = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(12)
+            }
+        }
+        val nameLabel = TextView(this).apply {
+            text = "Nama Lengkap"
+            textSize = 10f
+            letterSpacing = 0.05f
+            setTextColor(Color.rgb(0x64, 0x74, 0x8B))
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+        }
+        cardName = TextView(this).apply {
+            textSize = 17f
+            setTextColor(Color.rgb(0x0F, 0x17, 0x2A))
+            setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
+            maxLines = 2
+        }
+        who.addView(nameLabel)
+        who.addView(cardName)
+        head.addView(who)
+
+        val badge = TextView(this).apply {
+            text = "Terverifikasi"
+            textSize = 11f
+            setTextColor(Color.rgb(0x15, 0x80, 0x3D))
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(999).toFloat()
+                setColor(Color.rgb(0xDC, 0xFC, 0xE7))
+            }
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        }
+        head.addView(badge)
+        card.addView(head)
+
+        val divider = View(this).apply {
+            setBackgroundColor(Color.rgb(0xF1, 0xF5, 0xF9))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(1),
+            ).apply {
+                topMargin = dp(14)
+                bottomMargin = dp(12)
+            }
+        }
+        card.addView(divider)
+
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        cardNip = TextView(this)
+        cardDept = TextView(this)
+        val nipBox = buildIdCardBox("NIP / ID", cardNip, mono = true)
+        val deptBox = buildIdCardBox("Departemen", cardDept, mono = false)
+        grid.addView(
+            nipBox,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        grid.addView(
+            deptBox,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(8)
+            },
+        )
+        card.addView(grid)
+        return card
+    }
+
+    private fun buildIdCardBox(label: String, valueView: TextView, mono: Boolean): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.rgb(0xF8, 0xFA, 0xFC))
+            }
+        }
+        val labelView = TextView(this).apply {
+            text = label
+            textSize = 10f
+            letterSpacing = 0.05f
+            setTextColor(Color.rgb(0x64, 0x74, 0x8B))
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+        }
+        valueView.apply {
+            textSize = 13.5f
+            setTextColor(Color.rgb(0x0F, 0x17, 0x2A))
+            setTypeface(Typeface.create(if (mono) "monospace" else "sans-serif", Typeface.BOLD))
+            maxLines = 2
+        }
+        box.addView(labelView)
+        box.addView(valueView)
+        return box
     }
 
     private fun registerBackHandler() {
@@ -417,7 +634,7 @@ class NativeScanActivity : AppCompatActivity() {
     }
 
     private fun analyzeFrame(image: ImageProxy) {
-        if (destroyed || finishing) {
+        if (destroyed || finishing || paused) {
             closeImageQuietly(image)
             return
         }
@@ -695,42 +912,220 @@ class NativeScanActivity : AppCompatActivity() {
         height: Int,
     ) {
         when (verdict) {
-            PadVerdict.REAL -> {
-                val dataUrl = try {
-                    encodeRgbaToJpegDataUrl(rgba, width, height)
-                } catch (_: Throwable) {
-                    null
-                }
-                if (dataUrl == null) {
-                    finishWith("error", "Gagal memproses gambar wajah", arrayListOf())
-                } else {
-                    finishWith(
-                        "real",
-                        "Wajah asli terverifikasi",
-                        arrayListOf(dataUrl),
-                    )
-                }
-            }
+            PadVerdict.REAL -> beginAttempt(
+                "real",
+                "Wajah asli terverifikasi",
+                rgba,
+                width,
+                height,
+            )
 
-            PadVerdict.SPOOF -> finishWith(
+            PadVerdict.SPOOF -> beginAttempt(
                 "spoof",
                 "Wajah palsu terdeteksi",
-                arrayListOf(),
+                rgba,
+                width,
+                height,
             )
 
-            PadVerdict.INCONCLUSIVE -> finishWith(
+            PadVerdict.INCONCLUSIVE -> beginAttempt(
                 "inconclusive",
                 "Keaslian wajah tidak dapat dipastikan",
-                arrayListOf(),
+                rgba,
+                width,
+                height,
             )
 
-            PadVerdict.ERROR -> finishWith(
+            PadVerdict.ERROR -> beginAttempt(
                 "error",
                 "Pemeriksaan keaslian wajah gagal",
-                arrayListOf(),
+                rgba,
+                width,
+                height,
             )
 
             PadVerdict.COLLECT -> postStatus(STATUS_SCANNING, 99f, TONE_SCANNING)
+        }
+    }
+
+    private fun beginAttempt(
+        status: String,
+        message: String,
+        rgba: ByteArray,
+        width: Int,
+        height: Int,
+    ) {
+        if (finishing || destroyed) return
+        paused = true
+        waitingDecision = true
+        val dataUrl = try {
+            encodeRgbaToJpegDataUrl(rgba, width, height)
+        } catch (_: Throwable) {
+            null
+        }
+        currentPhotoDataUrl = dataUrl
+        val actualStatus = if (status == "real" && dataUrl == null) "error" else status
+        val actualMessage = if (status == "real" && dataUrl == null) {
+            "Gagal memproses gambar wajah"
+        } else {
+            message
+        }
+        val images = ArrayList<String>()
+        if (dataUrl != null) images.add(dataUrl)
+
+        val payload = JSObject().apply {
+            put("status", actualStatus)
+            put("message", actualMessage)
+            val arr = JSArray()
+            for (image in images) arr.put(image)
+            put("images", arr)
+        }
+
+        runOnUiThread {
+            if (destroyed || finishing || isDestroyed || resultDelivered.get()) {
+                return@runOnUiThread
+            }
+            hideIdCardInternal()
+            if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
+            val tone = if (actualStatus == "spoof") colorWarning else colorScanning
+            if (::statusText.isInitialized) {
+                statusText.text = if (actualStatus == "real") {
+                    "Memverifikasi identitas..."
+                } else {
+                    "Memeriksa hasil pemindaian..."
+                }
+                statusText.setTextColor(tone)
+            }
+            if (::overlayView.isInitialized) {
+                overlayView.setProgressColor(tone)
+                overlayView.setProgress(if (actualStatus == "real") 100f else 99f)
+            }
+            NativeFaceScanPlugin.emitScanResult(payload)
+            scheduleDecisionTimeout()
+        }
+    }
+
+    private fun scheduleDecisionTimeout() {
+        decisionTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            decisionTimeoutRunnable = null
+            if (destroyed || finishing || isDestroyed) return@Runnable
+            if (!waitingDecision) return@Runnable
+            waitingDecision = false
+            val fallback = JSONObject().apply {
+                put("status", "error")
+                put("kind", "processing")
+                put("title", "Pemindaian gagal")
+                put("subtitle", "Coba lagi.")
+            }
+            displayDecision(fallback)
+            scheduleAfterResult()
+        }
+        decisionTimeoutRunnable = runnable
+        mainHandler.postDelayed(runnable, DECISION_TIMEOUT_MS)
+    }
+
+    fun dispatchDecisionFromPlugin(decision: JSONObject) {
+        runOnUiThread {
+            if (destroyed || finishing || isDestroyed) return@runOnUiThread
+            if (!waitingDecision) return@runOnUiThread
+            waitingDecision = false
+            decisionTimeoutRunnable?.let {
+                mainHandler.removeCallbacks(it)
+                decisionTimeoutRunnable = null
+            }
+            displayDecision(decision)
+            scheduleAfterResult()
+        }
+    }
+
+    private fun displayDecision(decision: JSONObject) {
+        if (!::statusText.isInitialized || !::subtitleText.isInitialized || !::overlayView.isInitialized) {
+            return
+        }
+        val success = decision.optString("status") == "success"
+        val title = decision.optString("title").trim()
+        val subtitle = decision.optString("subtitle").trim()
+        val kind = decision.optString("kind")
+        if (success) {
+            overlayView.setProgressColor(colorSuccess)
+            overlayView.setProgress(100f)
+            statusText.text = title.ifBlank { "Berhasil" }
+            statusText.setTextColor(colorSuccess)
+            subtitleText.visibility = View.GONE
+            showIdCard(decision.optJSONObject("user"))
+        } else {
+            val tone = if (kind == "spoof") colorWarning else colorError
+            overlayView.setProgressColor(tone)
+            overlayView.setProgress(100f)
+            hideIdCardInternal()
+            statusText.text = title.ifBlank { "Pemindaian gagal" }
+            statusText.setTextColor(tone)
+            subtitleText.text = subtitle
+            subtitleText.setTextColor(tone)
+            subtitleText.visibility = if (subtitle.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun showIdCard(user: JSONObject?) {
+        if (!::idCardView.isInitialized) return
+        if (user == null) {
+            hideIdCardInternal()
+            return
+        }
+        val name = user.optString("name").trim().ifBlank { "-" }
+        if (::cardAvatar.isInitialized) cardAvatar.text = initials(name)
+        if (::cardName.isInitialized) cardName.text = name
+        if (::cardNip.isInitialized) cardNip.text = user.optString("nip").trim().ifBlank { "-" }
+        if (::cardDept.isInitialized) cardDept.text = user.optString("department").trim().ifBlank { "-" }
+        idCardView.visibility = View.VISIBLE
+    }
+
+    private fun hideIdCardInternal() {
+        if (::idCardView.isInitialized) idCardView.visibility = View.GONE
+    }
+
+    private fun initials(name: String): String {
+        val parts = name.split(" ").filter { it.isNotBlank() }.take(2)
+        val text = parts.mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+        return text.ifBlank { "?" }
+    }
+
+    private fun scheduleAfterResult() {
+        cooldownRunnable?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            cooldownRunnable = null
+            if (destroyed || finishing || isDestroyed) return@Runnable
+            if (looping) {
+                resetForNextAttempt()
+            } else {
+                finishWith("closed", "", arrayListOf())
+            }
+        }
+        cooldownRunnable = runnable
+        mainHandler.postDelayed(runnable, cooldownMs)
+    }
+
+    private fun resetForNextAttempt() {
+        hideIdCardInternal()
+        if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
+        if (::resultPhotoView.isInitialized) resultPhotoView.visibility = View.GONE
+        if (::statusText.isInitialized) {
+            statusText.text = STATUS_POSITION
+            statusText.setTextColor(colorText)
+        }
+        if (::overlayView.isInitialized) {
+            overlayView.setProgressColor(colorScanning)
+            overlayView.setProgress(0f)
+        }
+        currentPhotoDataUrl = null
+        val exec = analysisExecutor
+        if (exec == null || exec.isShutdown) return
+        exec.execute {
+            resetPadSession()
+            lastFaceSeenAtMs = 0L
+            lastProcessedAtMs = 0L
+            paused = false
         }
     }
 
@@ -855,12 +1250,22 @@ class NativeScanActivity : AppCompatActivity() {
             if (statusText.text.toString() != message) {
                 statusText.text = message
             }
+            if (::subtitleText.isInitialized && subtitleText.visibility != View.GONE) {
+                subtitleText.visibility = View.GONE
+            }
             statusText.setTextColor(
                 when (tone) {
                     TONE_SCANNING -> colorScanning
                     TONE_WARNING -> colorWarning
                     TONE_ERROR -> colorError
                     else -> colorText
+                }
+            )
+            overlayView.setProgressColor(
+                when (tone) {
+                    TONE_WARNING -> colorWarning
+                    TONE_ERROR -> colorError
+                    else -> colorScanning
                 }
             )
             overlayView.setProgress(progress)
@@ -874,6 +1279,16 @@ class NativeScanActivity : AppCompatActivity() {
     private fun finishWith(status: String, message: String, images: ArrayList<String>) {
         if (!terminal.compareAndSet(false, true)) return
         Log.d("NativeScan", "finish status=$status message=$message images=${images.size}")
+        paused = true
+        waitingDecision = false
+        cooldownRunnable?.let {
+            mainHandler.removeCallbacks(it)
+            cooldownRunnable = null
+        }
+        decisionTimeoutRunnable?.let {
+            mainHandler.removeCallbacks(it)
+            decisionTimeoutRunnable = null
+        }
         finishing = true
         runOnUiThread {
             if (!isDestroyed) {
@@ -915,6 +1330,9 @@ class NativeScanActivity : AppCompatActivity() {
         if (!cleanupStarted.compareAndSet(false, true)) return
         destroyed = true
         finishing = true
+        paused = true
+        mainHandler.removeCallbacksAndMessages(null)
+        NativeFaceScanPlugin.attachScanner(null)
 
         try {
             cameraProvider?.unbindAll()
