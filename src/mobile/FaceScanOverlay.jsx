@@ -494,7 +494,7 @@ export default function FaceScanOverlay({
             let decision = padSession.evaluate(Date.now());
             if (decision.action === 'collect') {
               const remaining = padSession.remainingMs(Date.now());
-              if (remaining > 0 && Date.now() >= nextPadProbeAt) {
+              if (remaining > 0 && Date.now() >= nextPadProbeAt && !padProvider.isBusy?.()) {
                 nextPadProbeAt = Date.now() + PAD_PROBE_INTERVAL_MS;
                 try {
                   const observation = await withTimeout(
@@ -511,12 +511,11 @@ export default function FaceScanOverlay({
                   } else {
                     padSession.recordError(attemptId);
                   }
-                } catch (err) {
+                } catch {
                   if (!runRef.current || cancelled || !gate.isActive(attemptId)) return;
+                  // Jangan matikan worker saat satu inferensi lambat; biarkan
+                  // selesai agar probe berikutnya tidak memuat ulang model.
                   padSession.recordError(attemptId);
-                  if (err?.code === 'PAD_INFERENCE_TIMEOUT') {
-                    try { padProvider.reset?.(); } catch { /* ignore */ }
-                  }
                 }
                 if (!runRef.current || cancelled || !gate.isActive(attemptId)) return;
                 decision = padSession.evaluate(Date.now());
@@ -713,6 +712,7 @@ export default function FaceScanOverlay({
           try {
             await withTimeout(padLoadPromise, 10000, 'PAD_LOAD_TIMEOUT');
           } catch (err) {
+            if (cancelled) return;
             // Kunci keamanan: tanpa model PAD scan tidak boleh meloloskan absen.
             console.warn('PAD tidak tersedia:', err?.message || err);
             releaseStream();
@@ -742,7 +742,9 @@ export default function FaceScanOverlay({
       if (timerRef.current) clearTimeout(timerRef.current);
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
       if (unknownTimerRef.current) clearTimeout(unknownTimerRef.current);
-      if (padEnabled && padProvider.isBusy?.()) {
+      // Selalu tutup worker PAD saat scan ditutup agar scan berikutnya memuat
+      // sesi bersih (tidak mewarisi load/inferensi yang gagal atau menggantung).
+      if (padEnabled) {
         try { padProvider.reset?.(); } catch { /* ignore */ }
       }
       releaseStream();

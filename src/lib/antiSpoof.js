@@ -180,7 +180,7 @@ function resolveUrl(path) {
 export function createAntiSpoofPad() {
   let worker = null;
   let loadedPromise = null;
-  let loadError = null;
+  let loadAttempt = 0;
   let inFlight = false;
   let nextId = 1;
   const pending = new Map();
@@ -195,13 +195,17 @@ export function createAntiSpoofPad() {
   };
 
   const disposeWorker = (reason = 'pad_worker_reset') => {
-    if (worker) {
-      try { worker.terminate(); } catch { /* ignore */ }
-      worker = null;
+    loadAttempt += 1;
+    const old = worker;
+    worker = null;
+    loadedPromise = null;
+    inFlight = false;
+    if (old) {
+      old.onmessage = null;
+      old.onerror = null;
+      try { old.terminate(); } catch { /* ignore */ }
     }
     rejectAll(reason);
-    loadedPromise = null;
-    loadError = null;
   };
 
   const ensureWorker = () => {
@@ -211,8 +215,10 @@ export function createAntiSpoofPad() {
       err.code = 'PAD_WORKER_UNAVAILABLE';
       throw err;
     }
-    worker = new Worker(new URL('./antiSpoofWorker.js', import.meta.url));
-    worker.onmessage = (event) => {
+    const created = new Worker(new URL('./antiSpoofWorker.js', import.meta.url));
+    worker = created;
+    created.onmessage = (event) => {
+      if (worker !== created) return;
       const msg = event.data || {};
       const entry = pending.get(msg.id);
       if (!entry) return;
@@ -225,19 +231,26 @@ export function createAntiSpoofPad() {
         entry.resolve(msg);
       }
     };
-    worker.onerror = (event) => {
-      const message = event?.message || 'pad_worker_crashed';
-      disposeWorker(message);
+    created.onerror = (event) => {
+      if (worker !== created) return;
+      disposeWorker(event?.message || 'pad_worker_crashed');
     };
-    return worker;
+    return created;
   };
 
   const request = (message, transferables = []) => new Promise((resolve, reject) => {
     const id = nextId;
     nextId += 1;
+    let target;
+    try {
+      target = ensureWorker();
+    } catch (err) {
+      reject(err);
+      return;
+    }
     pending.set(id, { resolve, reject });
     try {
-      ensureWorker().postMessage({ ...message, id }, transferables);
+      target.postMessage({ ...message, id }, transferables);
     } catch (err) {
       pending.delete(id);
       reject(err);
@@ -246,20 +259,23 @@ export function createAntiSpoofPad() {
 
   const load = () => {
     if (loadedPromise) return loadedPromise;
-    if (loadError) return Promise.reject(loadError);
-    loadedPromise = request({
+    const attempt = loadAttempt;
+    const pendingLoad = request({
       type: 'init',
       modelUrl: resolveUrl(ANTISPOOF_MODEL_PATH),
       ortScriptUrl: resolveUrl(ANTISPOOF_ORT_SCRIPT_PATH),
       wasmBaseUrl: resolveUrl(ANTISPOOF_ORT_WASM_BASE),
       inputSize: ANTISPOOF_INPUT_SIZE,
     }).catch((err) => {
-      loadError = err;
-      disposeWorker();
-      loadError = err;
+      // Kegagalan load tidak boleh di-cache selamanya: scan berikutnya harus
+      // bisa mencoba worker baru. Hanya reset bila belum ada attempt lebih baru.
+      if (attempt === loadAttempt) {
+        disposeWorker(err?.message || 'pad_worker_reset');
+      }
       throw err;
     });
-    return loadedPromise;
+    loadedPromise = pendingLoad;
+    return pendingLoad;
   };
 
   const evaluate = async (video, detection) => {

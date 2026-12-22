@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ANTISPOOF_CROP_SCALES,
   ANTISPOOF_INPUT_SIZE,
@@ -103,6 +103,39 @@ describe('custom FaceAPI PAD preprocessing and output interpretation', () => {
     expect(pad.licenseStatus).toBe(ANTISPOOF_LICENSE_STATUS);
     await expect(pad.load()).rejects.toMatchObject({ code: 'PAD_WORKER_UNAVAILABLE' });
     pad.reset();
+  });
+
+  it('retries worker load after an init failure instead of caching the error', async () => {
+    let created = 0;
+    class FakeWorker {
+      constructor() {
+        created += 1;
+        this.num = created;
+        this.onmessage = null;
+        this.onerror = null;
+      }
+      postMessage(msg) {
+        if (msg.type !== 'init') return;
+        setTimeout(() => {
+          if (this.num === 1) {
+            this.onmessage?.({ data: { type: 'error', id: msg.id, code: 'PAD_INIT_ERROR', message: 'init_gagal' } });
+          } else {
+            this.onmessage?.({ data: { type: 'ready', id: msg.id } });
+          }
+        }, 0);
+      }
+      terminate() {}
+    }
+    vi.stubGlobal('Worker', FakeWorker);
+    try {
+      const pad = createAntiSpoofPad();
+      await expect(pad.load()).rejects.toMatchObject({ message: 'init_gagal' });
+      await expect(pad.load()).resolves.toMatchObject({ type: 'ready' });
+      expect(created).toBe(2);
+      pad.reset();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('ships the exact custom ONNX model and manifest metadata', () => {
