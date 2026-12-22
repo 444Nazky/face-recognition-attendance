@@ -397,22 +397,21 @@ class NativeScanActivity : AppCompatActivity() {
     private fun buildIdCard(): LinearLayout {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(16).toFloat()
+                cornerRadius = dp(14).toFloat()
                 setColor(Color.WHITE)
                 setStroke(dp(1), Color.rgb(0xE2, 0xE8, 0xF0))
             }
-            elevation = dp(4).toFloat()
+            elevation = dp(2).toFloat()
             visibility = View.GONE
+            val cardWidth = min(dp(300), resources.displayMetrics.widthPixels - dp(48))
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
+                cardWidth,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply {
-                topMargin = dp(18)
-                leftMargin = dp(4)
-                rightMargin = dp(4)
+                topMargin = dp(12)
             }
         }
 
@@ -421,7 +420,7 @@ class NativeScanActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         cardAvatar = TextView(this).apply {
-            textSize = 15f
+            textSize = 13f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(0x15, 0x80, 0x3D))
             setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
@@ -432,24 +431,24 @@ class NativeScanActivity : AppCompatActivity() {
         }
         head.addView(
             cardAvatar,
-            LinearLayout.LayoutParams(dp(44), dp(44)),
+            LinearLayout.LayoutParams(dp(34), dp(34)),
         )
 
         val who = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                leftMargin = dp(12)
+                leftMargin = dp(10)
             }
         }
         val nameLabel = TextView(this).apply {
             text = "Nama Lengkap"
-            textSize = 10f
+            textSize = 9f
             letterSpacing = 0.05f
             setTextColor(Color.rgb(0x64, 0x74, 0x8B))
             setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
         }
         cardName = TextView(this).apply {
-            textSize = 17f
+            textSize = 14.5f
             setTextColor(Color.rgb(0x0F, 0x17, 0x2A))
             setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
             maxLines = 2
@@ -460,7 +459,7 @@ class NativeScanActivity : AppCompatActivity() {
 
         val badge = TextView(this).apply {
             text = "Terverifikasi"
-            textSize = 11f
+            textSize = 9.5f
             setTextColor(Color.rgb(0x15, 0x80, 0x3D))
             setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
             background = GradientDrawable().apply {
@@ -468,7 +467,7 @@ class NativeScanActivity : AppCompatActivity() {
                 cornerRadius = dp(999).toFloat()
                 setColor(Color.rgb(0xDC, 0xFC, 0xE7))
             }
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(dp(8), dp(3), dp(8), dp(3))
         }
         head.addView(badge)
         card.addView(head)
@@ -479,8 +478,8 @@ class NativeScanActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(1),
             ).apply {
-                topMargin = dp(14)
-                bottomMargin = dp(12)
+                topMargin = dp(10)
+                bottomMargin = dp(8)
             }
         }
         card.addView(divider)
@@ -499,7 +498,7 @@ class NativeScanActivity : AppCompatActivity() {
         grid.addView(
             deptBox,
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                leftMargin = dp(8)
+                leftMargin = dp(6)
             },
         )
         card.addView(grid)
@@ -509,22 +508,22 @@ class NativeScanActivity : AppCompatActivity() {
     private fun buildIdCardBox(label: String, valueView: TextView, mono: Boolean): LinearLayout {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(12).toFloat()
+                cornerRadius = dp(10).toFloat()
                 setColor(Color.rgb(0xF8, 0xFA, 0xFC))
             }
         }
         val labelView = TextView(this).apply {
             text = label
-            textSize = 10f
+            textSize = 9f
             letterSpacing = 0.05f
             setTextColor(Color.rgb(0x64, 0x74, 0x8B))
             setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
         }
         valueView.apply {
-            textSize = 13.5f
+            textSize = 12f
             setTextColor(Color.rgb(0x0F, 0x17, 0x2A))
             setTypeface(Typeface.create(if (mono) "monospace" else "sans-serif", Typeface.BOLD))
             maxLines = 2
