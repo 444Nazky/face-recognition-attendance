@@ -3046,6 +3046,10 @@ body:has(.m-shell) {
   border-color: #10b981;
   box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16);
 }
+.scan-error-photo {
+  z-index: 1;
+  pointer-events: none;
+}
 .scan-simple-loading {
   position: absolute;
   inset: 0;

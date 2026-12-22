@@ -136,6 +136,7 @@ class NativeScanActivity : AppCompatActivity() {
 
     @Volatile
     private var currentPhotoDataUrl: String? = null
+    private var currentPhotoBitmap: Bitmap? = null
 
     // State analyzer hanya disentuh dari analysisExecutor (single thread).
     private var lastProcessedAtMs = 0L
@@ -987,6 +988,7 @@ class NativeScanActivity : AppCompatActivity() {
             }
             hideIdCardInternal()
             if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
+            showResultPhoto(currentPhotoDataUrl)
             val tone = if (actualStatus == "spoof") colorWarning else colorScanning
             if (::statusText.isInitialized) {
                 statusText.text = if (actualStatus == "real") {
@@ -1043,6 +1045,7 @@ class NativeScanActivity : AppCompatActivity() {
         if (!::statusText.isInitialized || !::subtitleText.isInitialized || !::overlayView.isInitialized) {
             return
         }
+        showResultPhoto(currentPhotoDataUrl)
         val success = decision.optString("status") == "success"
         val title = decision.optString("title").trim()
         val subtitle = decision.optString("subtitle").trim()
@@ -1085,6 +1088,36 @@ class NativeScanActivity : AppCompatActivity() {
         if (::idCardView.isInitialized) idCardView.visibility = View.GONE
     }
 
+    private fun showResultPhoto(dataUrl: String?) {
+        if (!::resultPhotoView.isInitialized) return
+        currentPhotoBitmap?.let { old ->
+            try {
+                resultPhotoView.setImageDrawable(null)
+                old.recycle()
+            } catch (_: Throwable) {
+                // abaikan
+            }
+        }
+        currentPhotoBitmap = null
+        if (dataUrl.isNullOrBlank()) {
+            resultPhotoView.visibility = View.GONE
+            return
+        }
+        try {
+            val encoded = dataUrl.substringAfter(',', dataUrl)
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: run {
+                resultPhotoView.visibility = View.GONE
+                return
+            }
+            currentPhotoBitmap = bitmap
+            resultPhotoView.setImageBitmap(bitmap)
+            resultPhotoView.visibility = View.VISIBLE
+        } catch (_: Throwable) {
+            resultPhotoView.visibility = View.GONE
+        }
+    }
+
     private fun initials(name: String): String {
         val parts = name.split(" ").filter { it.isNotBlank() }.take(2)
         val text = parts.mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
@@ -1109,7 +1142,7 @@ class NativeScanActivity : AppCompatActivity() {
     private fun resetForNextAttempt() {
         hideIdCardInternal()
         if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
-        if (::resultPhotoView.isInitialized) resultPhotoView.visibility = View.GONE
+        showResultPhoto(null)
         if (::statusText.isInitialized) {
             statusText.text = STATUS_POSITION
             statusText.setTextColor(colorText)
@@ -1363,6 +1396,7 @@ class NativeScanActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::resultPhotoView.isInitialized) showResultPhoto(null)
         restoreBrightness()
         cleanup()
         super.onDestroy()

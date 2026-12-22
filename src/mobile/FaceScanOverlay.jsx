@@ -103,6 +103,7 @@ export default function FaceScanOverlay({
   const [hintText, setHintText] = useState('');
   const [toastInfo, setToastInfo] = useState(null);
   const [errorText, setErrorText] = useState('');
+  const [errorPhoto, setErrorPhoto] = useState('');
   const [fatalError, setFatalError] = useState('');
   const [verifiedUser, setVerifiedUser] = useState(null);
   // Ring digambar per langkah diskrit (bukan transisi CSS) agar tetap terlihat
@@ -233,6 +234,7 @@ export default function FaceScanOverlay({
       setToastInfo(null);
       setVerifiedUser(null);
       setErrorText('');
+      setErrorPhoto('');
       setPhase('ready');
     };
 
@@ -322,6 +324,10 @@ export default function FaceScanOverlay({
       setProgress(0);
       setHintText('');
       setVerifiedUser(null);
+      // Tetap tampilkan foto wajah terakhir yang dipakai saat scan,
+      // termasuk ketika verifikasi gagal atau pengguna sudah absen.
+      const photo = captureSnapshot(videoRef.current, 480);
+      if (photo) setErrorPhoto(photo);
       setErrorText(message);
       const notification = nextNotificationState(notificationRef.current, kind);
       notificationRef.current = notification.state;
@@ -779,6 +785,9 @@ export default function FaceScanOverlay({
             ref={stageRef}
           >
             <video ref={videoRef} className="scan-simple-video" autoPlay playsInline muted />
+            {phase === 'error' && errorPhoto && (
+              <img className="scan-simple-video scan-error-photo" src={errorPhoto} alt="" />
+            )}
             {!cameraOn && (
               <div className="scan-simple-loading">
                 <span className="spinner" />
