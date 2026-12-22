@@ -28,3 +28,7 @@
 
 # Capacitor plugins discovered via reflection
 -keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+
+# ONNX Runtime Android memanggil kelas/metode Java dari JNI; nama tidak boleh diobfuscate.
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
