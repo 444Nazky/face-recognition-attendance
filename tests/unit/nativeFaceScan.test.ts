@@ -69,7 +69,7 @@ describe('native face scan helpers', () => {
     });
     expect(notificationForNativeResult({ status: 'spoof', message: 'Wajah palsu' })).toEqual({
       kind: 'spoof',
-      title: 'Wajah palsu',
+      title: spoof.title,
       subtitle: spoof.subtitle,
     });
 

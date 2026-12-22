@@ -104,7 +104,7 @@ export function notificationForNativeResult(
 
   if (status === 'spoof') {
     const notice = notificationFor('spoof');
-    return { kind: 'spoof', title: message || notice.title, subtitle: notice.subtitle };
+    return { kind: 'spoof', title: notice.title, subtitle: notice.subtitle };
   }
   if (status === 'inconclusive') {
     const notice = notificationFor('pad_inconclusive');

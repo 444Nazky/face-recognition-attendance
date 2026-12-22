@@ -2893,6 +2893,9 @@ body:has(.m-shell) {
 .animate-face-shake {
   animation: faceShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
+.scan-simple-body.animate-screen-shake {
+  animation: faceShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
 .scan-toast {
   position: absolute;
   left: 16px;
@@ -3045,6 +3048,10 @@ body:has(.m-shell) {
 .scan-simple-circle.is-success {
   border-color: #10b981;
   box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16);
+}
+.scan-simple-circle.is-spoof {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
 }
 .scan-error-photo {
   z-index: 1;

@@ -103,6 +103,7 @@ export default function FaceScanOverlay({
   const [hintText, setHintText] = useState('');
   const [toastInfo, setToastInfo] = useState(null);
   const [errorText, setErrorText] = useState('');
+  const [errorKind, setErrorKind] = useState('');
   const [errorPhoto, setErrorPhoto] = useState('');
   const [fatalError, setFatalError] = useState('');
   const [verifiedUser, setVerifiedUser] = useState(null);
@@ -234,6 +235,7 @@ export default function FaceScanOverlay({
       setToastInfo(null);
       setVerifiedUser(null);
       setErrorText('');
+      setErrorKind('');
       setErrorPhoto('');
       setPhase('ready');
     };
@@ -328,6 +330,7 @@ export default function FaceScanOverlay({
       // termasuk ketika verifikasi gagal atau pengguna sudah absen.
       const photo = captureSnapshot(videoRef.current, 480);
       if (photo) setErrorPhoto(photo);
+      setErrorKind(kind);
       setErrorText(message);
       const notification = nextNotificationState(notificationRef.current, kind);
       notificationRef.current = notification.state;
@@ -731,13 +734,16 @@ export default function FaceScanOverlay({
 
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : phase === 'scanning' ? 'scanning' : 'idle';
   const failed = phase === 'error';
+  const isSpoof = failed && errorKind === 'spoof';
   const ringColor = phase === 'success'
     ? '#10B981'
-    : failed
-      ? '#EF4444'
-      : progress > 0
-        ? '#2563EB'
-        : '#9CA3AF';
+    : isSpoof
+      ? '#F59E0B'
+      : failed
+        ? '#EF4444'
+        : progress > 0
+          ? '#2563EB'
+          : '#9CA3AF';
   const statusText = fatalError
     ? fatalError
     : phase === 'success'
@@ -747,7 +753,7 @@ export default function FaceScanOverlay({
         : phase === 'scanning'
           ? hintText || 'Memindai wajah...'
           : hintText || 'Posisikan wajah Anda';
-  const statusTone = phase === 'error' ? 'error' : tone;
+  const statusTone = isSpoof ? 'warning' : phase === 'error' ? 'error' : tone;
   const showToast = (phase === 'success' || phase === 'error') && !fatalError && toastInfo;
 
   return (
@@ -758,7 +764,7 @@ export default function FaceScanOverlay({
         </button>
       </div>
 
-      <div className="scan-simple-body">
+      <div className={`scan-simple-body${failed && !fatalError ? ' animate-screen-shake' : ''}`}>
         <div className="scan-circle-wrap relative flex items-center justify-center p-2.5">
           <svg
             className="scan-progress-ring absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
@@ -781,7 +787,7 @@ export default function FaceScanOverlay({
             />
           </svg>
           <div
-            className={`scan-simple-circle${phase === 'success' ? ' is-success' : ''}`}
+            className={`scan-simple-circle${phase === 'success' ? ' is-success' : ''}${isSpoof ? ' is-spoof' : ''}`}
             ref={stageRef}
           >
             <video ref={videoRef} className="scan-simple-video" autoPlay playsInline muted />

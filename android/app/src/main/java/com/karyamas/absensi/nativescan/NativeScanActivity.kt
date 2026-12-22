@@ -87,18 +87,23 @@ class NativeScanActivity : AppCompatActivity() {
     private lateinit var subtitleText: TextView
     private lateinit var overlayView: ScanOverlayView
     private lateinit var previewView: PreviewView
+    private lateinit var previewOutline: View
     private lateinit var resultPhotoView: ImageView
     private lateinit var idCardView: LinearLayout
     private lateinit var cardAvatar: TextView
     private lateinit var cardName: TextView
     private lateinit var cardNip: TextView
     private lateinit var cardDept: TextView
+    private var shakeTarget: View? = null
+    private var shakeRunnable: Runnable? = null
 
     private val colorText = Color.rgb(0x11, 0x18, 0x27)
     private val colorScanning = Color.rgb(0x25, 0x63, 0xEB)
     private val colorSuccess = Color.rgb(0x10, 0xB9, 0x81)
     private val colorWarning = Color.rgb(0xD9, 0x77, 0x06)
+    private val colorSpoofFrame = Color.rgb(0xF5, 0x9E, 0x0B)
     private val colorError = Color.rgb(0xDC, 0x26, 0x26)
+    private val colorDefaultBorder = Color.rgb(0xE2, 0xE8, 0xF0)
 
     private var looping = true
     private var cooldownMs = 3000L
@@ -325,7 +330,7 @@ class NativeScanActivity : AppCompatActivity() {
         }
         circleWrap.addView(resultPhotoView)
 
-        val previewOutline = View(this).apply {
+        previewOutline = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.TRANSPARENT)
@@ -389,6 +394,7 @@ class NativeScanActivity : AppCompatActivity() {
         body.addView(idCardView)
         body.addView(statusText)
         body.addView(subtitleText)
+        shakeTarget = body
         root.addView(topBar)
         root.addView(body)
         setContentView(root)
@@ -988,6 +994,8 @@ class NativeScanActivity : AppCompatActivity() {
             hideIdCardInternal()
             if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
             showResultPhoto(null)
+            stopScreenShake()
+            setFrameBorder(colorDefaultBorder, 1)
             val tone = if (actualStatus == "spoof") colorWarning else colorScanning
             if (::statusText.isInitialized) {
                 statusText.text = if (actualStatus == "real") {
@@ -1051,6 +1059,8 @@ class NativeScanActivity : AppCompatActivity() {
         val subtitle = decision.optString("subtitle").trim()
         val kind = decision.optString("kind")
         if (success) {
+            stopScreenShake()
+            setFrameBorder(colorSuccess, 3)
             overlayView.setProgressColor(colorSuccess)
             overlayView.setProgress(100f)
             statusText.text = title.ifBlank { "Berhasil" }
@@ -1058,8 +1068,15 @@ class NativeScanActivity : AppCompatActivity() {
             subtitleText.visibility = View.GONE
             showIdCard(decision.optJSONObject("user"))
         } else {
-            val tone = if (kind == "spoof") colorWarning else colorError
-            overlayView.setProgressColor(tone)
+            val spoof = kind == "spoof"
+            val tone = if (spoof) colorWarning else colorError
+            if (spoof) {
+                setFrameBorder(colorSpoofFrame, 5)
+                overlayView.setProgressColor(colorSpoofFrame)
+            } else {
+                setFrameBorder(colorDefaultBorder, 1)
+                overlayView.setProgressColor(colorError)
+            }
             overlayView.setProgress(100f)
             hideIdCardInternal()
             statusText.text = title.ifBlank { "Pemindaian gagal" }
@@ -1067,7 +1084,50 @@ class NativeScanActivity : AppCompatActivity() {
             subtitleText.text = subtitle
             subtitleText.setTextColor(tone)
             subtitleText.visibility = if (subtitle.isNotEmpty()) View.VISIBLE else View.GONE
+            startScreenShake()
         }
+    }
+
+    private fun setFrameBorder(color: Int, widthDp: Int) {
+        if (!::previewOutline.isInitialized) return
+        previewOutline.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(widthDp), color)
+        }
+    }
+
+    private fun startScreenShake() {
+        stopScreenShake()
+        val target = shakeTarget ?: return
+        val offsets = intArrayOf(
+            -dp(12), dp(12), -dp(10), dp(10), -dp(6), dp(6), -dp(3), dp(3), 0,
+        )
+        var index = 0
+        val runnable = object : Runnable {
+            override fun run() {
+                if (destroyed || finishing || isDestroyed) {
+                    target.translationX = 0f
+                    shakeRunnable = null
+                    return
+                }
+                if (index >= offsets.size) {
+                    target.translationX = 0f
+                    shakeRunnable = null
+                    return
+                }
+                target.translationX = offsets[index++].toFloat()
+                mainHandler.postDelayed(this, 45L)
+            }
+        }
+        shakeRunnable = runnable
+        mainHandler.post(runnable)
+    }
+
+    private fun stopScreenShake() {
+        shakeRunnable?.let { mainHandler.removeCallbacks(it) }
+        shakeRunnable = null
+        shakeTarget?.translationX = 0f
     }
 
     private fun showIdCard(user: JSONObject?) {
@@ -1140,6 +1200,8 @@ class NativeScanActivity : AppCompatActivity() {
     }
 
     private fun resetForNextAttempt() {
+        stopScreenShake()
+        setFrameBorder(colorDefaultBorder, 1)
         hideIdCardInternal()
         if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
         showResultPhoto(null)
@@ -1315,6 +1377,7 @@ class NativeScanActivity : AppCompatActivity() {
         Log.d("NativeScan", "finish status=$status message=$message images=${images.size}")
         paused = true
         waitingDecision = false
+        stopScreenShake()
         cooldownRunnable?.let {
             mainHandler.removeCallbacks(it)
             cooldownRunnable = null
@@ -1365,6 +1428,7 @@ class NativeScanActivity : AppCompatActivity() {
         destroyed = true
         finishing = true
         paused = true
+        stopScreenShake()
         mainHandler.removeCallbacksAndMessages(null)
         NativeFaceScanPlugin.attachScanner(null)
 
