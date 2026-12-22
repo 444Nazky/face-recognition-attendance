@@ -71,8 +71,15 @@ async function infer(msg) {
       if (tensor.dispose) tensor.dispose();
     }
   }
-  const average = probabilities.reduce((sum, value) => sum + value, 0) / probabilities.length;
-  return { type: 'result', id: msg.id, realProbability: average, observations: probabilities.length };
+  // Geometric mean across crop scales (keep in sync with
+  // geometricMeanProbability in antiSpoof.js): one confident fake-scale must
+  // pull the combined score below the real threshold.
+  if (probabilities.some((value) => !Number.isFinite(value) || value <= 0)) {
+    return { type: 'result', id: msg.id, realProbability: 0, observations: probabilities.length };
+  }
+  const logSum = probabilities.reduce((sum, value) => sum + Math.log(value), 0);
+  const combined = Math.min(1, Math.max(0, Math.exp(logSum / probabilities.length)));
+  return { type: 'result', id: msg.id, realProbability: combined, observations: probabilities.length };
 }
 
 function handleMessage(msg) {

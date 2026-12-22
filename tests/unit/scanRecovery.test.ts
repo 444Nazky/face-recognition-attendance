@@ -35,8 +35,9 @@ describe('PAD observation window policy', () => {
   });
 
   it('caps observation at PAD_MAX_OBSERVATION_MS even if late frames are offered afterwards', () => {
-    expect(PAD_MAX_OBSERVATION_MS).toBe(2500);
-    expect(padWindowDecision({ elapsedMs: 1999, observations: [0.9, 0.9, 0.9] }).action).toBe('decide');
+    expect(PAD_MAX_OBSERVATION_MS).toBe(2000);
+    expect(padWindowDecision({ elapsedMs: 1999, observations: [0.9, 0.9, 0.9] }).action).toBe('collect');
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.9, 0.9, 0.9] }).action).toBe('decide');
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.55, 0.5, 0.45] }).action).toBe('inconclusive');
     expect(padWindowDecision({ elapsedMs: 99999, observations: [] }).action).toBe('inconclusive');
   });
@@ -47,7 +48,7 @@ describe('PAD observation window policy', () => {
     expect(session.recordResult(1, 0.99)).toBe(false); // late old attempt
     expect(session.recordResult(2, 0.92)).toBe(true);
     expect(session.evaluate(1200)).toMatchObject({ action: 'collect', count: 1 });
-    expect(session.remainingMs(1900)).toBe(1600);
+    expect(session.remainingMs(1900)).toBe(1100);
     expect(session.remainingMs(4100)).toBe(0);
     session.recordError(2);
     session.reset(3);

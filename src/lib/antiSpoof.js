@@ -7,7 +7,10 @@
 //   label = argmax(softmax(logits)); label 0 = REAL, label 1 = FAKE.
 // Preprocessing mirrors the custom FaceAPI demo (webcam.js): square face crop
 // around the detection box, resize onto a 128x128 canvas, RGB planes in 0..1
-// CHW, two crop scales averaged per frame. Area outside the camera frame is
+// CHW. Three crop scales [1.3, 1.7, 1.9] are combined with geometric mean so a
+// screen replay that looks real in a tight face crop (1.3) but fake when the
+// larger crop includes the screen/frame (1.7-1.9) is rejected, while real faces
+// score high across all scales. Area outside the camera frame is
 // edge-replicated (not black) because large black borders on close-up faces
 // make the model misclassify a real face as fake.
 
@@ -15,7 +18,7 @@ export const ANTISPOOF_MODEL_PATH = '/models/antispoof/AntiSpoofing_bin_1.5_128.
 export const ANTISPOOF_ORT_SCRIPT_PATH = '/ort/ort.min.js';
 export const ANTISPOOF_ORT_WASM_BASE = '/ort/';
 export const ANTISPOOF_INPUT_SIZE = 128;
-export const ANTISPOOF_CROP_SCALES = [1.3, 1.7];
+export const ANTISPOOF_CROP_SCALES = [1.3, 1.7, 1.9];
 export const ANTISPOOF_MIN_FACE_SIZE = 48;
 export const ANTISPOOF_LICENSE_STATUS = 'EXPERIMENTAL_INTERNAL_VALIDATION_ONLY';
 
@@ -93,6 +96,21 @@ export function chwFromRgba(data, width, height) {
     chw[2 * plane + i] = data[i * 4 + 2] / 255;
   }
   return chw;
+}
+
+/**
+ * Gabungkan probabilitas real dari beberapa skala crop dengan geometric mean.
+ * Satu skala yang meyakini fake (mis. crop lebih lebar yang melihat bingkai
+ * layar replay) menekan skor gabungan; wajah asli tinggi di semua skala.
+ */
+export function geometricMeanProbability(probabilities) {
+  const valid = (Array.isArray(probabilities) ? probabilities : [])
+    .map((p) => Number(p))
+    .filter((p) => Number.isFinite(p) && p >= 0 && p <= 1);
+  if (valid.length === 0) return null;
+  if (valid.some((p) => p <= 0)) return 0;
+  const logSum = valid.reduce((sum, p) => sum + Math.log(p), 0);
+  return Math.min(1, Math.max(0, Math.exp(logSum / valid.length)));
 }
 
 export function softmaxRealProbability(logits) {

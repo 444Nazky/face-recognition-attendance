@@ -43,13 +43,14 @@ export function boxAreaJump(previousArea, currentArea) {
 export const SCAN_MIN_MS = 3000;
 export const SCAN_MAX_MS = 4000;
 // Batas fase observasi PAD; sisanya untuk pencocokan identitas.
-export const PAD_MAX_OBSERVATION_MS = 2500;
-export const PAD_MIN_OBSERVATIONS = 3;
+export const PAD_MAX_OBSERVATION_MS = 2000;
 export const PAD_MIN_OBSERVATIONS_AT_TIMEOUT = 2;
-export const PAD_CONFIDENT_REAL = 0.7;
-export const PAD_CONFIDENT_SPOOF = 0.3;
+// Ambang keputusan akhir: real harus yakin tinggi (>=0.75), fake <=0.4.
+// Di antaranya inconclusive (tidak pernah mengizinkan absen).
+export const PAD_REAL_MEAN_MIN = 0.75;
+export const PAD_SPOOF_MEAN_MAX = 0.4;
+// Ambang pewarnaan box live per observasi (hijau >=0.5, merah <0.5).
 export const PAD_DECISION_THRESHOLD = 0.5;
-export const PAD_INCONCLUSIVE_BAND = 0.1;
 export const PAD_COLOR_REAL = '#00e676';
 export const PAD_COLOR_FAKE = '#ff1744';
 export const PAD_COLOR_NEUTRAL = '#ffb300';
@@ -135,16 +136,13 @@ export function recognizeStageProgress(sampleRatio, stableRatio) {
  * - decide: verdict 'real' | 'spoof'
  * - inconclusive: tidak ada keputusan yang dapat dipercaya -> tampilkan retry/error,
  *   JANGAN menganggap real atau spoof.
- * 2 detik adalah batas atas, bukan waktu tunggu wajib: keputusan dini hanya
- * diambil bila semua observasi sepakat dengan keyakinan tinggi.
+ * Keputusan selalu diambil setelah seluruh jendela observasi selesai (2 detik)
+ * memakai rata-rata semua observasi; tidak ada keputusan dini dari beberapa
+ * frame sesaat karena replay layar bisa sempat tampak real lalu fake.
  */
 export function padWindowDecision({ elapsedMs, observations = [], errors = 0, maxMs = PAD_MAX_OBSERVATION_MS }) {
   const valid = (Array.isArray(observations) ? observations : []).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1);
   const errorCount = Number.isFinite(Number(errors)) ? Math.max(0, Math.floor(Number(errors))) : 0;
-  if (valid.length >= PAD_MIN_OBSERVATIONS) {
-    if (valid.every((v) => v >= PAD_CONFIDENT_REAL)) return { action: 'decide', verdict: 'real', reason: 'confident_real' };
-    if (valid.every((v) => v <= PAD_CONFIDENT_SPOOF)) return { action: 'decide', verdict: 'spoof', reason: 'confident_spoof' };
-  }
   const elapsed = Number.isFinite(elapsedMs) ? elapsedMs : 0;
   if (elapsed < maxMs) return { action: 'collect', count: valid.length, errors: errorCount };
   if (valid.length < PAD_MIN_OBSERVATIONS_AT_TIMEOUT) {
@@ -156,8 +154,8 @@ export function padWindowDecision({ elapsedMs, observations = [], errors = 0, ma
     return { action: 'inconclusive', reason: 'insufficient_observations', count: valid.length };
   }
   const mean = valid.reduce((a, b) => a + b, 0) / valid.length;
-  if (mean >= PAD_DECISION_THRESHOLD + PAD_INCONCLUSIVE_BAND) return { action: 'decide', verdict: 'real', reason: 'mean_real', mean };
-  if (mean <= PAD_DECISION_THRESHOLD - PAD_INCONCLUSIVE_BAND) return { action: 'decide', verdict: 'spoof', reason: 'mean_spoof', mean };
+  if (mean >= PAD_REAL_MEAN_MIN) return { action: 'decide', verdict: 'real', reason: 'mean_real', mean };
+  if (mean <= PAD_SPOOF_MEAN_MAX) return { action: 'decide', verdict: 'spoof', reason: 'mean_spoof', mean };
   return { action: 'inconclusive', reason: 'ambiguous_pad_score', mean, count: valid.length };
 }
 

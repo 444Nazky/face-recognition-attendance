@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  ANTISPOOF_CROP_SCALES,
   ANTISPOOF_INPUT_SIZE,
   ANTISPOOF_LICENSE_STATUS,
   ANTISPOOF_MODEL_PATH,
@@ -10,6 +11,7 @@ import {
   createPadTensors,
   cropDrawOps,
   faceCropRect,
+  geometricMeanProbability,
   softmaxRealProbability,
 } from '../../src/lib/antiSpoof.js';
 
@@ -34,6 +36,17 @@ describe('custom FaceAPI PAD preprocessing and output interpretation', () => {
     expect(softmaxRealProbability([Infinity, 0])).toBeNull();
   });
 
+  it('combines crop scales with geometric mean so one fake scale wins', () => {
+    expect(ANTISPOOF_CROP_SCALES).toEqual([1.3, 1.7, 1.9]);
+    // Mirip replay layar dari data uji: skala rapat 0.95, skala lebar 0.20.
+    const replay = geometricMeanProbability([0.95, 0.95, 0.2]);
+    expect(replay).toBeLessThan(0.6);
+    const live = geometricMeanProbability([0.95, 0.92, 0.9]);
+    expect(live).toBeGreaterThan(0.9);
+    expect(geometricMeanProbability([0.99, 0, 0.99])).toBe(0);
+    expect(geometricMeanProbability([])).toBeNull();
+    expect(geometricMeanProbability([NaN, 2, 0.5])).toBeCloseTo(0.5, 6);
+  });
   it('builds the square crop geometry from upstream increased_crop()', () => {
     expect(faceCropRect({ x: 50, y: 40, width: 100, height: 80 }, 1.5)).toEqual({ x: 25, y: 5, size: 150 });
     expect(faceCropRect({ x: 100, y: 50, width: 40, height: 60 }, 1.3)).toEqual({

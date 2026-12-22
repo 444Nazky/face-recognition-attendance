@@ -89,18 +89,14 @@ describe('scan progress curve', () => {
 });
 
 describe('PAD observation window', () => {
-  it('never decides later than the observation upper bound', () => {
+  it('never decides before the full observation window closes', () => {
     expect(padWindowDecision({ elapsedMs: 0, observations: [] }).action).toBe('collect');
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS - 1, observations: [0.9, 0.9] }).action).toBe('collect');
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.9, 0.9, 0.8] }).action).toBe('decide');
+    expect(padWindowDecision({ elapsedMs: 100, observations: [0.95, 0.9, 0.85] })).toMatchObject({ action: 'collect' });
+    expect(padWindowDecision({ elapsedMs: 100, observations: [0.1, 0.2, 0.05] })).toMatchObject({ action: 'collect' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS - 1, observations: [0.9, 0.9, 0.9] }).action).toBe('collect');
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.9, 0.9, 0.8] })).toMatchObject({ action: 'decide', verdict: 'real' });
     // even if caller reports a later time, the decision is still bounded by aggregation rules
     expect(padWindowDecision({ elapsedMs: 9999, observations: [0.9, 0.9, 0.8] }).action).toBe('decide');
-  });
-
-  it('decides early only when enough observations agree confidently', () => {
-    expect(padWindowDecision({ elapsedMs: 100, observations: [0.95, 0.9, 0.85] })).toMatchObject({ action: 'decide', verdict: 'real' });
-    expect(padWindowDecision({ elapsedMs: 100, observations: [0.1, 0.2, 0.05] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
-    expect(padWindowDecision({ elapsedMs: 100, observations: [0.6, 0.55, 0.52] }).action).toBe('collect');
   });
 
   it('handles insufficient observations and inference errors safely', () => {
@@ -111,8 +107,12 @@ describe('PAD observation window', () => {
 
   it('does not force ambiguous scores into real or spoof', () => {
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.55, 0.5, 0.45] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.7, 0.72, 0.7] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.95, 0.2, 0.9] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.8, 0.75, 0.7] })).toMatchObject({ action: 'decide', verdict: 'real' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.25, 0.3] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
+    // mean 0.5 di antara ambang spoof (<=0.4) dan real (>=0.75)
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.6, 0.5, 0.4] })).toMatchObject({ action: 'inconclusive' });
   });
 });
 
