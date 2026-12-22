@@ -2858,7 +2858,7 @@ body:has(.m-shell) {
   stroke-width: 1.6;
 }
 .scan-progress-value {
-  transition: stroke-dashoffset 300ms ease-out, stroke 300ms ease-out;
+  transition: none;
 }
 @keyframes faceShake {
   0%,

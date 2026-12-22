@@ -103,6 +103,12 @@ export default function FaceScanOverlay({
   const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
   const [verifiedUser, setVerifiedUser] = useState(null);
+  // Ring digambar per langkah diskrit (bukan transisi CSS) agar tetap terlihat
+  // berputar meskipun animasi sistem perangkat dimatikan.
+  const [ringProgress, setRingProgress] = useState(0);
+  const ringTargetRef = useRef(0);
+  const ringDone = phase === 'success' || phase === 'error';
+  ringTargetRef.current = ringDone ? 100 : progress;
 
   const stageRef = useRef(null);
   const videoRef = useRef(null);
@@ -126,6 +132,17 @@ export default function FaceScanOverlay({
   usersRef.current = users;
   recordsRef.current = records;
   guardRef.current = guardReady;
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setRingProgress((prev) => {
+        const target = ringTargetRef.current;
+        if (prev === target) return prev;
+        return prev < target ? Math.min(target, prev + 1) : Math.max(target, prev - 1);
+      });
+    }, 16);
+    return () => clearInterval(id);
+  }, []);
 
   // Layar dibuat terang penuh selama halaman scan terbuka, lalu dikembalikan.
   // Latar putih berfungsi sebagai pemantul cahaya tambahan ke wajah.
@@ -207,6 +224,8 @@ export default function FaceScanOverlay({
       padSession.reset(gate.current());
       nextPadProbeAt = 0;
       clearFaceDeadline();
+      ringTargetRef.current = 0;
+      setRingProgress(0);
       setProgress(0);
       setHintText('');
       setToastInfo(null);
@@ -689,7 +708,6 @@ export default function FaceScanOverlay({
 
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : phase === 'scanning' ? 'scanning' : 'idle';
   const failed = phase === 'error';
-  const ringDone = phase === 'success' || failed;
   const ringColor = phase === 'success'
     ? '#10B981'
     : failed
@@ -735,8 +753,8 @@ export default function FaceScanOverlay({
               pathLength="100"
               strokeLinecap="round"
               stroke={ringColor}
-              strokeDasharray={ringDone ? 'none' : '100'}
-              strokeDashoffset={ringDone ? 0 : 100 - progress}
+              strokeDasharray="100"
+              strokeDashoffset={100 - ringProgress}
             />
           </svg>
           <div

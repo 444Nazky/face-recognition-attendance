@@ -1,19 +1,21 @@
 package com.karyamas.absensi.nativescan
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.view.View
-import android.view.animation.DecelerateInterpolator
 import kotlin.math.min
 
 /**
  * Ring progres 360° di sekeliling preview kamera.
- * Track abu-abu + arc biru (#2563EB) yang dianimasikan halus sesuai progress 0..100.
+ * Track abu-abu + arc biru (#2563EB). Progres digambar per langkah diskrit
+ * (Handler+invalidate), bukan ValueAnimator, agar tetap berjalan walau
+ * skala animasi sistem dimatikan.
  */
 class ScanOverlayView @JvmOverloads constructor(
     context: Context,
@@ -42,40 +44,44 @@ class ScanOverlayView @JvmOverloads constructor(
     }
 
     private val ringRect = RectF()
-    private val animatorInterpolator = DecelerateInterpolator()
+    private val handler = Handler(Looper.getMainLooper())
     private var displayedProgress = 0f
     private var targetProgress = 0f
-    private var animator: ValueAnimator? = null
+
+    private val stepRunnable = object : Runnable {
+        override fun run() {
+            if (displayedProgress == targetProgress) return
+            val delta = targetProgress - displayedProgress
+            displayedProgress += if (delta > 0f) min(STEP, delta) else maxOf(-STEP, delta)
+            invalidate()
+            if (displayedProgress != targetProgress) {
+                handler.postDelayed(this, STEP_INTERVAL_MS)
+            }
+        }
+    }
 
     fun setProgress(progress: Float) {
         val clamped = progress.coerceIn(0f, 100f)
         if (clamped == targetProgress) return
         targetProgress = clamped
-        animator?.cancel()
-        animator = null
-
-        if (!isAttachedToWindow) {
-            displayedProgress = clamped
+        handler.removeCallbacks(stepRunnable)
+        if (displayedProgress == targetProgress) {
             invalidate()
             return
         }
+        handler.post(stepRunnable)
+    }
 
-        animator = ValueAnimator.ofFloat(displayedProgress, clamped).apply {
-            duration = 220L
-            interpolator = animatorInterpolator
-            addUpdateListener { animation ->
-                displayedProgress = animation.animatedValue as Float
-                invalidate()
-            }
-            start()
-        }
+    fun setProgressColor(color: Int) {
+        if (arcPaint.color == color) return
+        arcPaint.color = color
+        invalidate()
     }
 
     fun getProgress(): Float = targetProgress
 
     override fun onDetachedFromWindow() {
-        animator?.cancel()
-        animator = null
+        handler.removeCallbacks(stepRunnable)
         super.onDetachedFromWindow()
     }
 
@@ -101,5 +107,10 @@ class ScanOverlayView @JvmOverloads constructor(
         ringRect.set(centerX - radius, centerY - radius, centerX + radius, centerY + radius)
         val sweepAngle = 360f * (displayedProgress / 100f)
         canvas.drawArc(ringRect, -90f, sweepAngle, false, arcPaint)
+    }
+
+    private companion object {
+        const val STEP = 1f
+        const val STEP_INTERVAL_MS = 16L
     }
 }
