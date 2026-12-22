@@ -3,10 +3,14 @@ import Icon from '../components/Icon.jsx';
 import { adminApi } from '../lib/ts/adminApi.ts';
 import { createBrowserFaceApiPipeline } from '../lib/ts/enrollmentPipeline.ts';
 import { nextPose, canApproveSession, ENROLLMENT_POSES } from '../lib/ts/enrollmentState.ts';
-import { openCamera, stopStream, cameraErrorMessage } from '../lib/face.js';
+import { averageDescriptors, openCamera, stopStream, cameraErrorMessage } from '../lib/face.js';
 
 const POSE_LABELS = { front: 'Depan (lurus ke kamera)', left: 'Kiri (toleh sedikit ke kiri)', right: 'Kanan (toleh sedikit ke kanan)' };
 const REQUIRED_STABLE = 2;
+// 150 sampel total dibagi rata ke 3 pose (50 per pose), lalu dirata-rata
+// menjadi satu descriptor per pose sebelum dikirim ke server.
+const SAMPLES_PER_POSE = 50;
+const TOTAL_ENROLL_SAMPLES = SAMPLES_PER_POSE * ENROLLMENT_POSES.length;
 
 export default function EnrollmentModal({ employee, notify, onClose, onDone }) {
   const [step, setStep] = useState('setup');
@@ -24,6 +28,7 @@ export default function EnrollmentModal({ employee, notify, onClose, onDone }) {
   const [rejectReason, setRejectReason] = useState('');
   const [result, setResult] = useState(null);
   const [pipelineModel, setPipelineModel] = useState(null);
+  const [sampleCount, setSampleCount] = useState(0);
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -32,6 +37,8 @@ export default function EnrollmentModal({ employee, notify, onClose, onDone }) {
   const stableRef = useRef(0);
   const sessionRef = useRef(null);
   const timerRef = useRef(null);
+  const poseSamplesRef = useRef([]);
+  const poseSamplesForRef = useRef(null);
 
   useEffect(() => {
     let alive = true;
@@ -86,18 +93,35 @@ export default function EnrollmentModal({ employee, notify, onClose, onDone }) {
           setLiveStatus(`Wajah terdeteksi. Tahan posisi (${stableRef.current}/${REQUIRED_STABLE})...`);
           return;
         }
+        if (poseSamplesForRef.current !== pose) {
+          poseSamplesForRef.current = pose;
+          poseSamplesRef.current = [];
+        }
+        poseSamplesRef.current.push(analysis.descriptor);
+        const poseCollected = poseSamplesRef.current.length;
+        const donePoses = (currentSession.captures || []).filter((c) => c.passed).length;
+        const totalCollected = Math.min(TOTAL_ENROLL_SAMPLES, donePoses * SAMPLES_PER_POSE + poseCollected);
+        setSampleCount(totalCollected);
+        if (poseCollected < SAMPLES_PER_POSE) {
+          setLiveStatus(`Merekam pose ${POSE_LABELS[pose]}: ${poseCollected}/${SAMPLES_PER_POSE} sampel (total ${totalCollected}/${TOTAL_ENROLL_SAMPLES})`);
+          return;
+        }
         stableRef.current = 0;
         setStableCount(0);
-        setLiveStatus(`Menyimpan template pose ${POSE_LABELS[pose]}...`);
+        const centroid = averageDescriptors(poseSamplesRef.current) || analysis.descriptor;
+        poseSamplesForRef.current = null;
+        poseSamplesRef.current = [];
+        setLiveStatus(`Menyimpan template pose ${POSE_LABELS[pose]} dari ${SAMPLES_PER_POSE} sampel...`);
         const res = await adminApi.submitEnrollmentCapture(currentSession.id, {
-          pose, qualityScore: analysis.qualityScore, passed: true, descriptor: analysis.descriptor,
+          pose, qualityScore: analysis.qualityScore, passed: true, descriptor: centroid,
         });
         if (cancelled) return;
         sessionRef.current = res.session;
         setSession(res.session);
         if (res.session.status === 'ready_for_review') {
           runRef.current = false;
-          setLiveStatus('Ketiga pose terekam. Menunggu review operator.');
+          setSampleCount(TOTAL_ENROLL_SAMPLES);
+          setLiveStatus(`Ketiga pose terekam dari ${TOTAL_ENROLL_SAMPLES} sampel. Menunggu review operator.`);
           setStep('review');
           return;
         }
@@ -107,7 +131,7 @@ export default function EnrollmentModal({ employee, notify, onClose, onDone }) {
         if (!cancelled) setLiveStatus(`Gagal memproses frame: ${err.message || err}`);
       } finally {
         busyRef.current = false;
-        if (runRef.current && !cancelled) timerRef.current = setTimeout(loop, 180);
+        if (runRef.current && !cancelled) timerRef.current = setTimeout(loop, 60);
       }
     };
 
@@ -142,6 +166,9 @@ export default function EnrollmentModal({ employee, notify, onClose, onDone }) {
     if (!consentVersion.trim()) { setError('Versi consent wajib diisi.'); return; }
     if (!config?.enabled) { setError('Enrollment dinonaktifkan oleh feature flag server.'); return; }
     setBusy(true); setError('');
+    setSampleCount(0);
+    poseSamplesRef.current = [];
+    poseSamplesForRef.current = null;
     try {
       const consent = await adminApi.grantConsent(employee.id, consentVersion.trim(), consentNotes.trim());
       const created = await adminApi.createEnrollmentSession({ employeeId: employee.id, consentRecordId: consent.consentRecord.id, modelId: config.model.id });
@@ -210,7 +237,7 @@ export default function EnrollmentModal({ employee, notify, onClose, onDone }) {
                     <div className="field-group"><label>Versi consent</label><div className="input"><input value={consentVersion} onChange={(e) => setConsentVersion(e.target.value)} placeholder="consent_v1" /></div></div>
                     <div className="field-group"><label>Catatan consent (opsional)</label><div className="input"><input value={consentNotes} onChange={(e) => setConsentNotes(e.target.value)} /></div></div>
                   </div>
-                  <p className="panel-sub">Alur: consent tercatat → kamera terbuka di dalam dashboard → pose depan, kiri, kanan direkam otomatis saat kualitas & pose lolos → operator review → approve/reject. Citra mentah tidak dikirim/disimpan; hanya descriptor dari model terkonfigurasi.</p>
+                  <p className="panel-sub">Alur: consent tercatat → kamera terbuka di dalam dashboard → {TOTAL_ENROLL_SAMPLES} sampel wajah ({SAMPLES_PER_POSE} per pose depan, kiri, kanan) direkam otomatis saat kualitas & pose lolos lalu dirata-rata per pose → operator review → approve/reject. Citra mentah tidak dikirim/disimpan; hanya descriptor dari model terkonfigurasi.</p>
                   {error && <p className="form-error">{error}</p>}
                   <div className="modal-actions">
                     <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Batal</button>
@@ -230,6 +257,7 @@ export default function EnrollmentModal({ employee, notify, onClose, onDone }) {
                 </div>
               </div>
               <p style={{ marginTop: 8 }}>{liveStatus} {stableCount > 0 ? `(${stableCount}/${REQUIRED_STABLE})` : ''}</p>
+              <p className="panel-sub">Sampel terkumpul: {sampleCount}/{TOTAL_ENROLL_SAMPLES} ({SAMPLES_PER_POSE} per pose).</p>
               <p className="panel-sub">Model aktif: {pipelineModel || config?.model.id} (eksperimental, belum tervalidasi produksi).</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 {ENROLLMENT_POSES.map((pose) => {
