@@ -1,9 +1,11 @@
 import * as faceapi from '@vladmandic/face-api';
 
-export const MATCH_SCORE_THRESHOLD = 98;
+// Skor = cosine similarity * 100. Ambang 95 masih menyisakan margin dari
+// kemiripan antar-template pengguna berbeda (maks ~94 pada data terdaftar)
+// tetapi tidak terlalu ketat untuk variasi pose/pencahayaan wajah asli.
+export const MATCH_SCORE_THRESHOLD = 95;
 export const GOOD_FRAMES_REQUIRED = 3;
-// Ambang kecocokan uji live pendaftaran wajah dibuat lebih ketat.
-export const ENROLL_MATCH_THRESHOLD = 98;
+export const ENROLL_MATCH_THRESHOLD = 95;
 // Pendaftaran wajah memakai perekaman beruntun (burst capture) frontal,
 // minimal 150 sampel gambar seperti panel Image Samples Teachable Machine.
 export const ENROLL_TARGET_SAMPLES = 150;

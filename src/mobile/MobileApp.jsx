@@ -508,14 +508,11 @@ export default function MobileApp() {
     applyTheme(theme);
   }, [theme]);
 
-  // Muat model pengenalan wajah + worker PAD di awal agar scan pertama cepat
-  // dan tidak menunggu kompilasi WASM saat kamera sudah terbuka.
+  // Muat model pengenalan wajah + worker PAD bersamaan di awal agar scan
+  // pertama cepat dan tidak menunggu kompilasi WASM saat kamera sudah terbuka.
   useEffect(() => {
     loadFaceModels().catch(() => {});
-    const timer = setTimeout(() => {
-      padProviderRef.current?.load?.().catch(() => {});
-    }, 250);
-    return () => clearTimeout(timer);
+    padProviderRef.current?.load?.().catch(() => {});
   }, []);
 
   function toggleTheme() {

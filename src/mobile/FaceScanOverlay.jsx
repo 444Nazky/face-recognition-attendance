@@ -373,9 +373,9 @@ export default function FaceScanOverlay({
         try {
           det = await withTimeout(
             detectFace(video, {
-              inputSize: 160,
-              // Fase PAD hanya butuh kotak wajah untuk crop anti-spoof; landmark
-              // dan descriptor baru dijalankan saat verifikasi identitas.
+              // PAD cukup deteksi kotak wajah pada resolusi ringan; verifikasi
+              // identitas memakai 256 agar landmark & descriptor akurat.
+              inputSize: recognizing ? 256 : 160,
               withLandmarks: recognizing,
               withDescriptor: recognizing,
             }),
