@@ -92,6 +92,7 @@ export default function FaceScanOverlay({
   geofence = null,
   guardReady = true,
   cooldownSec = SCAN_COOLDOWN_DEFAULT_SEC,
+  looping = true,
   padProvider = null,
   padMaxObservationMs = PAD_MAX_OBSERVATION_MS,
 }) {
@@ -237,7 +238,13 @@ export default function FaceScanOverlay({
 
     const scheduleReset = () => {
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-      resetTimerRef.current = setTimeout(resetToReady, feedbackMs);
+      resetTimerRef.current = setTimeout(() => {
+        if (looping) {
+          resetToReady();
+        } else {
+          onClose?.();
+        }
+      }, feedbackMs);
     };
 
     const triggerSuccess = (match, attemptId = gate.current()) => {

@@ -6,7 +6,9 @@ vi.mock('@capacitor/core', () => ({
 
 import {
   getScanCooldownSec,
+  getScanLooping,
   setScanCooldownSec,
+  setScanLooping,
 } from '../../src/lib/store.js';
 
 function installStorage() {
@@ -43,5 +45,17 @@ describe('mobile scan interval persistence', () => {
     expect(setScanCooldownSec(99)).toBe(10);
     expect(getScanCooldownSec()).toBe(10);
     expect(setScanCooldownSec(4.6)).toBe(5);
+  });
+
+  it('defaults looping mode to active and persists toggles', () => {
+    expect(getScanLooping()).toBe(true);
+    expect(setScanLooping(false)).toBe(false);
+    expect(localStorage.getItem('absensi.scanLooping')).toBe('false');
+    expect(getScanLooping()).toBe(false);
+    expect(setScanLooping(true)).toBe(true);
+    expect(localStorage.getItem('absensi.scanLooping')).toBe('true');
+    expect(getScanLooping()).toBe(true);
+    localStorage.setItem('absensi.scanLooping', 'not-json');
+    expect(getScanLooping()).toBe(true);
   });
 });

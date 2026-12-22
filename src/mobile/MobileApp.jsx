@@ -13,7 +13,9 @@ import {
   getServerName,
   getSyncData,
   getScanCooldownSec,
+  getScanLooping,
   setScanCooldownSec,
+  setScanLooping,
   normalizeEndpoint,
   saveAttendance,
   setEndpoint as persistEndpoint,
@@ -232,7 +234,7 @@ function SyncCard({ kind, title, card }) {
 }
 
 /* ---------------- Pengaturan / Server ---------------- */
-function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, onSync, onUpdate, scanCooldownSec, onScanCooldownChange }) {
+function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, onSync, onUpdate, scanCooldownSec, onScanCooldownChange, scanLooping, onScanLoopingChange }) {
   const [name, setName] = useState(serverName);
   const [url, setUrl] = useState(endpoint);
   const [editing, setEditing] = useState(false);
@@ -340,6 +342,31 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
         </div>
 
         {draftNote && <p className="draft-note">{draftNote}</p>}
+      </div>
+
+      <div className="card server-card" style={{ marginTop: 12 }}>
+        <div className="server-card-head">
+          <div>
+            <h2 className="h2">Mode Looping</h2>
+            <p className="sub">Kamera tetap terbuka untuk orang berikutnya setelah satu hasil scan.</p>
+          </div>
+        </div>
+        <div className="m-switch-row">
+          <div>
+            <strong>Mode Looping</strong>
+            <span>{scanLooping ? 'Aktif' : 'Nonaktif'}</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={scanLooping}
+            aria-label="Mode looping"
+            className={`m-switch${scanLooping ? ' on' : ''}`}
+            onClick={() => onScanLoopingChange(!scanLooping)}
+          >
+            <i />
+          </button>
+        </div>
       </div>
 
       <div className="card server-card" style={{ marginTop: 12 }}>
@@ -551,6 +578,7 @@ export default function MobileApp() {
   const [scanMode, setScanMode] = useState('in');
   const [scanGuardReady, setScanGuardReady] = useState(true);
   const [scanCooldownSec, setScanCooldownSecState] = useState(getScanCooldownSec);
+  const [scanLooping, setScanLoopingState] = useState(getScanLooping);
   const [nativeScan, setNativeScan] = useState(null);
   const [geofence, setGeofence] = useState(null);
   const [toast, setToast] = useState(null);
@@ -1009,6 +1037,7 @@ export default function MobileApp() {
         geofence={geofence}
         guardReady={scanGuardReady}
         cooldownSec={scanCooldownSec}
+        looping={scanLooping}
         padProvider={padProviderRef.current}
       />
     );
@@ -1048,6 +1077,8 @@ export default function MobileApp() {
             onUpdate={handleUpdate}
             scanCooldownSec={scanCooldownSec}
             onScanCooldownChange={(value) => setScanCooldownSecState(setScanCooldownSec(value))}
+            scanLooping={scanLooping}
+            onScanLoopingChange={(value) => setScanLoopingState(setScanLooping(value))}
           />
         )}
 

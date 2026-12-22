@@ -7,6 +7,7 @@ const KEYS = {
   sync: 'absensi.sync',
   attendance: 'absensi.attendance',
   scanCooldown: 'absensi.scanCooldownSec',
+  scanLooping: 'absensi.scanLooping',
 };
 
 const DEFAULT_SERVER_NAME = 'Intranet Kantor (LAN)';
@@ -92,6 +93,17 @@ export function setScanCooldownSec(value) {
   const n = normalizeCooldownSec(value);
   write(KEYS.scanCooldown, n);
   return n;
+}
+
+export function getScanLooping() {
+  const stored = read(KEYS.scanLooping, true);
+  return stored !== false;
+}
+
+export function setScanLooping(value) {
+  const enabled = Boolean(value);
+  write(KEYS.scanLooping, enabled);
+  return enabled;
 }
 
 export function getAttendance() {
