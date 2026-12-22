@@ -367,7 +367,7 @@ export default function FaceScanOverlay({
         try {
           det = await withTimeout(
             detectFace(video, {
-              inputSize: 256,
+              inputSize: 160,
               // During PAD observation only detection + landmarks run; the
               // recognition descriptor network runs after PAD decides real.
               withDescriptor: !padActive || stage === 'recognize',

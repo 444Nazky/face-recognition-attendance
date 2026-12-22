@@ -45,9 +45,9 @@ export const SCAN_MAX_MS = 4000;
 // Batas fase observasi PAD; sisanya untuk pencocokan identitas.
 export const PAD_MAX_OBSERVATION_MS = 2000;
 export const PAD_MIN_OBSERVATIONS_AT_TIMEOUT = 2;
-// Ambang keputusan akhir: real harus yakin tinggi (>=0.75), fake <=0.4.
+// Ambang keputusan akhir: real harus yakin tinggi (>=0.70), fake <=0.4.
 // Di antaranya inconclusive (tidak pernah mengizinkan absen).
-export const PAD_REAL_MEAN_MIN = 0.75;
+export const PAD_REAL_MEAN_MIN = 0.7;
 export const PAD_SPOOF_MEAN_MAX = 0.4;
 // Ambang pewarnaan box live per observasi (hijau >=0.5, merah <0.5).
 export const PAD_DECISION_THRESHOLD = 0.5;
@@ -136,9 +136,10 @@ export function recognizeStageProgress(sampleRatio, stableRatio) {
  * - decide: verdict 'real' | 'spoof'
  * - inconclusive: tidak ada keputusan yang dapat dipercaya -> tampilkan retry/error,
  *   JANGAN menganggap real atau spoof.
- * Keputusan selalu diambil setelah seluruh jendela observasi selesai (2 detik)
- * memakai rata-rata semua observasi; tidak ada keputusan dini dari beberapa
- * frame sesaat karena replay layar bisa sempat tampak real lalu fake.
+ * Keputusan selalu diambil setelah seluruh jendela observasi selesai (2 detik).
+ * Untuk verdict real, satu observasi terendah dibuang bila ada >=3 observasi agar
+ * kedipan/gerakan sesaat tidak menggagalkan wajah asli; verdict spoof tetap memakai
+ * rata-rata semua observasi.
  */
 export function padWindowDecision({ elapsedMs, observations = [], errors = 0, maxMs = PAD_MAX_OBSERVATION_MS }) {
   const valid = (Array.isArray(observations) ? observations : []).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1);
@@ -153,8 +154,11 @@ export function padWindowDecision({ elapsedMs, observations = [], errors = 0, ma
     }
     return { action: 'inconclusive', reason: 'insufficient_observations', count: valid.length };
   }
-  const mean = valid.reduce((a, b) => a + b, 0) / valid.length;
-  if (mean >= PAD_REAL_MEAN_MIN) return { action: 'decide', verdict: 'real', reason: 'mean_real', mean };
+  const sorted = [...valid].sort((a, b) => a - b);
+  const mean = sorted.reduce((a, b) => a + b, 0) / sorted.length;
+  const realSamples = sorted.length >= 3 ? sorted.slice(1) : sorted;
+  const realMean = realSamples.reduce((a, b) => a + b, 0) / realSamples.length;
+  if (realMean >= PAD_REAL_MEAN_MIN) return { action: 'decide', verdict: 'real', reason: 'mean_real', mean: realMean };
   if (mean <= PAD_SPOOF_MEAN_MAX) return { action: 'decide', verdict: 'spoof', reason: 'mean_spoof', mean };
   return { action: 'inconclusive', reason: 'ambiguous_pad_score', mean, count: valid.length };
 }
