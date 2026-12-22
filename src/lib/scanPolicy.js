@@ -99,6 +99,31 @@ export const SCAN_PROGRESS_PAD_END = 55;
 export const SCAN_PROGRESS_RECOGNIZE_START = 60;
 export const SCAN_PROGRESS_RECOGNIZE_MAX = 99;
 
+// Posisi wajah harus berada penuh di dalam bingkai lingkaran scan sebelum
+// animasi loading 360° dan proses verifikasi dimulai/dilanjutkan.
+export const SCAN_FRAME_FACE_RADIUS_RATIO = 0.46;
+export function isFaceFullyInsideScanFrame(box, frameWidth, frameHeight) {
+  if (!box) return false;
+  const width = Number(frameWidth);
+  const height = Number(frameHeight);
+  const x = Number(box.x);
+  const y = Number(box.y);
+  const w = Number(box.width);
+  const h = Number(box.height);
+  if (![width, height, x, y, w, h].every((value) => Number.isFinite(value))) return false;
+  if (width <= 0 || height <= 0 || w <= 0 || h <= 0) return false;
+  const cx = width / 2;
+  const cy = height / 2;
+  const radius = Math.min(width, height) * SCAN_FRAME_FACE_RADIUS_RATIO;
+  const corners = [
+    [x, y],
+    [x + w, y],
+    [x, y + h],
+    [x + w, y + h],
+  ];
+  return corners.every(([px, py]) => Math.hypot(px - cx, py - cy) <= radius);
+}
+
 /** Ease-out kubik: cepat di awal, halus dan lambat di akhir (0..1). */
 export function scanProgressEase(t) {
   const clamped = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));

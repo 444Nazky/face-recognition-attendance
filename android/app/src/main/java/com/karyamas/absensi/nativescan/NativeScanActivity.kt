@@ -610,6 +610,14 @@ class NativeScanActivity : AppCompatActivity() {
         }
         lastFaceSeenAtMs = frameTs
 
+        // Wajah harus sepenuhnya berada di dalam bingkai lingkaran scan
+        // sebelum loading 360° dimulai/dilanjutkan.
+        if (!isFaceFullyInsideFrame(face, width, height)) {
+            resetPadSession()
+            postStatus(STATUS_POSITION, 0f, TONE_NORMAL)
+            return
+        }
+
         if (!isFaceQualityAcceptable(rgba, width, height, face)) {
             postStatus(STATUS_POSITION, 0f, TONE_NORMAL)
             return
@@ -723,6 +731,27 @@ class NativeScanActivity : AppCompatActivity() {
             )
 
             PadVerdict.COLLECT -> postStatus(STATUS_SCANNING, 99f, TONE_SCANNING)
+        }
+    }
+
+    private fun isFaceFullyInsideFrame(face: FaceBox, width: Int, height: Int): Boolean {
+        if (width <= 0 || height <= 0 || face.width <= 0 || face.height <= 0) return false
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = min(width, height) * 0.46f
+        val radiusSq = radius * radius
+        val right = face.x + face.width
+        val bottom = face.y + face.height
+        val corners = arrayOf(
+            face.x.toFloat() to face.y.toFloat(),
+            right.toFloat() to face.y.toFloat(),
+            face.x.toFloat() to bottom.toFloat(),
+            right.toFloat() to bottom.toFloat(),
+        )
+        return corners.all { (px, py) ->
+            val dx = px - cx
+            val dy = py - cy
+            dx * dx + dy * dy <= radiusSq
         }
     }
 

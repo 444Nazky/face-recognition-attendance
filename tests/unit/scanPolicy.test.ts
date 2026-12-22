@@ -24,6 +24,7 @@ import {
   presentationVerdict,
   recognizeStageProgress,
   scanProgressEase,
+  isFaceFullyInsideScanFrame,
 } from '../../src/lib/scanPolicy.js';
 
 describe('scan policy', () => {
@@ -185,6 +186,14 @@ describe('notification separation and anti-spam', () => {
 });
 
 describe('attempt gating', () => {
+  it('only accepts a face fully inside the circular scan frame', () => {
+    expect(isFaceFullyInsideScanFrame({ x: 170, y: 220, width: 140, height: 200 }, 480, 640)).toBe(true);
+    expect(isFaceFullyInsideScanFrame({ x: 0, y: 200, width: 140, height: 200 }, 480, 640)).toBe(false);
+    expect(isFaceFullyInsideScanFrame({ x: 40, y: 120, width: 400, height: 400 }, 480, 640)).toBe(false);
+    expect(isFaceFullyInsideScanFrame(null, 480, 640)).toBe(false);
+    expect(isFaceFullyInsideScanFrame({ x: 0, y: 0, width: 0, height: 0 }, 480, 640)).toBe(false);
+  });
+
   it('ignores results from previous attempts', () => {
     const a = nextAttemptId(0);
     const b = nextAttemptId(a);

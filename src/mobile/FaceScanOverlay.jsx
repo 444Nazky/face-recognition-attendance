@@ -30,6 +30,7 @@ import {
   normalizeCooldownSec,
   notificationFor,
   padStageProgress,
+  isFaceFullyInsideScanFrame,
   recognizeStageProgress,
   scanMaxElapsed,
   scanMinElapsed,
@@ -423,11 +424,14 @@ export default function FaceScanOverlay({
           // mengembalikan FaceDetection mentah dengan .box di level atas;
           // fase verifikasi memakai hasil ber-landmark dengan .detection.box.
           const box = det.detection?.box || det.box;
+          // Tunggu wajah masuk penuh ke bingkai lingkaran sebelum memulai
+          // atau melanjutkan animasi loading dan verifikasi.
+          const insideFrame = isFaceFullyInsideScanFrame(box, video.videoWidth, video.videoHeight);
           const quality = checkFrameQuality(video, box);
           // Fase PAD tidak menjalankan landmark; pemeriksaan pose dilakukan
           // saat fase verifikasi identitas yang memakai landmark.
           const pose = recognizing ? checkScanPose(det) : { ok: true, yaw: 0, guide: '' };
-          if (!quality.ok || !pose.ok) {
+          if (!insideFrame || !quality.ok || !pose.ok) {
             pendingDecision = null;
             if (scanStage === 'pad') {
               padSession.reset(attemptId);
@@ -437,7 +441,13 @@ export default function FaceScanOverlay({
             stableRef.current = 0;
             badRef.current = 0;
             scanStartRef.current = 0;
-            setHintText(!quality.ok ? quality.reason : pose.guide);
+            setHintText(
+              !insideFrame
+                ? 'Posisikan wajah penuh di dalam bingkai'
+                : !quality.ok
+                  ? quality.reason
+                  : pose.guide,
+            );
             setProgress(0);
             setPhase('ready');
             return;
