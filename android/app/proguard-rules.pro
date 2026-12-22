@@ -19,3 +19,12 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Native scanner (JNI bindings and Capacitor plugin)
+-keep class com.karyamas.absensi.nativescan.** { *; }
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
+# Capacitor plugins discovered via reflection
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
