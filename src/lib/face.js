@@ -39,11 +39,13 @@ export async function detectFace(videoOrCanvas, opts = {}) {
         scoreThreshold: opts.scoreThreshold || 0.5,
       })
     : detectorOptions();
-  const landmarksTask = faceapi
-    .detectSingleFace(videoOrCanvas, options)
-    .withFaceLandmarks();
-  // During PAD observation only detection + landmarks are needed. Skipping the
-  // recognition network there avoids running recognition concurrently with PAD.
+  const baseTask = faceapi.detectSingleFace(videoOrCanvas, options);
+  // During PAD observation only the face box is needed for the anti-spoof
+  // crop; skipping landmarks/recognition keeps the scan light and fast.
+  if (opts.withLandmarks === false) return baseTask;
+  const landmarksTask = baseTask.withFaceLandmarks();
+  // During PAD observation landmarks are needed for pose, but the recognition
+  // network runs after PAD decides real.
   if (opts.withDescriptor === false) return landmarksTask;
   return landmarksTask.withFaceDescriptor();
 }

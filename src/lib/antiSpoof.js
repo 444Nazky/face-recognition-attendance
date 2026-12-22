@@ -126,13 +126,19 @@ export function softmaxRealProbability(logits) {
   return Math.min(1, Math.max(0, eReal / sum));
 }
 
+let padCropCanvas = null;
+let padResizeCanvas = null;
+
 function renderFaceCropTensor(video, box, inc, size = ANTISPOOF_INPUT_SIZE) {
   if (typeof document === 'undefined') throw new Error('canvas_unavailable');
   if (!video) throw new Error('video_unavailable');
   const rect = faceCropRect(box, inc);
-  const crop = document.createElement('canvas');
-  crop.width = rect.size;
-  crop.height = rect.size;
+  if (!padCropCanvas) padCropCanvas = document.createElement('canvas');
+  const crop = padCropCanvas;
+  if (crop.width !== rect.size || crop.height !== rect.size) {
+    crop.width = rect.size;
+    crop.height = rect.size;
+  }
   const cropCtx = crop.getContext('2d', { willReadFrequently: true });
   if (!cropCtx) throw new Error('canvas_2d_unavailable');
   const vw = Number(video.videoWidth);
@@ -144,13 +150,14 @@ function renderFaceCropTensor(video, box, inc, size = ANTISPOOF_INPUT_SIZE) {
     cropCtx.drawImage(video, op.sx, op.sy, op.sw, op.sh, op.dx, op.dy, op.dw, op.dh);
   }
 
-  const tmp = document.createElement('canvas');
-  tmp.width = size;
-  tmp.height = size;
+  if (!padResizeCanvas) padResizeCanvas = document.createElement('canvas');
+  const tmp = padResizeCanvas;
+  if (tmp.width !== size || tmp.height !== size) {
+    tmp.width = size;
+    tmp.height = size;
+  }
   const tmpCtx = tmp.getContext('2d', { willReadFrequently: true });
   if (!tmpCtx) throw new Error('canvas_2d_unavailable');
-  tmpCtx.fillStyle = 'black';
-  tmpCtx.fillRect(0, 0, size, size);
   const ratio = size / Math.max(crop.width, crop.height);
   const w = Math.max(1, Math.round(crop.width * ratio));
   const h = Math.max(1, Math.round(crop.height * ratio));

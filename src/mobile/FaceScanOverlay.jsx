@@ -360,17 +360,24 @@ export default function FaceScanOverlay({
         timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
       }
+      // Jangan menjalankan deteksi wajah baru saat worker PAD masih menghitung
+      // inferensi sebelumnya; ini mencegah scan tersendat di HP lambat.
+      if (scanStage === 'pad' && padProvider.isBusy?.()) {
+        timerRef.current = setTimeout(tick, 60);
+        return;
+      }
       busyRef.current = true;
       try {
-        const stage = scanStage;
+        const recognizing = !padActive || scanStage === 'recognize';
         let det;
         try {
           det = await withTimeout(
             detectFace(video, {
               inputSize: 160,
-              // During PAD observation only detection + landmarks run; the
-              // recognition descriptor network runs after PAD decides real.
-              withDescriptor: !padActive || stage === 'recognize',
+              // Fase PAD hanya butuh kotak wajah untuk crop anti-spoof; landmark
+              // dan descriptor baru dijalankan saat verifikasi identitas.
+              withLandmarks: recognizing,
+              withDescriptor: recognizing,
             }),
             SCAN_DETECT_TIMEOUT_MS,
             'SCAN_INFERENCE_TIMEOUT',
@@ -395,7 +402,9 @@ export default function FaceScanOverlay({
           scheduleUnknownDeadline(attemptId);
           const box = det.detection?.box;
           const quality = checkFrameQuality(video, box);
-          const pose = checkScanPose(det);
+          // Fase PAD tidak menjalankan landmark; pemeriksaan pose dilakukan
+          // saat fase verifikasi identitas yang memakai landmark.
+          const pose = recognizing ? checkScanPose(det) : { ok: true, yaw: 0, guide: '' };
           if (!quality.ok || !pose.ok) {
             pendingDecision = null;
             if (scanStage === 'pad') {
@@ -628,6 +637,7 @@ export default function FaceScanOverlay({
           detachTrack = () => track.removeEventListener?.('ended', handleTrackEnded);
         }
         setCameraOn(true);
+        setHintText('Menyiapkan pemindai...');
         setPhase('ready');
         await modelsPromise;
         if (padEnabled && typeof padProvider.load === 'function') {
@@ -664,9 +674,9 @@ export default function FaceScanOverlay({
       if (timerRef.current) clearTimeout(timerRef.current);
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
       if (unknownTimerRef.current) clearTimeout(unknownTimerRef.current);
-      // Selalu tutup worker PAD saat scan ditutup agar scan berikutnya memuat
-      // sesi bersih (tidak mewarisi load/inferensi yang gagal atau menggantung).
-      if (padEnabled) {
+      // Biarkan worker PAD yang sudah termuat tetap hidup agar scan berikutnya
+      // cepat; hanya batalkan paksa bila masih ada inferensi berjalan.
+      if (padEnabled && padProvider.isBusy?.()) {
         try { padProvider.reset?.(); } catch { /* ignore */ }
       }
       releaseStream();

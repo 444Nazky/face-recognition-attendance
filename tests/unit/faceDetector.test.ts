@@ -15,7 +15,10 @@ vi.mock('@vladmandic/face-api', () => {
     withFaceDescriptor,
     then: (resolve: any, reject: any) => Promise.resolve(landmarksResult).then(resolve, reject),
   }));
-  detectSingleFace.mockImplementation(() => ({ withFaceLandmarks }));
+  detectSingleFace.mockImplementation(() => ({
+    withFaceLandmarks,
+    then: (resolve: any, reject: any) => Promise.resolve({ detection, score: 0.91 }).then(resolve, reject),
+  }));
   class TinyFaceDetectorOptions {
     constructor(opts: Record<string, unknown>) {
       options.push(opts);
@@ -67,5 +70,14 @@ describe('custom FaceAPI detector wrapper integration', () => {
     expect(mock.withFaceDescriptor).not.toHaveBeenCalled();
     expect(result.landmarks).toBeDefined();
     expect(result.descriptor).toBeUndefined();
+  });
+
+  it('runs detection only (no landmarks/descriptor) during PAD for speed', async () => {
+    const video = {} as HTMLVideoElement;
+    const result = await detectFace(video, { inputSize: 160, withLandmarks: false, withDescriptor: false });
+    expect(mock.options.at(-1)).toEqual({ inputSize: 160, scoreThreshold: 0.5 });
+    expect(mock.withFaceLandmarks).not.toHaveBeenCalled();
+    expect(mock.withFaceDescriptor).not.toHaveBeenCalled();
+    expect(result.detection.box.width).toBe(80);
   });
 });
