@@ -11,6 +11,7 @@ services:
       PORT: 8081
       HTTPS_PORT: 8443
       HOST: 0.0.0.0
+      BIOMETRIC_ENROLLMENT_ENABLED: "true"
     volumes:
       - ./data:/app/data
       - ./release:/app/release:ro

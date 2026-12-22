@@ -171,6 +171,11 @@ test('employee lifecycle + consent + supervised enrollment + template versioning
   const empAfter = await (await fetch(`${base}/api/admin/employees/${employee.id}`, { headers: { cookie: operatorSession.cookie } })).json();
   assert.equal(empAfter.employee.enrollmentStatus, 'approved');
   assert.equal(empAfter.employee.currentTemplateVersion, 1);
+  const syncAfterApprove = await (await fetch(`${base}/api/sync`)).json();
+  const syncedEmployee = syncAfterApprove.users.find((u) => u.name === 'Budi Test');
+  assert.equal(syncedEmployee.faceDescriptors.length, 3);
+  assert.ok(syncedEmployee.faceDescriptors.every((d) => Array.isArray(d) && d.length === 128));
+  assert.deepEqual(syncedEmployee.faceDescriptors[0], makeDescriptor(1));
 
   // ensure raw image was never stored and descriptors not exposed by template list
   const captures = db.prepare('SELECT descriptor FROM enrollment_captures WHERE session_id = ?').all(sid);
@@ -272,6 +277,19 @@ test('device registration, approval, signed config/package, revocation and repla
   const afterRev = await (await signedDeviceRequest(deviceId, privateKey, 'GET', '/api/device/config')).fetch();
   assert.equal(afterRev.status, 403);
   assert.equal((await afterRev.json()).error, 'device_revoked');
+});
+
+test('template revoke clears face descriptors from mobile sync', async () => {
+  const superS = await login('super@test.local', 'SuperPass123!');
+  const templates = await (await fetch(`${base}/api/admin/employees/${employee.id}/templates`, { headers: { cookie: superS.cookie } })).json();
+  const approved = templates.templates.find((t) => t.status === 'approved');
+  assert.ok(approved);
+  const rv = await fetch(`${base}/api/admin/templates/${approved.id}/revoke`, {
+    method: 'POST', headers: authHeaders(superS, { 'content-type': 'application/json' }), body: JSON.stringify({ reason: 'test revoke template' }),
+  });
+  assert.equal(rv.status, 200);
+  const syncAfterRevoke = await (await fetch(`${base}/api/sync`)).json();
+  assert.equal(syncAfterRevoke.users.find((u) => u.name === 'Budi Test').faceDescriptors.length, 0);
 });
 
 test('signed request replay nonce and tampered signature rejected', async () => {
