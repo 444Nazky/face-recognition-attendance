@@ -39,10 +39,13 @@ export async function detectFace(videoOrCanvas, opts = {}) {
         scoreThreshold: opts.scoreThreshold || 0.5,
       })
     : detectorOptions();
-  return faceapi
+  const landmarksTask = faceapi
     .detectSingleFace(videoOrCanvas, options)
-    .withFaceLandmarks()
-    .withFaceDescriptor();
+    .withFaceLandmarks();
+  // During PAD observation only detection + landmarks are needed. Skipping the
+  // recognition network there avoids running recognition concurrently with PAD.
+  if (opts.withDescriptor === false) return landmarksTask;
+  return landmarksTask.withFaceDescriptor();
 }
 
 export function euclideanDistance(a, b) {

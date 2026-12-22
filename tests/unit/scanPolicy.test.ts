@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PAD_MAX_OBSERVATION_MS,
+  PRESENTATION_ANALYSIS_MS,
+  SCAN_MAX_MS,
+  SCAN_MIN_MS,
+  scanMaxElapsed,
+  scanMinElapsed,
+  scanTimeProgress,
+  SPOOF_NOTIFICATION_TEXT,
+  boxAreaJump,
+  isLateResult,
+  nextAttemptId,
+  nextNotificationState,
+  normalizeCooldownSec,
+  notificationFor,
+  padStageProgress,
+  padWindowDecision,
+  presentationVerdict,
+  recognizeStageProgress,
+  scanProgressEase,
+} from '../../src/lib/scanPolicy.js';
+
+describe('scan policy', () => {
+  it('clamps cooldown to 1-10 seconds with default 3', () => {
+    expect(normalizeCooldownSec(1)).toBe(1);
+    expect(normalizeCooldownSec(10)).toBe(10);
+    expect(normalizeCooldownSec(0)).toBe(1);
+    expect(normalizeCooldownSec(99)).toBe(10);
+    expect(normalizeCooldownSec(4.6)).toBe(5);
+    expect(normalizeCooldownSec('abc')).toBe(3);
+    expect(normalizeCooldownSec(undefined)).toBe(3);
+  });
+
+  it('keeps matching disabled for the first 2 seconds of presentation analysis', () => {
+    expect(presentationVerdict({ analysisElapsedMs: 0 })).toBe('analyzing');
+    expect(presentationVerdict({ analysisElapsedMs: PRESENTATION_ANALYSIS_MS - 1 })).toBe('analyzing');
+  });
+
+  it('flags repeated descriptor or box jumps after the analysis window', () => {
+    expect(presentationVerdict({ analysisElapsedMs: 2000, descriptorJumps: 2, boxJumps: 2 })).toBe('ready');
+    expect(presentationVerdict({ analysisElapsedMs: 2000, descriptorJumps: 3 })).toBe('suspicious');
+    expect(presentationVerdict({ analysisElapsedMs: 2000, boxJumps: 3 })).toBe('suspicious');
+  });
+
+  it('detects abrupt face box area changes only', () => {
+    expect(boxAreaJump(100, 150)).toBe(false);
+    expect(boxAreaJump(100, 200)).toBe(true);
+    expect(boxAreaJump(100, 50)).toBe(true);
+    expect(boxAreaJump(0, 50)).toBe(false);
+    expect(boxAreaJump(NaN, 50)).toBe(false);
+  });
+});
+
+describe('scan progress curve', () => {
+  it('eases out: fast right after detection, slow at the tail', () => {
+    expect(scanProgressEase(0)).toBe(0);
+    expect(scanProgressEase(1)).toBe(1);
+    expect(scanProgressEase(0.25)).toBeGreaterThan(0.25);
+    expect(scanProgressEase(0.5)).toBeGreaterThan(0.5);
+    const firstQuarter = scanProgressEase(0.25) - scanProgressEase(0);
+    const lastQuarter = scanProgressEase(1) - scanProgressEase(0.75);
+    expect(firstQuarter).toBeGreaterThan(lastQuarter);
+    expect(scanProgressEase(Number.NaN)).toBe(0);
+    expect(scanProgressEase(2)).toBe(1);
+    expect(scanProgressEase(-1)).toBe(0);
+  });
+
+  it('keeps PAD progress within its band and advances fastest at the start', () => {
+    expect(padStageProgress(0)).toBe(8);
+    expect(padStageProgress(2000)).toBe(55);
+    expect(padStageProgress(1000)).toBeGreaterThan((8 + 55) / 2);
+    expect(padStageProgress(9999)).toBe(55);
+    expect(padStageProgress(Number.NaN)).toBe(8);
+  });
+
+  it('recognizes progress only climbs from 60 toward 99', () => {
+    expect(recognizeStageProgress(0, 0)).toBe(60);
+    expect(recognizeStageProgress(1, 1)).toBe(99);
+    expect(recognizeStageProgress(0.5, 0.5)).toBeGreaterThan(60);
+    expect(recognizeStageProgress(Number.NaN, Number.NaN)).toBe(60);
+    expect(recognizeStageProgress(2, 2)).toBe(99);
+  });
+});
+
+describe('PAD observation window', () => {
+  it('never decides later than the observation upper bound', () => {
+    expect(padWindowDecision({ elapsedMs: 0, observations: [] }).action).toBe('collect');
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS - 1, observations: [0.9, 0.9] }).action).toBe('collect');
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.9, 0.9, 0.8] }).action).toBe('decide');
+    // even if caller reports a later time, the decision is still bounded by aggregation rules
+    expect(padWindowDecision({ elapsedMs: 9999, observations: [0.9, 0.9, 0.8] }).action).toBe('decide');
+  });
+
+  it('decides early only when enough observations agree confidently', () => {
+    expect(padWindowDecision({ elapsedMs: 100, observations: [0.95, 0.9, 0.85] })).toMatchObject({ action: 'decide', verdict: 'real' });
+    expect(padWindowDecision({ elapsedMs: 100, observations: [0.1, 0.2, 0.05] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
+    expect(padWindowDecision({ elapsedMs: 100, observations: [0.6, 0.55, 0.52] }).action).toBe('collect');
+  });
+
+  it('handles insufficient observations and inference errors safely', () => {
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [] })).toMatchObject({ action: 'inconclusive', reason: 'insufficient_observations' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.9] })).toMatchObject({ action: 'inconclusive', reason: 'insufficient_observations' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [NaN, 0.9] }).action).toBe('inconclusive');
+  });
+
+  it('does not force ambiguous scores into real or spoof', () => {
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.55, 0.5, 0.45] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.8, 0.75, 0.7] })).toMatchObject({ action: 'decide', verdict: 'real' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.25, 0.3] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
+  });
+});
+
+describe('jendela scan 3-4 detik', () => {
+  it('mengunci hasil minimal 3 detik dan maksimal 4 detik', () => {
+    expect(SCAN_MIN_MS).toBe(3000);
+    expect(SCAN_MAX_MS).toBe(4000);
+    expect(scanMinElapsed(2999)).toBe(false);
+    expect(scanMinElapsed(3000)).toBe(true);
+    expect(scanMaxElapsed(3999)).toBe(false);
+    expect(scanMaxElapsed(4000)).toBe(true);
+  });
+  it('progres ring penuh di 3 detik dan tidak lebih dari 99 sebelum sukses', () => {
+    expect(scanTimeProgress(0)).toBe(0);
+    expect(scanTimeProgress(1500)).toBe(50);
+    expect(scanTimeProgress(3000)).toBe(99);
+    expect(scanTimeProgress(9000)).toBe(99);
+  });
+});
+
+describe('notification separation and anti-spam', () => {
+  it('uses the exact spoof text only for spoof classification', () => {
+    expect(notificationFor('spoof').title).toBe(SPOOF_NOTIFICATION_TEXT);
+    expect(SPOOF_NOTIFICATION_TEXT).toBe('absen jgn pake foto woi');
+    expect(notificationFor('unknown').title).not.toBe(SPOOF_NOTIFICATION_TEXT);
+    expect(notificationFor('processing').title).not.toBe(SPOOF_NOTIFICATION_TEXT);
+  });
+
+  it('shows a toast once per streak and again after the result changes', () => {
+    let state = { kind: null, streak: 0 };
+    let r = nextNotificationState(state, 'unknown');
+    state = r.state; expect(r.notify).toBe(true);
+    r = nextNotificationState(state, 'unknown');
+    state = r.state; expect(r.notify).toBe(false);
+    r = nextNotificationState(state, 'unknown');
+    state = r.state; expect(r.notify).toBe(false);
+    r = nextNotificationState(state, 'spoof');
+    state = r.state; expect(r.notify).toBe(true);
+    r = nextNotificationState(state, 'unknown');
+    expect(r.notify).toBe(true);
+  });
+});
+
+describe('attempt gating', () => {
+  it('ignores results from previous attempts', () => {
+    const a = nextAttemptId(0);
+    const b = nextAttemptId(a);
+    expect(isLateResult(a, b)).toBe(true);
+    expect(isLateResult(b, b)).toBe(false);
+  });
+});

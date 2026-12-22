@@ -16,19 +16,40 @@ import {
 } from '../lib/face.js';
 import { getDailyState, todayStr } from '../lib/store.js';
 import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.js';
+import {
+  PAD_INFERENCE_TIMEOUT_MS,
+  PAD_MAX_OBSERVATION_MS,
+  PadObservationSession,
+  SCAN_COOLDOWN_DEFAULT_SEC,
+  SCAN_DETECT_TIMEOUT_MS,
+  SCAN_MAX_MS,
+  SCAN_MIN_MS,
+  ScanAttemptGate,
+  SCAN_PROGRESS_RECOGNIZE_START,
+  nextNotificationState,
+  normalizeCooldownSec,
+  notificationFor,
+  padDebugLabel,
+  padStageProgress,
+  recognizeStageProgress,
+  scanMaxElapsed,
+  scanMinElapsed,
+  scanTimeProgress,
+  withTimeout,
+} from '../lib/scanPolicy.js';
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
 // bingkai supaya descriptor cukup stabil.
 const SCAN_SAMPLE_WINDOW = 2;
 const SCAN_STABLE_FRAMES = 1;
-// Feedback sukses/gagal tampil 2,5 detik lalu kamera kembali ke kondisi siap.
-const FEEDBACK_MS = 2500;
+// Feedback sukses/gagal memakai jeda dari pengaturan (1-10 detik) lalu kamera kembali siap.
 // Jeda antar siklus deteksi singkat agar wajah dikenal selesai di bawah 1 detik.
 const SCAN_TICK_MS = 16;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
-// Wajah tidak dikenal harus dilaporkan maksimal 4 detik.
-const UNKNOWN_FACE_TIMEOUT_MS = 3500;
+// Jeda antar permintaan inferensi PAD agar kegagalan cepat tidak membuat busy-loop.
+const PAD_PROBE_INTERVAL_MS = 120;
+
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
@@ -70,7 +91,11 @@ export default function FaceScanOverlay({
   requestedType = 'in',
   geofence = null,
   guardReady = true,
+  cooldownSec = SCAN_COOLDOWN_DEFAULT_SEC,
+  padProvider = null,
+  padMaxObservationMs = PAD_MAX_OBSERVATION_MS,
 }) {
+  const feedbackMs = normalizeCooldownSec(cooldownSec) * 1000;
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
   const [cameraOn, setCameraOn] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -95,7 +120,10 @@ export default function FaceScanOverlay({
   const faceSeenAtRef = useRef(0);
   const lastFaceAtRef = useRef(0);
   const unknownTimerRef = useRef(null);
-  const settledRef = useRef(false);
+  const notificationRef = useRef({ kind: null, streak: 0 });
+  const meshCanvasRef = useRef(null);
+  // Debug sementara: data gambar terakhir untuk hitbox + facemesh.
+  const debugRef = useRef({ box: null, landmarks: null, padProbability: null, padState: null });
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
   const guardRef = useRef(guardReady);
@@ -114,6 +142,17 @@ export default function FaceScanOverlay({
 
   useEffect(() => {
     let cancelled = false;
+    const gate = new ScanAttemptGate();
+    const padSession = new PadObservationSession({ maxMs: padMaxObservationMs });
+    const padEnabled = typeof padProvider === 'function';
+    // Jika model PAD gagal dimuat, scan tetap boleh berjalan tanpa klaim spoof.
+    let padActive = padEnabled;
+    let scanStage = 'idle'; // idle -> pad -> recognize
+    let nextPadProbeAt = 0;
+    // Hasil PAD terminal yang ditahan sampai jendela minimal 3 detik tercapai.
+    let pendingDecision = null;
+    let detachTrack = () => {};
+
     runRef.current = false;
     busyRef.current = false;
     stableRef.current = 0;
@@ -123,11 +162,13 @@ export default function FaceScanOverlay({
     scanStartRef.current = 0;
     faceSeenAtRef.current = 0;
     lastFaceAtRef.current = 0;
-    settledRef.current = false;
+    notificationRef.current = { kind: null, streak: 0 };
     if (unknownTimerRef.current) {
       clearTimeout(unknownTimerRef.current);
       unknownTimerRef.current = null;
     }
+    gate.startNew();
+    padSession.reset(gate.current());
     setPhase('starting');
     setCameraOn(false);
     setProgress(0);
@@ -149,6 +190,88 @@ export default function FaceScanOverlay({
       if (videoRef.current) videoRef.current.srcObject = null;
     };
 
+    // Gambar hitbox + facemesh 68 titik + label PAD di atas video (mode selfie
+    // dicerminkan, teks tetap terbaca). Hanya untuk diagnosis sementara.
+    const drawDebugOverlay = () => {
+      const canvas = meshCanvasRef.current;
+      const video = videoRef.current;
+      if (!canvas || !video || !video.videoWidth) return;
+      // Samakan resolusi canvas dengan ukuran tampil supaya koordinat deteksi
+      // bisa dipetakan persis seperti video yang dirender.
+      const W = Math.round(canvas.clientWidth) || video.videoWidth;
+      const H = Math.round(canvas.clientHeight) || video.videoHeight;
+      if (canvas.width !== W || canvas.height !== H) {
+        canvas.width = W;
+        canvas.height = H;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, W, H);
+      const dbg = debugRef.current;
+      const box = dbg.box;
+      if (!box) return;
+      // Video memakai object-fit: cover, jadi hitung skala dan crop yang sama
+      // agar hitbox/facemesh menempel tepat di wajah yang terlihat.
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const scale = Math.max(W / vw, H / vh);
+      const offsetX = (W - vw * scale) / 2;
+      const offsetY = (H - vh * scale) / 2;
+      const px = (x) => offsetX + x * scale;
+      const py = (y) => offsetY + y * scale;
+      // Video selfie dicerminkan (scaleX(-1)); koordinat ikut dicerminkan.
+      const mx = (x) => W - px(x);
+      const mxr = (x, w) => mx(x + w);
+      const color = dbg.padState === 'real' ? '#00e676' : dbg.padState === 'spoof' ? '#ff1744' : '#ffb300';
+
+      const pts = dbg.landmarks;
+      if (pts && pts.length >= 68) {
+        const ranges = [[0, 16], [17, 21], [22, 26], [27, 30], [31, 35], [36, 41, true], [42, 47, true], [48, 59, true], [60, 67, true]];
+        ctx.save();
+        ctx.lineWidth = Math.max(1, W / 640);
+        ctx.strokeStyle = 'rgba(0, 255, 200, 0.75)';
+        for (const [a, b, closed] of ranges) {
+          ctx.beginPath();
+          for (let i = a; i <= b; i += 1) {
+            const p = pts[i];
+            if (!p) continue;
+            if (i === a) ctx.moveTo(mx(p.x), py(p.y));
+            else ctx.lineTo(mx(p.x), py(p.y));
+          }
+          if (closed) ctx.closePath();
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(0, 255, 200, 0.95)';
+        for (const p of pts) {
+          ctx.beginPath();
+          ctx.arc(mx(p.x), py(p.y), Math.max(1, W / 900), 0, 2 * Math.PI);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      const line = Math.max(2, Math.round(W / 320));
+      ctx.save();
+      ctx.lineWidth = line;
+      ctx.strokeStyle = color;
+      ctx.strokeRect(mxr(box.x, box.width), py(box.y), box.width * scale, box.height * scale);
+
+      const probability = dbg.padProbability;
+      const label = padDebugLabel({ state: dbg.padState, realProbability: probability });
+      const fontSize = Math.max(11, Math.round(W / 42));
+      ctx.font = `bold ${fontSize}px monospace`;
+      const textWidth = ctx.measureText(label).width;
+      const labelX = mxr(box.x, box.width);
+      const labelY = Math.max(0, py(box.y) - fontSize - 8);
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.9;
+      ctx.fillRect(labelX, labelY, textWidth + 12, fontSize + 8);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#000000';
+      ctx.fillText(label, labelX + 6, labelY + fontSize);
+      ctx.restore();
+    };
+
     const clearFaceDeadline = () => {
       if (unknownTimerRef.current) {
         clearTimeout(unknownTimerRef.current);
@@ -164,7 +287,13 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
-      settledRef.current = false;
+      scanStage = 'idle';
+      pendingDecision = null;
+      gate.startNew();
+      padSession.reset(gate.current());
+      nextPadProbeAt = 0;
+      debugRef.current.padProbability = null;
+      debugRef.current.padState = null;
       clearFaceDeadline();
       setProgress(0);
       setHintText('');
@@ -176,13 +305,14 @@ export default function FaceScanOverlay({
 
     const scheduleReset = () => {
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-      resetTimerRef.current = setTimeout(resetToReady, FEEDBACK_MS);
+      resetTimerRef.current = setTimeout(resetToReady, feedbackMs);
     };
 
-    const triggerSuccess = (match) => {
-      if (settledRef.current) return;
-      settledRef.current = true;
+    const triggerSuccess = (match, attemptId = gate.current()) => {
+      if (!gate.settle(attemptId)) return;
       clearFaceDeadline();
+      padSession.reset();
+      scanStage = 'idle';
       const now = new Date();
       const date = todayStr(now);
       const mode = getDailyState(match.username, recordsRef.current, date).nextType;
@@ -208,7 +338,8 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
-      skipUntilRef.current = Date.now() + FEEDBACK_MS;
+      notificationRef.current = { kind: null, streak: 0 };
+      skipUntilRef.current = Date.now() + feedbackMs;
       setHintText('');
       setVerifiedUser({
         name: match.name || '',
@@ -234,45 +365,62 @@ export default function FaceScanOverlay({
       }
     };
 
-    const triggerError = (message = 'Wajah tidak dikenal', subtitle = 'Coba lagi dengan pencahayaan cukup') => {
-      if (settledRef.current) return;
-      settledRef.current = true;
+    const triggerError = (
+      message = notificationFor('unknown').title,
+      subtitle = notificationFor('unknown').subtitle,
+      kind = 'unknown',
+      attemptId = gate.current(),
+    ) => {
+      if (!gate.settle(attemptId)) return;
       clearFaceDeadline();
+      padSession.reset();
+      scanStage = 'idle';
       samplesRef.current = [];
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
-      skipUntilRef.current = Date.now() + FEEDBACK_MS;
+      skipUntilRef.current = Date.now() + feedbackMs;
       setProgress(0);
       setHintText('');
       setVerifiedUser(null);
       setErrorText(message);
-      setToastInfo({
-        key: `error-${Date.now()}`,
-        type: 'error',
-        title: message,
-        subtitle,
-        time: formatWibTime(new Date()),
-      });
+      const notification = nextNotificationState(notificationRef.current, kind);
+      notificationRef.current = notification.state;
+      if (notification.notify) {
+        setToastInfo({
+          key: `error-${Date.now()}`,
+          type: kind === 'spoof' ? 'warning' : 'error',
+          kind,
+          title: message,
+          subtitle,
+          time: formatWibTime(new Date()),
+        });
+      }
       setPhase('error');
       scheduleReset();
     };
 
     // Pengaman batas waktu wajah tidak dikenal: berjalan sejak wajah pertama
     // terdeteksi dan tidak ikut ter-reset oleh kegagalan kualitas/pose sesaat.
-    const scheduleUnknownDeadline = () => {
-      if (unknownTimerRef.current || settledRef.current) return;
+    const scheduleUnknownDeadline = (attemptId) => {
+      if (unknownTimerRef.current || !gate.isActive(attemptId)) return;
       const check = () => {
         unknownTimerRef.current = null;
-        if (!runRef.current || cancelled || settledRef.current || !faceSeenAtRef.current) return;
+        if (!runRef.current || cancelled || !gate.isActive(attemptId) || !faceSeenAtRef.current) return;
         const elapsed = Date.now() - faceSeenAtRef.current;
-        if (elapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
-          triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
+        if (scanMaxElapsed(elapsed)) {
+          if (pendingDecision) {
+            const n = notificationFor(pendingDecision);
+            triggerError(n.title, n.subtitle, pendingDecision, attemptId);
+          } else {
+            const unknownNotification = notificationFor('unknown');
+            triggerError(unknownNotification.title, unknownNotification.subtitle, 'unknown', attemptId);
+          }
           return;
         }
-        unknownTimerRef.current = setTimeout(check, Math.max(50, UNKNOWN_FACE_TIMEOUT_MS - elapsed));
+        unknownTimerRef.current = setTimeout(check, Math.max(50, SCAN_MAX_MS - elapsed));
       };
-      unknownTimerRef.current = setTimeout(check, UNKNOWN_FACE_TIMEOUT_MS);
+      unknownTimerRef.current = setTimeout(check, SCAN_MAX_MS);
     };
 
     const tick = async () => {
@@ -286,8 +434,8 @@ export default function FaceScanOverlay({
         timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
       }
-              const video = videoRef.current;
-        if (!video || video.readyState < 2 || video.videoWidth === 0) {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || video.videoWidth === 0) {
         timerRef.current = setTimeout(tick, 160);
         return;
       }
@@ -295,19 +443,55 @@ export default function FaceScanOverlay({
         timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
       }
+      const attemptId = gate.current();
+      if (!gate.isActive(attemptId)) {
+        timerRef.current = setTimeout(tick, SCAN_TICK_MS);
+        return;
+      }
       busyRef.current = true;
       try {
-        const det = await detectFace(video, { inputSize: 256 });
-        if (!runRef.current || cancelled || settledRef.current) return;
+        const stage = scanStage;
+        let det;
+        try {
+          det = await withTimeout(
+            detectFace(video, {
+              inputSize: 256,
+              // During PAD observation only detection + landmarks run; the
+              // recognition descriptor network runs after PAD decides real.
+              withDescriptor: !padActive || stage === 'recognize',
+            }),
+            SCAN_DETECT_TIMEOUT_MS,
+            'SCAN_INFERENCE_TIMEOUT',
+          );
+        } catch (err) {
+          if (!runRef.current || cancelled || !gate.isActive(attemptId)) return;
+          const isTimeout = err?.code === 'SCAN_INFERENCE_TIMEOUT';
+          const n = notificationFor(isTimeout ? 'inference_timeout' : 'processing');
+          triggerError(
+            n.title,
+            n.subtitle,
+            isTimeout ? 'inference_timeout' : 'processing',
+            attemptId,
+          );
+          return;
+        }
+        if (!runRef.current || cancelled || !gate.isActive(attemptId)) return;
         if (det) {
           const seenNow = Date.now();
           lastFaceAtRef.current = seenNow;
           if (!faceSeenAtRef.current) faceSeenAtRef.current = seenNow;
-          scheduleUnknownDeadline();
+          scheduleUnknownDeadline(attemptId);
           const box = det.detection?.box;
+          debugRef.current.box = box || null;
+          debugRef.current.landmarks = det.landmarks?.positions || null;
           const quality = checkFrameQuality(video, box);
           const pose = checkScanPose(det);
           if (!quality.ok || !pose.ok) {
+            pendingDecision = null;
+            if (scanStage === 'pad') {
+              padSession.reset(attemptId);
+              scanStage = 'idle';
+            }
             samplesRef.current = [];
             stableRef.current = 0;
             badRef.current = 0;
@@ -315,74 +499,183 @@ export default function FaceScanOverlay({
             setHintText(!quality.ok ? quality.reason : pose.guide);
             setProgress(0);
             setPhase('ready');
-          } else {
-            setHintText('');
-            setPhase('scanning');
-            if (!scanStartRef.current) scanStartRef.current = Date.now();
+            return;
+          }
+          setHintText('');
+          setPhase('scanning');
+          if (!scanStartRef.current) scanStartRef.current = Date.now();
 
-            const rawDescriptor = Array.from(det.descriptor);
-            const previousAvg =
-              samplesRef.current.length >= 2 ? averageDescriptors(samplesRef.current) : null;
-            // Tolak lompatan descriptor (wajah berganti / foto diayunkan).
-            if (previousAvg && euclideanDistance(rawDescriptor, previousAvg) > DESCRIPTOR_DRIFT_MAX) {
-              samplesRef.current = [rawDescriptor];
-            } else {
-              samplesRef.current.push(rawDescriptor);
-              if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
-            }
-            const sampleCount = samplesRef.current.length;
-            const descriptor =
-              sampleCount >= 2 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
-            const match = identifyBestMatch(descriptor, registeredUsers);
-            const currentScore = match ? match.score : 0;
-            const isMatch = Boolean(match && currentScore >= MATCH_SCORE_THRESHOLD);
-            const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
+          if (padActive && scanStage === 'idle') {
+            scanStage = 'pad';
+            padSession.start(attemptId, Date.now());
+            nextPadProbeAt = 0;
+          }
 
-            if (!fullWindow) {
-              stableRef.current = 0;
-              badRef.current = 0;
-            } else if (isMatch) {
-              stableRef.current += 1;
-              badRef.current = 0;
-            } else {
-              stableRef.current = 0;
-              badRef.current += 1;
-            }
-
-            // Progres ring naik bertahap mengikuti sampel dan stabilitas wajah,
-            // lalu 100% saat verifikasi berhasil.
-            const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
-            const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
-            setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
-
-            const scanElapsed = Date.now() - (faceSeenAtRef.current || Date.now());
-            if (!isMatch && scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
-              triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
-            } else if (fullWindow && isMatch && stableRef.current >= SCAN_STABLE_FRAMES) {
-              // Validasi per wajah: tipe absen harus sesuai status hari ini.
-              const state = getDailyState(match.username, recordsRef.current, todayStr());
-              if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
-                triggerError(
-                  'Anda sudah absen masuk',
-                  'Silakan absen pulang.',
-                );
-              } else if (requestedType === 'out' && state.nextType === 'in') {
-                triggerError(
-                  state.outRec
-                    ? 'Anda sudah absen pulang'
-                    : 'Anda belum absen masuk hari ini',
-                  state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
-                );
-              } else {
-                triggerSuccess(match);
+          if (padActive && scanStage === 'pad') {
+            let decision = padSession.evaluate(Date.now());
+            if (decision.action === 'collect') {
+              const remaining = padSession.remainingMs(Date.now());
+              if (remaining > 0 && Date.now() >= nextPadProbeAt) {
+                nextPadProbeAt = Date.now() + PAD_PROBE_INTERVAL_MS;
+                try {
+                  const observation = await withTimeout(
+                    Promise.resolve().then(() => padProvider(video, det)),
+                    Math.min(PAD_INFERENCE_TIMEOUT_MS, remaining),
+                    'PAD_INFERENCE_TIMEOUT',
+                  );
+                  if (!runRef.current || cancelled || !gate.isActive(attemptId)) return;
+                  const probability = Number(observation?.realProbability);
+                  if (Number.isFinite(probability) && probability >= 0 && probability <= 1) {
+                    padSession.recordResult(attemptId, probability);
+                    debugRef.current.padProbability = probability;
+                  } else {
+                    padSession.recordError(attemptId);
+                  }
+                } catch (err) {
+                  if (!runRef.current || cancelled || !gate.isActive(attemptId)) return;
+                  padSession.recordError(attemptId);
+                  if (err?.code === 'PAD_INFERENCE_TIMEOUT') {
+                    try { padProvider.reset?.(); } catch { /* ignore */ }
+                  }
+                }
+                if (!runRef.current || cancelled || !gate.isActive(attemptId)) return;
+                decision = padSession.evaluate(Date.now());
               }
+            }
+            if (decision.action === 'collect') {
+              const elapsed = Date.now() - (faceSeenAtRef.current || Date.now());
+              setHintText('Memeriksa keaslian wajah...');
+              setPhase('scanning');
+              const progressPct = Math.max(
+                padStageProgress(padSession.elapsed(Date.now()), padMaxObservationMs),
+                scanTimeProgress(elapsed),
+              );
+              setProgress(progressPct);
+              return;
+            }
+            const terminalKind =
+              decision.action === 'error'
+                ? 'pad_error'
+                : decision.action === 'inconclusive'
+                  ? 'pad_inconclusive'
+                  : decision.verdict === 'spoof'
+                    ? 'spoof'
+                    : null;
+            if (terminalKind) {
+              if (terminalKind === 'pad_error') debugRef.current.padState = 'error';
+              if (terminalKind === 'spoof') debugRef.current.padState = 'spoof';
+              const elapsed = Date.now() - (faceSeenAtRef.current || Date.now());
+              if (!scanMinElapsed(elapsed)) {
+                pendingDecision = terminalKind;
+                setHintText('Memeriksa keaslian wajah...');
+                setPhase('scanning');
+                setProgress(scanTimeProgress(elapsed));
+                return;
+              }
+              const n = notificationFor(terminalKind);
+              triggerError(n.title, n.subtitle, terminalKind, attemptId);
+              return;
+            }
+            if (decision.verdict === 'real') {
+              debugRef.current.padState = 'real';
+              scanStage = 'recognize';
+              setHintText('Memverifikasi identitas...');
+              setProgress(SCAN_PROGRESS_RECOGNIZE_START);
+              return;
+            }
+          }
+
+          // face-api mengembalikan descriptor sebagai Float32Array, bukan Array
+          // biasa; cukup cek panjangnya agar tidak selalu dianggap gagal.
+          if (!det.descriptor || det.descriptor.length !== 128) {
+            const n = notificationFor('processing');
+            triggerError(n.title, n.subtitle, 'processing', attemptId);
+            return;
+          }
+
+          const rawDescriptor = Array.from(det.descriptor);
+          const previousAvg =
+            samplesRef.current.length >= 2 ? averageDescriptors(samplesRef.current) : null;
+          // Tolak lompatan descriptor (wajah berganti / foto diayunkan).
+          if (previousAvg && euclideanDistance(rawDescriptor, previousAvg) > DESCRIPTOR_DRIFT_MAX) {
+            samplesRef.current = [rawDescriptor];
+          } else {
+            samplesRef.current.push(rawDescriptor);
+            if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
+          }
+          const sampleCount = samplesRef.current.length;
+          const descriptor =
+            sampleCount >= 2 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
+          const match = identifyBestMatch(descriptor, registeredUsers);
+          const currentScore = match ? match.score : 0;
+          const isMatch = Boolean(match && currentScore >= MATCH_SCORE_THRESHOLD);
+          const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
+
+          if (!fullWindow) {
+            stableRef.current = 0;
+            badRef.current = 0;
+          } else if (isMatch) {
+            stableRef.current += 1;
+            badRef.current = 0;
+          } else {
+            stableRef.current = 0;
+            badRef.current += 1;
+          }
+
+          // Progres ring naik cepat setelah wajah terdeteksi lalu melambat
+          // mendekati akhir; 100% hanya saat verifikasi benar-benar berhasil.
+          const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
+          const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
+          const scanElapsed = Date.now() - (faceSeenAtRef.current || Date.now());
+          setProgress(Math.max(recognizeStageProgress(sampleRatio, stableRatio), scanTimeProgress(scanElapsed)));
+
+          if (scanMaxElapsed(scanElapsed) && !(fullWindow && isMatch)) {
+            const unknownNotification = notificationFor('unknown');
+            triggerError(unknownNotification.title, unknownNotification.subtitle, 'unknown', attemptId);
+          } else if (
+            fullWindow &&
+            isMatch &&
+            stableRef.current >= SCAN_STABLE_FRAMES &&
+            scanMinElapsed(scanElapsed)
+          ) {
+            // Validasi per wajah: tipe absen harus sesuai status hari ini.
+            const state = getDailyState(match.username, recordsRef.current, todayStr());
+            if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
+              triggerError(
+                'Anda sudah absen masuk',
+                'Silakan absen pulang.',
+                'schedule',
+                attemptId,
+              );
+            } else if (requestedType === 'out' && state.nextType === 'in') {
+              triggerError(
+                state.outRec
+                  ? 'Anda sudah absen pulang'
+                  : 'Anda belum absen masuk hari ini',
+                state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
+                'schedule',
+                attemptId,
+              );
+            } else {
+              triggerSuccess(match, attemptId);
             }
           }
         } else {
           // Deteksi bisa sesekali gagal satu bingkai; jangan langsung membuang
           // batas waktu wajah tidak dikenal kecuali wajah benar-benar hilang.
+          debugRef.current.box = null;
+          debugRef.current.landmarks = null;
+          pendingDecision = null;
+          if (scanStage === 'pad') {
+            padSession.reset(attemptId);
+            scanStage = 'idle';
+            debugRef.current.padProbability = null;
+            debugRef.current.padState = null;
+          }
           if (!lastFaceAtRef.current || Date.now() - lastFaceAtRef.current >= 700) {
             clearFaceDeadline();
+            if (scanStage === 'recognize') scanStage = 'idle';
+            padSession.reset(attemptId);
           }
           samplesRef.current = [];
           stableRef.current = 0;
@@ -394,10 +687,16 @@ export default function FaceScanOverlay({
         }
       } catch (err) {
         console.warn('face detect error', err);
+        if (runRef.current && !cancelled && gate.isActive(attemptId)) {
+          const n = notificationFor('processing');
+          triggerError(n.title, n.subtitle, 'processing', attemptId);
+        }
       } finally {
         busyRef.current = false;
+        drawDebugOverlay();
+        // Selalu jadwalkan ulang dari finally: semua return di dalam try tetap aman.
+        if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, SCAN_TICK_MS);
       }
-      if (runRef.current && !cancelled) timerRef.current = setTimeout(tick, SCAN_TICK_MS);
     };
 
     (async () => {
@@ -405,20 +704,50 @@ export default function FaceScanOverlay({
         // Muat model bersamaan dengan membuka kamera agar scan pertama langsung cepat.
         const modelsPromise = loadFaceModels();
         modelsPromise.catch(() => {});
+        const padLoadPromise = padEnabled && typeof padProvider.load === 'function'
+          ? Promise.resolve().then(() => padProvider.load())
+          : Promise.resolve();
+        padLoadPromise.catch(() => {});
         const stream = await openCamera(videoRef.current, 'user');
         if (cancelled) {
           stopStream(stream);
           return;
         }
         streamRef.current = stream;
+        const track = stream.getVideoTracks?.()[0];
+        if (track) {
+          const handleTrackEnded = () => {
+            if (cancelled) return;
+            runRef.current = false;
+            gate.settle();
+            padSession.reset();
+            setFatalError('Kamera terputus. Tutup lalu buka kembali pemindaian.');
+            setPhase('error');
+          };
+          track.addEventListener?.('ended', handleTrackEnded);
+          detachTrack = () => track.removeEventListener?.('ended', handleTrackEnded);
+        }
         setCameraOn(true);
         setPhase('ready');
         await modelsPromise;
+        if (padEnabled && typeof padProvider.load === 'function') {
+          try {
+            await withTimeout(padLoadPromise, 10000, 'PAD_LOAD_TIMEOUT');
+          } catch (err) {
+            // Kunci keamanan: tanpa model PAD scan tidak boleh meloloskan absen.
+            console.warn('PAD tidak tersedia:', err?.message || err);
+            releaseStream();
+            setFatalError('Pemeriksaan keaslian wajah tidak tersedia. Tutup lalu coba lagi.');
+            setPhase('error');
+            return;
+          }
+        }
         if (cancelled) return;
         runRef.current = true;
         tick();
       } catch (err) {
         if (!cancelled) {
+          gate.settle();
           setFatalError(cameraErrorMessage(err));
           setPhase('error');
         }
@@ -428,9 +757,15 @@ export default function FaceScanOverlay({
     return () => {
       cancelled = true;
       runRef.current = false;
+      gate.settle();
+      padSession.reset();
+      detachTrack();
       if (timerRef.current) clearTimeout(timerRef.current);
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
       if (unknownTimerRef.current) clearTimeout(unknownTimerRef.current);
+      if (padEnabled && padProvider.isBusy?.()) {
+        try { padProvider.reset?.(); } catch { /* ignore */ }
+      }
       releaseStream();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -493,6 +828,8 @@ export default function FaceScanOverlay({
             ref={stageRef}
           >
             <video ref={videoRef} className="scan-simple-video" autoPlay playsInline muted />
+            {/* Debug sementara: hitbox + facemesh + label PAD. */}
+            <canvas ref={meshCanvasRef} className="scan-debug-canvas" aria-hidden="true" />
             {!cameraOn && (
               <div className="scan-simple-loading">
                 <span className="spinner" />
@@ -544,13 +881,13 @@ export default function FaceScanOverlay({
       {showToast && (
         <div
           key={toastInfo.key}
-          className={`scan-toast ${toastInfo.type === 'error' ? 'is-error' : 'is-success'}`}
+          className={`scan-toast ${toastInfo.type === 'error' ? 'is-error' : toastInfo.type === 'warning' ? 'is-warning' : 'is-success'}`}
           role="status"
           aria-live="polite"
         >
           <div className="scan-toast-body">
             <span className="scan-toast-icon">
-              <Icon name={toastInfo.type === 'error' ? 'alert' : 'check'} size={16} />
+              <Icon name={toastInfo.type === 'error' || toastInfo.type === 'warning' ? 'alert' : 'check'} size={16} />
             </span>
             <div className="scan-toast-info">
               <strong>{toastInfo.title}</strong>
