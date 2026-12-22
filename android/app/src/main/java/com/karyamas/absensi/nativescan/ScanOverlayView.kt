@@ -47,6 +47,8 @@ class ScanOverlayView @JvmOverloads constructor(
     private val handler = Handler(Looper.getMainLooper())
     private var displayedProgress = 0f
     private var targetProgress = 0f
+    private var indeterminate = false
+    private var rotationAngle = 0f
 
     private val stepRunnable = object : Runnable {
         override fun run() {
@@ -60,16 +62,46 @@ class ScanOverlayView @JvmOverloads constructor(
         }
     }
 
+    private val indeterminateRunnable = object : Runnable {
+        override fun run() {
+            if (!indeterminate) return
+            rotationAngle = (rotationAngle + INDETERMINATE_STEP_DEG) % 360f
+            invalidate()
+            handler.postDelayed(this, INDETERMINATE_INTERVAL_MS)
+        }
+    }
+
     fun setProgress(progress: Float) {
         val clamped = progress.coerceIn(0f, 100f)
         if (clamped == targetProgress) return
         targetProgress = clamped
         handler.removeCallbacks(stepRunnable)
-        if (displayedProgress == targetProgress) {
+        if (indeterminate || displayedProgress == targetProgress) {
             invalidate()
             return
         }
         handler.post(stepRunnable)
+    }
+
+    fun resetProgress() {
+        handler.removeCallbacks(stepRunnable)
+        displayedProgress = 0f
+        targetProgress = 0f
+        invalidate()
+    }
+
+    fun setIndeterminate(enabled: Boolean) {
+        if (indeterminate == enabled) return
+        indeterminate = enabled
+        handler.removeCallbacks(stepRunnable)
+        handler.removeCallbacks(indeterminateRunnable)
+        if (enabled) {
+            rotationAngle = 0f
+            handler.post(indeterminateRunnable)
+        } else {
+            handler.post(stepRunnable)
+        }
+        invalidate()
     }
 
     fun setProgressColor(color: Int) {
@@ -82,6 +114,7 @@ class ScanOverlayView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(stepRunnable)
+        handler.removeCallbacks(indeterminateRunnable)
         super.onDetachedFromWindow()
     }
 
@@ -98,6 +131,12 @@ class ScanOverlayView @JvmOverloads constructor(
 
         canvas.drawCircle(centerX, centerY, radius, trackPaint)
 
+        if (indeterminate) {
+            ringRect.set(centerX - radius, centerY - radius, centerX + radius, centerY + radius)
+            canvas.drawArc(ringRect, rotationAngle, INDETERMINATE_SWEEP_DEG, false, arcPaint)
+            return
+        }
+
         if (displayedProgress <= 0.05f) return
         if (displayedProgress >= 99.95f) {
             canvas.drawCircle(centerX, centerY, radius, arcPaint)
@@ -112,5 +151,8 @@ class ScanOverlayView @JvmOverloads constructor(
     private companion object {
         const val STEP = 1f
         const val STEP_INTERVAL_MS = 16L
+        const val INDETERMINATE_STEP_DEG = 6f
+        const val INDETERMINATE_SWEEP_DEG = 90f
+        const val INDETERMINATE_INTERVAL_MS = 24L
     }
 }

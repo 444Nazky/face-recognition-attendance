@@ -988,7 +988,7 @@ class NativeScanActivity : AppCompatActivity() {
             }
             hideIdCardInternal()
             if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
-            showResultPhoto(currentPhotoDataUrl)
+            showResultPhoto(null)
             val tone = if (actualStatus == "spoof") colorWarning else colorScanning
             if (::statusText.isInitialized) {
                 statusText.text = if (actualStatus == "real") {
@@ -1000,7 +1000,7 @@ class NativeScanActivity : AppCompatActivity() {
             }
             if (::overlayView.isInitialized) {
                 overlayView.setProgressColor(tone)
-                overlayView.setProgress(if (actualStatus == "real") 100f else 99f)
+                overlayView.setIndeterminate(true)
             }
             NativeFaceScanPlugin.emitScanResult(payload)
             scheduleDecisionTimeout()
@@ -1045,6 +1045,7 @@ class NativeScanActivity : AppCompatActivity() {
         if (!::statusText.isInitialized || !::subtitleText.isInitialized || !::overlayView.isInitialized) {
             return
         }
+        overlayView.setIndeterminate(false)
         showResultPhoto(currentPhotoDataUrl)
         val success = decision.optString("status") == "success"
         val title = decision.optString("title").trim()
@@ -1148,8 +1149,9 @@ class NativeScanActivity : AppCompatActivity() {
             statusText.setTextColor(colorText)
         }
         if (::overlayView.isInitialized) {
+            overlayView.setIndeterminate(false)
+            overlayView.resetProgress()
             overlayView.setProgressColor(colorScanning)
-            overlayView.setProgress(0f)
         }
         currentPhotoDataUrl = null
         val exec = analysisExecutor
