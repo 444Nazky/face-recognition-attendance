@@ -3068,20 +3068,6 @@ body:has(.m-shell) {
   clip-path: circle(50% at 50% 50%);
 }
 
-/* Overlay hitbox hijau (real) / merah (fake) + label PAD di atas video.
-   Koordinat dicerminkan di canvas, jadi elemen ini TIDAK memakai scaleX(-1). */
-.scan-debug-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  z-index: 1;
-  border-radius: 50%;
-  -webkit-clip-path: circle(50% at 50% 50%);
-  clip-path: circle(50% at 50% 50%);
-}
 .scan-simple-fatal {
   position: absolute;
   inset: 0;
