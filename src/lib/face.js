@@ -5,8 +5,8 @@ export const GOOD_FRAMES_REQUIRED = 3;
 // Ambang kecocokan uji live pendaftaran wajah dibuat lebih ketat.
 export const ENROLL_MATCH_THRESHOLD = 98;
 // Pendaftaran wajah memakai perekaman beruntun (burst capture) frontal,
-// minimal 100 sampel gambar seperti panel Image Samples Teachable Machine.
-export const ENROLL_TARGET_SAMPLES = 100;
+// minimal 150 sampel gambar seperti panel Image Samples Teachable Machine.
+export const ENROLL_TARGET_SAMPLES = 150;
 export const ENROLL_CLUSTER_COUNT = 3;
 const SHARPNESS_MIN = 10;
 const BRIGHTNESS_MIN = 15;
@@ -188,7 +188,7 @@ export function averageDescriptors(list) {
   return out;
 }
 
-// Latih embedding dari minimal 100 sampel: buang 10% outlier terjauh dari rata-rata,
+// Latih embedding dari minimal 150 sampel: buang 10% outlier terjauh dari rata-rata,
 // lalu kelompokkan menjadi beberapa centroid (k-means deterministik) agar deskriptor
 // tersimpan ringkas namun tetap mewakili variasi pose/pencahayaan.
 export function trainFaceDescriptors(samples, k = ENROLL_CLUSTER_COUNT) {
