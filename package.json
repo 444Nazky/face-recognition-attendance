@@ -1,6 +1,6 @@
 {
   "name": "absensi-face-recognition",
-  "version": "0.1.57",
+  "version": "0.1.58",
   "private": true,
   "type": "module",
   "scripts": {
