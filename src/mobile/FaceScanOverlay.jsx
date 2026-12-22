@@ -400,7 +400,10 @@ export default function FaceScanOverlay({
           lastFaceAtRef.current = seenNow;
           if (!faceSeenAtRef.current) faceSeenAtRef.current = seenNow;
           scheduleUnknownDeadline(attemptId);
-          const box = det.detection?.box;
+          // Fase PAD memanggil detectFace tanpa landmark sehingga face-api
+          // mengembalikan FaceDetection mentah dengan .box di level atas;
+          // fase verifikasi memakai hasil ber-landmark dengan .detection.box.
+          const box = det.detection?.box || det.box;
           const quality = checkFrameQuality(video, box);
           // Fase PAD tidak menjalankan landmark; pemeriksaan pose dilakukan
           // saat fase verifikasi identitas yang memakai landmark.
