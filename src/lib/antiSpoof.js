@@ -6,9 +6,10 @@
 // Class ordering was verified from upstream video_predict.py:
 //   label = argmax(softmax(logits)); label 0 = REAL, label 1 = FAKE.
 // Preprocessing mirrors the custom FaceAPI demo (webcam.js): square face crop
-// around the detection box, black padding outside the frame, aspect-preserving
-// resize onto a black 128x128 canvas, RGB planes in 0..1 CHW, two crop scales
-// averaged per frame.
+// around the detection box, resize onto a 128x128 canvas, RGB planes in 0..1
+// CHW, two crop scales averaged per frame. Area outside the camera frame is
+// edge-replicated (not black) because large black borders on close-up faces
+// make the model misclassify a real face as fake.
 
 export const ANTISPOOF_MODEL_PATH = '/models/antispoof/AntiSpoofing_bin_1.5_128.onnx';
 export const ANTISPOOF_ORT_SCRIPT_PATH = '/ort/ort.min.js';
@@ -34,6 +35,49 @@ export function faceCropRect(box, inc) {
     y: Math.round(yc - size / 2),
     size,
   };
+}
+
+/**
+ * Menghitung operasi drawImage untuk crop persegi; bagian di luar bingkai
+ * kamera direplikasi dari piksel tepi terdekat (bukan hitam) agar wajah yang
+ * terlalu dekat tidak dinilai fake karena border hitam besar.
+ */
+export function cropDrawOps(rect, videoWidth, videoHeight) {
+  const x = Math.round(Number(rect?.x));
+  const y = Math.round(Number(rect?.y));
+  const size = Math.round(Number(rect?.size));
+  const vw = Math.round(Number(videoWidth));
+  const vh = Math.round(Number(videoHeight));
+  if (![x, y, size, vw, vh].every(Number.isFinite) || size <= 0 || vw <= 0 || vh <= 0) {
+    throw new Error('invalid_crop_rect');
+  }
+  const sx0 = Math.max(0, x);
+  const sy0 = Math.max(0, y);
+  const sx1 = Math.min(vw, x + size);
+  const sy1 = Math.min(vh, y + size);
+  if (sx1 <= sx0 || sy1 <= sy0) throw new Error('crop_outside_video');
+  const dx0 = sx0 - x;
+  const dy0 = sy0 - y;
+  const sw = sx1 - sx0;
+  const sh = sy1 - sy0;
+  const rightPad = size - (dx0 + sw);
+  const bottomPad = size - (dy0 + sh);
+  const ops = [];
+  const push = (sx, sy, sW, sH, dx, dy, dW, dH) => {
+    if (sW > 0 && sH > 0 && dW > 0 && dH > 0) {
+      ops.push({ sx, sy, sw: sW, sh: sH, dx, dy, dw: dW, dh: dH });
+    }
+  };
+  push(sx0, sy0, sw, sh, dx0, dy0, sw, sh);
+  if (dx0 > 0) push(sx0, sy0, 1, sh, 0, dy0, dx0, sh);
+  if (rightPad > 0) push(sx1 - 1, sy0, 1, sh, dx0 + sw, dy0, rightPad, sh);
+  if (dy0 > 0) push(sx0, sy0, sw, 1, dx0, 0, sw, dy0);
+  if (bottomPad > 0) push(sx0, sy1 - 1, sw, 1, dx0, dy0 + sh, sw, bottomPad);
+  if (dx0 > 0 && dy0 > 0) push(sx0, sy0, 1, 1, 0, 0, dx0, dy0);
+  if (rightPad > 0 && dy0 > 0) push(sx1 - 1, sy0, 1, 1, dx0 + sw, 0, rightPad, dy0);
+  if (dx0 > 0 && bottomPad > 0) push(sx0, sy1 - 1, 1, 1, 0, dy0 + sh, dx0, bottomPad);
+  if (rightPad > 0 && bottomPad > 0) push(sx1 - 1, sy1 - 1, 1, 1, dx0 + sw, dy0 + sh, rightPad, bottomPad);
+  return ops;
 }
 
 export function chwFromRgba(data, width, height) {
@@ -73,9 +117,14 @@ function renderFaceCropTensor(video, box, inc, size = ANTISPOOF_INPUT_SIZE) {
   crop.height = rect.size;
   const cropCtx = crop.getContext('2d', { willReadFrequently: true });
   if (!cropCtx) throw new Error('canvas_2d_unavailable');
-  cropCtx.fillStyle = 'black';
-  cropCtx.fillRect(0, 0, rect.size, rect.size);
-  cropCtx.drawImage(video, -rect.x, -rect.y);
+  const vw = Number(video.videoWidth);
+  const vh = Number(video.videoHeight);
+  if (!Number.isFinite(vw) || !Number.isFinite(vh) || vw <= 0 || vh <= 0) {
+    throw new Error('video_dimensions_unavailable');
+  }
+  for (const op of cropDrawOps(rect, vw, vh)) {
+    cropCtx.drawImage(video, op.sx, op.sy, op.sw, op.sh, op.dx, op.dy, op.dw, op.dh);
+  }
 
   const tmp = document.createElement('canvas');
   tmp.width = size;

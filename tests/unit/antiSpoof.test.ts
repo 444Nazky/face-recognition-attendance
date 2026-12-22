@@ -8,6 +8,7 @@ import {
   chwFromRgba,
   createAntiSpoofPad,
   createPadTensors,
+  cropDrawOps,
   faceCropRect,
   softmaxRealProbability,
 } from '../../src/lib/antiSpoof.js';
@@ -54,6 +55,27 @@ describe('custom FaceAPI PAD preprocessing and output interpretation', () => {
     expected.forEach((value, index) => expect(chw[index]).toBeCloseTo(value, 6));
   });
 
+  it('replicates edge pixels instead of black padding for close-up crops', () => {
+    const inside = cropDrawOps({ x: 10, y: 20, size: 100 }, 640, 480);
+    expect(inside).toHaveLength(1);
+    expect(inside[0]).toMatchObject({ sx: 10, sy: 20, sw: 100, sh: 100, dx: 0, dy: 0, dw: 100, dh: 100 });
+    // Wajah dekat tepi/luar bingkai: semua area crop tertutup, sumber tetap di dalam video.
+    const edge = cropDrawOps({ x: -30, y: -20, size: 200 }, 640, 480);
+    let area = 0;
+    for (const op of edge) {
+      expect(op.sx).toBeGreaterThanOrEqual(0);
+      expect(op.sy).toBeGreaterThanOrEqual(0);
+      expect(op.sx + op.sw).toBeLessThanOrEqual(640);
+      expect(op.sy + op.sh).toBeLessThanOrEqual(480);
+      expect(op.dx).toBeGreaterThanOrEqual(0);
+      expect(op.dy).toBeGreaterThanOrEqual(0);
+      expect(op.dx + op.dw).toBeLessThanOrEqual(200);
+      expect(op.dy + op.dh).toBeLessThanOrEqual(200);
+      area += op.dw * op.dh;
+    }
+    expect(area).toBe(200 * 200);
+    expect(() => cropDrawOps({ x: 700, y: 0, size: 100 }, 640, 480)).toThrow('crop_outside_video');
+  });
   it('rejects faces too small for PAD before touching canvas/model', () => {
     expect(() => createPadTensors({}, { x: 0, y: 0, width: 20, height: 20 })).toThrow('pad_face_too_small');
     expect(() => createPadTensors({}, { x: 0, y: 0, width: 60, height: 60 })).toThrow('canvas_unavailable');
