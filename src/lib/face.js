@@ -44,17 +44,29 @@ export async function warmupFaceModels() {
   warmupPromise = (async () => {
     try {
       if (typeof document === 'undefined') return;
-      const canvas = document.createElement('canvas');
-      canvas.width = 160;
-      canvas.height = 160;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.fillStyle = '#808080';
-      ctx.fillRect(0, 0, 160, 160);
-      const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
-      await faceapi.detectAllFaces(canvas, options).withFaceLandmarks().withFaceDescriptors();
+      const detectorCanvas = document.createElement('canvas');
+      detectorCanvas.width = 192;
+      detectorCanvas.height = 192;
+      const dctx = detectorCanvas.getContext('2d');
+      if (dctx) {
+        dctx.fillStyle = '#808080';
+        dctx.fillRect(0, 0, 192, 192);
+        const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 192, scoreThreshold: 0.5 });
+        await faceapi.detectAllFaces(detectorCanvas, options);
+      }
+      // Warmup langsung landmark & recognition net (tidak butuh wajah terdeteksi).
+      const faceCanvas = document.createElement('canvas');
+      faceCanvas.width = 128;
+      faceCanvas.height = 128;
+      const fctx = faceCanvas.getContext('2d');
+      if (fctx) {
+        fctx.fillStyle = '#808080';
+        fctx.fillRect(0, 0, 128, 128);
+        try { await faceapi.nets.faceLandmark68Net.detectLandmarks(faceCanvas); } catch { /* best effort */ }
+        try { await faceapi.nets.faceRecognitionNet.computeFaceDescriptor(faceCanvas); } catch { /* best effort */ }
+      }
     } catch {
-      // Best effort; scan tetap berjalan tanpa warmup.
+      warmupPromise = null;
     }
   })();
   return warmupPromise;
@@ -81,7 +93,7 @@ export async function detectFace(videoOrCanvas, opts = {}) {
 // sepenuhnya di dalam bingkai kamera.
 export async function detectScanFace(videoOrCanvas, opts = {}) {
   const options = new faceapi.TinyFaceDetectorOptions({
-    inputSize: opts.inputSize || 256,
+    inputSize: opts.inputSize || 192,
     scoreThreshold: opts.scoreThreshold || 0.5,
   });
   const detections = await faceapi
@@ -350,8 +362,8 @@ export async function openCamera(videoEl, facingMode = 'user') {
     audio: false,
     video: {
       facingMode: { ideal: facingMode },
-      width: { ideal: 1280 },
-      height: { ideal: 720 },
+      width: { ideal: 640 },
+      height: { ideal: 480 },
     },
   });
   videoEl.srcObject = stream;

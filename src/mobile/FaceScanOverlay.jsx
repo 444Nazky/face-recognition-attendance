@@ -10,7 +10,7 @@ import {
   detectScanFace,
   euclideanDistance,
   identifyBestMatch,
-  loadFaceModels,
+  warmupFaceModels,
   openCamera,
   stopStream,
 } from '../lib/face.js';
@@ -117,7 +117,7 @@ export default function FaceScanOverlay({
         if (prev === target) return prev;
         return prev < target ? Math.min(target, prev + 1) : Math.max(target, prev - 1);
       });
-    }, 16);
+    }, 8);
     return () => clearInterval(id);
   }, []);
 
@@ -129,6 +129,17 @@ export default function FaceScanOverlay({
       disableScanBrightness();
     };
   }, []);
+
+  const sleepMs = 32;
+  const waitVideoReady = async () => {
+    for (let i = 0; i < 200; i += 1) {
+      const video = videoRef.current;
+      if (!video) return false;
+      if (video.readyState >= 2 && video.videoWidth > 0) return true;
+      await new Promise((resolve) => setTimeout(resolve, sleepMs));
+    }
+    return false;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -319,9 +330,9 @@ export default function FaceScanOverlay({
         timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
       }
-              const video = videoRef.current;
-        if (!video || video.readyState < 2 || video.videoWidth === 0) {
-        timerRef.current = setTimeout(tick, 160);
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || video.videoWidth === 0) {
+        timerRef.current = setTimeout(tick, 32);
         return;
       }
       if (busyRef.current) {
@@ -330,7 +341,7 @@ export default function FaceScanOverlay({
       }
       busyRef.current = true;
       try {
-        const scan = await detectScanFace(video, { inputSize: 256 });
+        const scan = await detectScanFace(video, { inputSize: 192 });
         if (!runRef.current || cancelled || settledRef.current) return;
         if (scan.ok) {
           const det = scan.det;
@@ -449,8 +460,8 @@ export default function FaceScanOverlay({
 
     (async () => {
       try {
-        // Muat model bersamaan dengan membuka kamera agar scan pertama langsung cepat.
-        const modelsPromise = loadFaceModels();
+        // Muat + panaskan model bersamaan dengan membuka kamera agar scan cepat.
+        const modelsPromise = warmupFaceModels();
         modelsPromise.catch(() => {});
         const stream = await openCamera(videoRef.current, 'user');
         if (cancelled) {
@@ -461,6 +472,7 @@ export default function FaceScanOverlay({
         setCameraOn(true);
         setPhase('ready');
         await modelsPromise;
+        await waitVideoReady();
         if (cancelled) return;
         runRef.current = true;
         tick();

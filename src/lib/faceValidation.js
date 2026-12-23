@@ -36,7 +36,7 @@ export function isFaceFullyInsideScanFrame(box, frameWidth, frameHeight, ratio =
   const faceSize = Math.max(w, h);
   // Wajah terlalu kecil/jauh atau pusat wajah keluar dari area tengah bingkai.
   if (faceSize < minDim * 0.14) return false;
-  if (offset > minDim * 0.22) return false;
+  if (offset > minDim * 0.26) return false;
   // Wajah dekat kamera boleh memenuhi/melampaui tepi bingkai selama
   // pusat wajah tetap di area tengah (tidak memaksa seluruh sudut kotak masuk).
   if (faceSize >= minDim * 0.55) return true;

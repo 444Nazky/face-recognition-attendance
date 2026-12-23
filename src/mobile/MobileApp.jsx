@@ -729,9 +729,8 @@ export default function MobileApp() {
     setScanGuardReady(false);
     setScanOpen(true);
     try {
-      await assertAutomaticTime();
-      const result = await verifyGeofence();
-      setGeofence(result);
+      const [_, geofenceResult] = await Promise.all([assertAutomaticTime(), verifyGeofence()]);
+      setGeofence(geofenceResult);
       setScanGuardReady(true);
     } catch (err) {
       setScanGuardReady(true);
