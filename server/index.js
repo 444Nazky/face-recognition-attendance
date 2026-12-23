@@ -10,8 +10,10 @@ import db from './db.js';
 import adminRouter from './phase2/adminRoutes.js';
 import deviceRouter from './phase2/deviceRoutes.js';
 import { requireAdmin } from './phase2/auth.js';
-import { scheduleAutoFraudCheck } from './phase2/fraudService.js';
+import { scheduleAutoFraudCheck, ensureFraudModelFresh } from './phase2/fraudService.js';
 import { validateAttendanceSubmission } from './validation/attendanceValidator.js';
+
+ensureFraudModelFresh();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, '..');

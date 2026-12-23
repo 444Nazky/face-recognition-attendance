@@ -151,6 +151,12 @@ export default function EvidencePage({ users, attendance }) {
     if (targets.length) runAutoCheck(targets);
   }, [checksLoaded, scanning, rangeRecords, checks, runAutoCheck]);
 
+  function recheckFraud() {
+    if (scanningRef.current) return;
+    const targets = rangeRecords.filter((r) => Boolean(r.photo));
+    if (targets.length) runAutoCheck(targets);
+  }
+
   function changeFrom(value) {
     setFrom(value);
     if (value && value > to) setTo(value);
@@ -188,9 +194,14 @@ export default function EvidencePage({ users, attendance }) {
             <h3>Bukti Absensi</h3>
             <p>{evidence.length} foto bukti · {from === to ? from : `${from} – ${to}`}</p>
           </div>
-          {scanning && progress && (
-            <span className="panel-sub evidence-auto-status"><span className="spinner dark" /> Menganalisis otomatis {progress.done}/{progress.total} foto...</span>
-          )}
+          <div className="evidence-head-actions">
+            {scanning && progress && (
+              <span className="panel-sub evidence-auto-status"><span className="spinner dark" /> Menganalisis otomatis {progress.done}/{progress.total} foto...</span>
+            )}
+            <button type="button" className="btn sm ghost" onClick={recheckFraud} disabled={scanning || !rangeRecords.some((r) => r.photo)}>
+              <Icon name="refresh" size={14} /> Cek Ulang Fraud
+            </button>
+          </div>
         </div>
 
         <div className="evidence-toolbar">

@@ -606,6 +606,13 @@ router.post('/attendance/fraud-check', requirePermission('attendance.read'), asy
     for (const item of items) {
       const id = Number(item?.id);
       if (!Number.isInteger(id) || id <= 0) continue;
+      // Jangan timpa hasil auto-check server (yang punya skor PAD dari kotak
+      // wajah bukti mobile) dengan hasil browser yang gagal mendeteksi wajah.
+      const existing = db.prepare('SELECT * FROM attendance_fraud_checks WHERE attendance_id = ?').get(id);
+      if (existing && existing.pad_score != null && (!item?.box || !item?.descriptor)) {
+        checks.push(fraudCheckPublic(existing));
+        continue;
+      }
       const result = await checkAttendanceFraud({
         attendanceId: id,
         descriptor: item?.descriptor || null,

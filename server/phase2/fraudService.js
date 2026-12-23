@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import db from '../db.js';
 import { decodeImageDataUrl, inferFraudPadScores } from '../validation/antispoof.js';
 import { computeDHash, hammingDistanceHex, evaluateFraudCheck, DHASH_NEAR_MAX } from '../validation/fraudCheck.js';
@@ -7,6 +10,34 @@ import { isDescriptorValid, cosineSimilarity, scoreFromSimilarity } from '../val
 const safeJson = (value, fallback) => { try { return JSON.parse(value); } catch { return fallback; } };
 const now = () => new Date().toISOString();
 const photoHashCache = new Map();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function fraudModelId() {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'models', 'antispoof', 'manifest.json'), 'utf8'));
+    return `${manifest.modelId || 'pad'}:${manifest.sha256 || ''}`;
+  } catch {
+    return 'pad:unknown';
+  }
+}
+
+// Saat model PAD berganti (sha256 di manifest berubah), hasil lama tidak
+// berlaku lagi: hapus cache verdict agar halaman Bukti Absensi menganalisis
+// ulang semua foto dengan model terbaru.
+export function ensureFraudModelFresh() {
+  try {
+    const modelId = fraudModelId();
+    const current = db.prepare("SELECT value FROM settings WHERE key = 'fraud_model_id'").get();
+    if (current && current.value === modelId) return;
+    // Jangan hapus verdict fraud/curiga yang sudah tercatat; hanya hasil valid
+    // yang dinilai ulang dengan model baru.
+    db.exec("DELETE FROM attendance_fraud_checks WHERE verdict = 'valid'");
+    db.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('fraud_model_id', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+      .run(modelId, now());
+  } catch (err) {
+    console.warn('[fraud] gagal sinkronisasi versi model:', err?.message || err);
+  }
+}
 
 export function fraudCheckPublic(row) {
   return {
@@ -203,6 +234,13 @@ export async function checkAttendanceFraud({
 
   const finalFaceCount = Number.isFinite(Number(faceCount)) ? Number(faceCount) : null;
   const evaluated = evaluateFraudCheck({ faceCount: finalFaceCount, identity, pad, duplicate, padError });
+  // Verdict yang lebih berat (fraud/curiga) tidak boleh turun menjadi valid
+  // saat dicek ulang; kenaikan (curiga -> fraud) tetap diizinkan.
+  const severity = { valid: 0, suspect: 1, fraud: 2 };
+  const existing = db.prepare('SELECT * FROM attendance_fraud_checks WHERE attendance_id = ?').get(id);
+  if (existing && severity[existing.verdict] > severity[evaluated.verdict]) {
+    return fraudCheckPublic(existing);
+  }
   const ts = now();
   db.prepare(
     `INSERT INTO attendance_fraud_checks
