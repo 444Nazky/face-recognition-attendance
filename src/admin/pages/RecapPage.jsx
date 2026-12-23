@@ -38,7 +38,9 @@ export default function RecapPage({ users, attendance, notify }) {
         Nama: r.user.name,
         Username: r.user.username,
         NIP: r.user.nip || '',
-        Departemen: r.user.department || '',
+        'Kebun/Divisi': r.user.department || '',
+        Kemandoran: r.user.kemandoran || '',
+        Jabatan: r.user.position || '',
         'Hari hadir': r.days,
         'Total log': r.logs,
       }));

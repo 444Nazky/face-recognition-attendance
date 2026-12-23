@@ -243,6 +243,7 @@ for (const [name, ddl] of [
   ['employee_id', 'TEXT'],
   ['active', 'INTEGER NOT NULL DEFAULT 1'],
   ['department_id', 'INTEGER'],
+  ['kemandoran', "TEXT NOT NULL DEFAULT ''"],
   ['enrollment_status', "TEXT NOT NULL DEFAULT 'not_enrolled'"],
   ['current_template_version', 'INTEGER NOT NULL DEFAULT 0'],
 ]) addColumnIfMissing('users', name, ddl);

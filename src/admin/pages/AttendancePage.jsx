@@ -47,7 +47,7 @@ export default function AttendancePage({ users, attendance }) {
     if (!q) return rangeRecords;
     return rangeRecords.filter((r) => {
       const u = userByName.get(r.username);
-      return [r.name, r.username, u?.nip, u?.department, u?.position].some((v) =>
+      return [r.name, r.username, u?.nip, u?.department, u?.kemandoran, u?.position].some((v) =>
         String(v || '').toLowerCase().includes(q)
       );
     });

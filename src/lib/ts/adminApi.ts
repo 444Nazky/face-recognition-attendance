@@ -15,6 +15,7 @@ export type Employee = {
   department: string;
   departmentId: number | null;
   position: string;
+  kemandoran: string;
   active: boolean;
   enrollmentStatus: string;
   currentTemplateVersion: number;
@@ -157,9 +158,9 @@ export const adminApi = {
   listEmployees: (search = '') =>
     request<{ employees: Employee[] }>(`/employees${search ? `?search=${encodeURIComponent(search)}` : ''}`),
   getEmployee: (id: number) => request<{ employee: Employee }>(`/employees/${id}`),
-  createEmployee: (payload: { name: string; employeeId: string; nip?: string; department?: string; departmentId?: number | null; active?: boolean }) =>
+  createEmployee: (payload: { name: string; employeeId: string; nip?: string; department?: string; departmentId?: number | null; position?: string; kemandoran?: string; active?: boolean }) =>
     request<{ employee: Employee }>('/employees', { method: 'POST', body: payload }),
-  updateEmployee: (id: number, payload: Partial<{ name: string; employeeId: string; nip: string; department: string; departmentId: number | null; position: string; active: boolean }>) =>
+  updateEmployee: (id: number, payload: Partial<{ name: string; employeeId: string; nip: string; department: string; departmentId: number | null; position: string; kemandoran: string; active: boolean }>) =>
     request<{ employee: Employee }>(`/employees/${id}`, { method: 'PUT', body: payload }),
   saveEmployeeFace: (id: number, payload: { descriptors: number[][]; avatar?: string; qualityScore?: number }) =>
     request<{ employee: Employee; template: { id: number; templateVersion: number } }>(`/employees/${id}/face`, { method: 'POST', body: payload }),

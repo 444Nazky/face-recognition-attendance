@@ -118,7 +118,7 @@ export default function AdminApp() {
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return employees;
-    return employees.filter((u) => [u.name, u.employeeId, u.nip, u.department, u.username].some((v) => String(v || '').toLowerCase().includes(q)));
+    return employees.filter((u) => [u.name, u.employeeId, u.nip, u.department, u.kemandoran, u.position, u.username].some((v) => String(v || '').toLowerCase().includes(q)));
   }, [employees, search]);
 
   async function handleLogout() {

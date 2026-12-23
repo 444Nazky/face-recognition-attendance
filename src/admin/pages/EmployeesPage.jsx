@@ -35,13 +35,15 @@ export default function EmployeesPage({ users, stats, loading, search, onSearch,
             </div>
           ) : (
             <table className="table">
-              <thead><tr><th>Karyawan</th><th>Employee ID / NIP</th><th>Departemen</th><th>Status</th><th>Biometrik</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
+              <thead><tr><th>Karyawan</th><th>Employee ID / NIP</th><th>Kebun/Divisi</th><th>Kemandoran</th><th>Jabatan</th><th>Status</th><th>Biometrik</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
               <tbody>
                 {users.map((u, idx) => (
                   <tr key={u.id}>
                     <td><div className="emp"><span className={`av ${AV_COLORS[idx % AV_COLORS.length]}`}>{initials(u.name)}</span><div><strong>{u.name}</strong><span>@{u.username}</span></div></div></td>
                     <td className="num">{u.employeeId || '—'}<br /><span className="panel-sub">{u.nip || '—'}</span></td>
                     <td>{u.department || '—'}</td>
+                    <td>{u.kemandoran || '—'}</td>
+                    <td>{u.position || '—'}</td>
                     <td>{u.active ? <span className="badge ok"><i className="badge-dot" />Aktif</span> : <span className="badge leave">Nonaktif</span>}</td>
                     <td>
                       {u.enrollmentStatus === 'approved'

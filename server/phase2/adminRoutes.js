@@ -37,6 +37,8 @@ function employeePublic(row) {
     department: row.department || '',
     departmentId: row.department_id || null,
     position: row.position || '',
+    kemandoran: row.kemandoran || '',
+    position: row.position || '',
     active: Boolean(row.active),
     enrollmentStatus: row.enrollment_status || 'not_enrolled',
     currentTemplateVersion: row.current_template_version || 0,
@@ -88,7 +90,7 @@ function buildEmployeePayload(body) {
   if (departmentId != null) {
     if (!Number.isInteger(departmentId) || departmentId <= 0) throw Object.assign(new Error('Department ID tidak valid'), { status: 422 });
     const dept = db.prepare('SELECT * FROM departments WHERE id = ?').get(departmentId);
-    if (!dept) throw Object.assign(new Error('Departemen tidak ditemukan'), { status: 404 });
+    if (!dept) throw Object.assign(new Error('Kebun/Divisi tidak ditemukan'), { status: 404 });
     departmentName = dept.name;
   } else if (departmentName) {
     let dept = db.prepare('SELECT * FROM departments WHERE name = ? COLLATE NOCASE').get(departmentName);
@@ -99,7 +101,16 @@ function buildEmployeePayload(body) {
     departmentId = dept.id;
     departmentName = dept.name;
   }
-  return { name, employeeId, departmentName, departmentId, nip: String(body?.nip || '').trim(), active: body?.active === false ? 0 : 1 };
+  return {
+    name,
+    employeeId,
+    departmentName,
+    departmentId,
+    nip: String(body?.nip || '').trim(),
+    position: String(body?.position || '').trim(),
+    kemandoran: String(body?.kemandoran || '').trim(),
+    active: body?.active === false ? 0 : 1,
+  };
 }
 
 function usernameFor(name, excludeId = null) {
@@ -137,7 +148,7 @@ router.post('/departments', requirePermission('employees.write'), (req, res) => 
 router.get('/employees', requirePermission('employees.read'), (req, res) => {
   const q = String(req.query.search || '').trim().toLowerCase();
   const rows = db.prepare('SELECT * FROM users ORDER BY id DESC').all();
-  const filtered = q ? rows.filter((r) => [r.name, r.employee_id, r.nip, r.department, r.username, r.position].some((v) => String(v || '').toLowerCase().includes(q))) : rows;
+  const filtered = q ? rows.filter((r) => [r.name, r.employee_id, r.nip, r.department, r.username, r.position, r.kemandoran].some((v) => String(v || '').toLowerCase().includes(q))) : rows;
   res.json({ employees: filtered.map(employeePublic) });
 });
 
@@ -158,11 +169,11 @@ router.post('/employees', requirePermission('employees.write'), (req, res) => {
     const pwHash = crypto.createHash('sha256').update(`${salt}${randomPw}`).digest('hex');
     const ts = now();
     const info = db.prepare(
-      `INSERT INTO users (name, username, password_hash, password_salt, role, nip, department, position, pattern, avatar, face_descriptors, created_at, updated_at, employee_id, active, department_id, enrollment_status, current_template_version)
-       VALUES (?, ?, ?, ?, 'personal', ?, ?, '', '', '', '[]', ?, ?, ?, ?, ?, 'not_enrolled', 0)`
-    ).run(p.name, username, pwHash, salt, p.nip, p.departmentName, ts, ts, p.employeeId, p.active, p.departmentId);
+      `INSERT INTO users (name, username, password_hash, password_salt, role, nip, department, position, kemandoran, pattern, avatar, face_descriptors, created_at, updated_at, employee_id, active, department_id, enrollment_status, current_template_version)
+       VALUES (?, ?, ?, ?, 'personal', ?, ?, ?, ?, '', '', '[]', ?, ?, ?, ?, ?, 'not_enrolled', 0)`
+    ).run(p.name, username, pwHash, salt, p.nip, p.departmentName, p.position, p.kemandoran, ts, ts, p.employeeId, p.active, p.departmentId);
     const row = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
-    logAudit({ actorType: 'admin', actorId: req.admin.id, action: 'employee.create', targetType: 'employee', targetId: row.id, details: { employeeId: p.employeeId, departmentId: p.departmentId }, req });
+    logAudit({ actorType: 'admin', actorId: req.admin.id, action: 'employee.create', targetType: 'employee', targetId: row.id, details: { employeeId: p.employeeId, departmentId: p.departmentId, position: p.position, kemandoran: p.kemandoran }, req });
     res.status(201).json({ employee: employeePublic(row) });
   } catch (err) { sendError(res, err); }
 });
@@ -183,7 +194,7 @@ router.put('/employees/:id', requirePermission('employees.write'), (req, res) =>
     let deptId = body.departmentId !== undefined ? (body.departmentId === null || body.departmentId === '' ? null : Number(body.departmentId)) : row.department_id;
     if (body.departmentId !== undefined && deptId != null) {
       const d = db.prepare('SELECT * FROM departments WHERE id = ?').get(deptId);
-      if (!d) throw Object.assign(new Error('Departemen tidak ditemukan'), { status: 404 });
+      if (!d) throw Object.assign(new Error('Kebun/Divisi tidak ditemukan'), { status: 404 });
       deptName = d.name;
     } else if (body.department != null && deptName) {
       let d = db.prepare('SELECT * FROM departments WHERE name = ? COLLATE NOCASE').get(deptName);
@@ -196,8 +207,9 @@ router.put('/employees/:id', requirePermission('employees.write'), (req, res) =>
     const nextActive = body.active !== undefined ? (body.active ? 1 : 0) : row.active;
     const nextNip = body.nip !== undefined ? String(body.nip).trim() : (row.nip || '');
     const nextPosition = body.position !== undefined ? String(body.position).trim() : (row.position || '');
-    db.prepare(`UPDATE users SET name = ?, employee_id = ?, nip = ?, department = ?, department_id = ?, position = ?, active = ?, updated_at = ? WHERE id = ?`)
-      .run(nextName, nextEmployeeId, nextNip, deptName, deptId, nextPosition, nextActive, now(), id);
+    const nextKemandoran = body.kemandoran !== undefined ? String(body.kemandoran).trim() : (row.kemandoran || '');
+    db.prepare(`UPDATE users SET name = ?, employee_id = ?, nip = ?, department = ?, department_id = ?, position = ?, kemandoran = ?, active = ?, updated_at = ? WHERE id = ?`)
+      .run(nextName, nextEmployeeId, nextNip, deptName, deptId, nextPosition, nextKemandoran, nextActive, now(), id);
     if (nextActive !== row.active) {
       logAudit({ actorType: 'admin', actorId: req.admin.id, action: nextActive ? 'employee.activate' : 'employee.deactivate', targetType: 'employee', targetId: id, details: { previous: Boolean(row.active), next: Boolean(nextActive) }, req });
       touchPackageAfterMutation(`admin:${req.admin.id}`);

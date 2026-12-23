@@ -9,6 +9,8 @@ export default function EmployeeModal({ employee, onClose, onSaved, notify }) {
     employeeId: employee?.employeeId || '',
     nip: employee?.nip || '',
     department: employee?.department || '',
+    kemandoran: employee?.kemandoran || '',
+    position: employee?.position || '',
     active: employee?.active !== false,
   });
   const [busy, setBusy] = useState(false);
@@ -21,8 +23,8 @@ export default function EmployeeModal({ employee, onClose, onSaved, notify }) {
     if (!form.employeeId.trim()) { setError('Employee ID wajib diisi.'); return; }
     setBusy(true); setError('');
     try {
-      if (editing) await adminApi.updateEmployee(employee.id, { ...form, name: form.name.trim(), employeeId: form.employeeId.trim(), nip: form.nip.trim(), department: form.department.trim() });
-      else await adminApi.createEmployee({ ...form, name: form.name.trim(), employeeId: form.employeeId.trim(), nip: form.nip.trim(), department: form.department.trim() });
+      if (editing) await adminApi.updateEmployee(employee.id, { ...form, name: form.name.trim(), employeeId: form.employeeId.trim(), nip: form.nip.trim(), department: form.department.trim(), kemandoran: form.kemandoran.trim(), position: form.position.trim() });
+      else await adminApi.createEmployee({ ...form, name: form.name.trim(), employeeId: form.employeeId.trim(), nip: form.nip.trim(), department: form.department.trim(), kemandoran: form.kemandoran.trim(), position: form.position.trim() });
       notify(editing ? 'Data karyawan diperbarui.' : 'Karyawan baru ditambahkan.', 'success');
       onSaved();
     } catch (err) {
@@ -42,7 +44,9 @@ export default function EmployeeModal({ employee, onClose, onSaved, notify }) {
             <div className="field-group"><label>Nama lengkap</label><div className="input"><Icon name="user" size={14} /><input value={form.name} onChange={(e) => set('name', e.target.value)} /></div></div>
             <div className="field-group"><label>Employee ID</label><div className="input"><Icon name="user" size={14} /><input value={form.employeeId} onChange={(e) => set('employeeId', e.target.value)} placeholder="Contoh: EMP-001" autoComplete="off" /></div></div>
             <div className="field-group"><label>NIP</label><div className="input"><Icon name="user" size={14} /><input value={form.nip} onChange={(e) => set('nip', e.target.value)} /></div></div>
-            <div className="field-group"><label>Departemen</label><div className="input"><Icon name="grid" size={14} /><input value={form.department} onChange={(e) => set('department', e.target.value)} /></div></div>
+            <div className="field-group"><label>Kebun/Divisi</label><div className="input"><Icon name="grid" size={14} /><input value={form.department} onChange={(e) => set('department', e.target.value)} placeholder="Contoh: Kebun Inti / Divisi 1" /></div></div>
+            <div className="field-group"><label>Kemandoran</label><div className="input"><Icon name="pin" size={14} /><input value={form.kemandoran} onChange={(e) => set('kemandoran', e.target.value)} placeholder="Contoh: Mandoran A" /></div></div>
+            <div className="field-group"><label>Jabatan</label><div className="input"><Icon name="user" size={14} /><input value={form.position} onChange={(e) => set('position', e.target.value)} placeholder="Contoh: Mandor Panen" /></div></div>
           </div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
             <input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} /> Aktif

@@ -120,6 +120,7 @@ function publicUser(row) {
     nip: row.nip,
     department: row.department,
     position: row.position,
+    kemandoran: row.kemandoran || '',
     pattern: row.pattern || '',
     avatar: row.avatar || '',
     hasFace: Array.isArray(faceDescriptors) && faceDescriptors.length > 0,
@@ -291,6 +292,7 @@ app.post('/api/users', requireAdmin, (req, res) => {
       nip = '',
       department = '',
       position = '',
+      kemandoran = '',
       pattern = '',
       avatar = '',
       faceDescriptors = [],
@@ -331,8 +333,8 @@ app.post('/api/users', requireAdmin, (req, res) => {
 
     const info = db
       .prepare(
-        `INSERT INTO users (name, username, password_hash, password_salt, role, nip, department, position, pattern, avatar, face_descriptors, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO users (name, username, password_hash, password_salt, role, nip, department, position, kemandoran, pattern, avatar, face_descriptors, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         rawName,
@@ -343,6 +345,7 @@ app.post('/api/users', requireAdmin, (req, res) => {
         String(nip || '').trim(),
         String(department || '').trim(),
         String(position || '').trim(),
+        String(kemandoran || '').trim(),
         String(pattern || ''),
         String(avatar || ''),
         JSON.stringify(descriptors),
@@ -385,7 +388,7 @@ app.put('/api/users/:id', requireAdmin, (req, res) => {
 
     db.prepare(
       `UPDATE users SET name = ?, username = ?, password_hash = ?, password_salt = ?, role = ?, nip = ?, department = ?,
-       position = ?, pattern = ?, avatar = ?, face_descriptors = ?, updated_at = ? WHERE id = ?`
+       position = ?, kemandoran = ?, pattern = ?, avatar = ?, face_descriptors = ?, updated_at = ? WHERE id = ?`
     ).run(
       body.name != null ? String(body.name).trim() : row.name,
       username,
@@ -395,6 +398,7 @@ app.put('/api/users/:id', requireAdmin, (req, res) => {
       body.nip != null ? String(body.nip).trim() : row.nip,
       body.department != null ? String(body.department).trim() : row.department,
       body.position != null ? String(body.position).trim() : row.position,
+      body.kemandoran != null ? String(body.kemandoran).trim() : (row.kemandoran || ''),
       body.pattern != null ? String(body.pattern) : row.pattern,
       body.avatar != null ? String(body.avatar) : row.avatar,
       JSON.stringify(descriptors),

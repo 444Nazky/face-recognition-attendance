@@ -86,6 +86,8 @@ function buildSnapshotManifest(packageVersion) {
       employeeId: u.employee_id || u.username,
       name: u.name,
       department: u.department || '',
+      position: u.position || '',
+      kemandoran: u.kemandoran || '',
       active: Boolean(u.active),
       enrollmentStatus: u.enrollment_status || 'not_enrolled',
       currentTemplateVersion: u.current_template_version || 0,
