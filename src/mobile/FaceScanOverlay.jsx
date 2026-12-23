@@ -16,14 +16,13 @@ import {
 } from '../lib/face.js';
 import { getDailyState, todayStr } from '../lib/store.js';
 import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.js';
+import { SCAN_COOLDOWN_DEFAULT_SEC, normalizeCooldownSec } from '../lib/scanPolicy.js';
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
 // bingkai supaya descriptor cukup stabil.
 const SCAN_SAMPLE_WINDOW = 2;
 const SCAN_STABLE_FRAMES = 1;
-// Feedback sukses/gagal tampil 2,5 detik lalu kamera kembali ke kondisi siap.
-const FEEDBACK_MS = 2500;
-// Jeda antar siklus deteksi singkat agar wajah dikenal selesai di bawah 1 detik.
+// Feedback sukses/gagal tampil sesuai jeda scan 1-10 detik (default 3 detik) lalu kamera kembali siap.
 const SCAN_TICK_MS = 16;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
@@ -70,7 +69,9 @@ export default function FaceScanOverlay({
   requestedType = 'in',
   geofence = null,
   guardReady = true,
+  cooldownSec = SCAN_COOLDOWN_DEFAULT_SEC,
 }) {
+  const feedbackMs = normalizeCooldownSec(cooldownSec) * 1000;
   const [phase, setPhase] = useState('starting'); // starting | ready | scanning | success | error
   const [cameraOn, setCameraOn] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -232,7 +233,7 @@ export default function FaceScanOverlay({
 
     const scheduleReset = () => {
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-      resetTimerRef.current = setTimeout(resetToReady, FEEDBACK_MS);
+      resetTimerRef.current = setTimeout(resetToReady, feedbackMs);
     };
 
     const queueResult = (commit) => {
@@ -284,7 +285,7 @@ export default function FaceScanOverlay({
         scanStartRef.current = 0;
         evidenceRef.current = [];
         lastEvidenceAtRef.current = 0;
-        skipUntilRef.current = Date.now() + FEEDBACK_MS;
+        skipUntilRef.current = Date.now() + feedbackMs;
         setHintText('');
         setVerifiedUser({
           name: match.name || '',
@@ -324,7 +325,7 @@ export default function FaceScanOverlay({
         scanStartRef.current = 0;
         evidenceRef.current = [];
         lastEvidenceAtRef.current = 0;
-        skipUntilRef.current = Date.now() + FEEDBACK_MS;
+        skipUntilRef.current = Date.now() + feedbackMs;
         setProgress(0);
         setHintText('');
         setVerifiedUser(null);
@@ -669,7 +670,7 @@ export default function FaceScanOverlay({
             <span className="scan-toast-time">{toastInfo.time}</span>
           </div>
           <div className="scan-toast-bar-track">
-            <div className="scan-toast-bar" />
+            <div className="scan-toast-bar" style={{ animationDuration: `${feedbackMs}ms` }} />
           </div>
         </div>
       )}

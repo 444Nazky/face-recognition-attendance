@@ -3465,6 +3465,84 @@ body:has(.m-shell) {
   flex: 1;
 }
 
+/* Pengaturan jeda waktu tiap scan (slider 1-10 detik). */
+.scan-delay-card .server-card-head {
+  align-items: flex-start;
+}
+.scan-delay-card .pill {
+  flex: none;
+}
+.scan-delay-control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.scan-delay-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.scan-delay-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--track);
+  border: 1px solid var(--line);
+}
+.scan-delay-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -10px;
+  border-radius: 50%;
+  border: 3px solid var(--surface);
+  background: var(--primary);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
+  cursor: grab;
+}
+.scan-delay-range::-webkit-slider-thumb:active {
+  cursor: grabbing;
+}
+.scan-delay-range::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--track);
+  border: 1px solid var(--line);
+}
+.scan-delay-range::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid var(--surface);
+  background: var(--primary);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
+  cursor: grab;
+}
+.scan-delay-range:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+.scan-delay-scale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: var(--mut);
+}
+.scan-delay-scale strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary-text);
+  font-variant-numeric: tabular-nums;
+}
+
 
 /* Hilangkan kotak fokus biru saat tombol disentuh di aplikasi mobile. */
 .m-shell button,

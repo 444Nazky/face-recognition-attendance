@@ -7,11 +7,13 @@ import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
   getAttendance,
   getEndpoint,
+  getScanCooldownSec,
   getServerName,
   getSyncData,
   normalizeEndpoint,
   saveAttendance,
   setEndpoint as persistEndpoint,
+  setScanCooldownSec,
   setServerName as persistServerName,
   setSyncData,
   todayStr,
@@ -21,6 +23,7 @@ import { setGeofenceEnabled } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
 import { warmupFaceModels } from '../lib/face.js';
+import { SCAN_COOLDOWN_MAX_SEC, SCAN_COOLDOWN_MIN_SEC } from '../lib/scanPolicy.js';
 
 // Development: GPS/geofencing, fake GPS, dan validasi waktu otomatis
 // diaktifkan lagi setelah tahap dasar scan & sinkronisasi stabil.
@@ -182,7 +185,7 @@ function SyncCard({ kind, title, card }) {
 }
 
 /* ---------------- Pengaturan / Server ---------------- */
-function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, onSync, onUpdate }) {
+function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, onSync, onUpdate, scanCooldownSec, onScanCooldownChange }) {
   const [name, setName] = useState(serverName);
   const [url, setUrl] = useState(endpoint);
   const [editing, setEditing] = useState(false);
@@ -290,6 +293,34 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
         </div>
 
         {draftNote && <p className="draft-note">{draftNote}</p>}
+      </div>
+
+      <div className="card server-card scan-delay-card">
+        <div className="server-card-head">
+          <div>
+            <h2 className="h2">Jeda Waktu Tiap Scan</h2>
+            <p className="sub">Waktu tunggu setelah satu hasil scan sebelum pemindaian berikutnya dimulai.</p>
+          </div>
+          <span className="pill info-pill tiny-pill">{scanCooldownSec} detik</span>
+        </div>
+        <div className="scan-delay-control">
+          <input
+            id="scan-cooldown"
+            className="scan-delay-range"
+            type="range"
+            min={SCAN_COOLDOWN_MIN_SEC}
+            max={SCAN_COOLDOWN_MAX_SEC}
+            step="1"
+            value={scanCooldownSec}
+            onChange={(e) => onScanCooldownChange(Number(e.target.value))}
+            aria-label="Jeda waktu tiap scan dalam detik"
+          />
+          <div className="scan-delay-scale" aria-hidden="true">
+            <span>{SCAN_COOLDOWN_MIN_SEC} detik</span>
+            <strong>{scanCooldownSec} detik</strong>
+            <span>{SCAN_COOLDOWN_MAX_SEC} detik</span>
+          </div>
+        </div>
       </div>
 
       {banner && (
@@ -474,6 +505,7 @@ export default function MobileApp() {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanMode, setScanMode] = useState('in');
   const [scanGuardReady, setScanGuardReady] = useState(true);
+  const [scanCooldownSec, setScanCooldownSecState] = useState(getScanCooldownSec);
   const [geofence, setGeofence] = useState(null);
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
@@ -814,6 +846,7 @@ export default function MobileApp() {
         requestedType={scanMode}
         geofence={geofence}
         guardReady={scanGuardReady}
+        cooldownSec={scanCooldownSec}
       />
     );
   }
@@ -846,6 +879,8 @@ export default function MobileApp() {
             syncing={syncing}
             onSync={handleSync}
             onUpdate={handleUpdate}
+            scanCooldownSec={scanCooldownSec}
+            onScanCooldownChange={(value) => setScanCooldownSecState(setScanCooldownSec(value))}
           />
         )}
 
