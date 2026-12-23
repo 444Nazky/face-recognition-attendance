@@ -10,6 +10,7 @@ import db from './db.js';
 import adminRouter from './phase2/adminRoutes.js';
 import deviceRouter from './phase2/deviceRoutes.js';
 import { requireAdmin } from './phase2/auth.js';
+import { EMBEDDING_CONTRACT, validateFaceDescriptors } from './embeddingContract.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, '..');
@@ -134,14 +135,7 @@ function timestamp() {
 }
 
 function validateDescriptors(faceDescriptors) {
-  if (faceDescriptors == null) return [];
-  if (!Array.isArray(faceDescriptors)) throw new Error('faceDescriptors harus berupa array');
-  return faceDescriptors.map((d) => {
-    if (!Array.isArray(d) || d.length !== 128 || d.some((n) => typeof n !== 'number' || !Number.isFinite(n))) {
-      throw new Error('Setiap face descriptor harus terdiri dari 128 angka');
-    }
-    return d;
-  });
+  return validateFaceDescriptors(faceDescriptors, EMBEDDING_CONTRACT);
 }
 
 app.get('/api/health', (_req, res) => {
@@ -182,6 +176,7 @@ app.get('/api/sync', (_req, res) => {
   const locations = db.prepare('SELECT * FROM locations ORDER BY active DESC, name ASC').all();
   res.json({
     serverTime: timestamp(),
+    embedding: { ...EMBEDDING_CONTRACT },
     users: rows.map(syncUser),
     locations: locations.map(publicLocation),
     settings: { geofenceEnabled: geofenceEnabled() },

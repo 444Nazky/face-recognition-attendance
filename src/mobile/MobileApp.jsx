@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceScanOverlay from './FaceScanOverlay.jsx';
+import { validateSyncedUsers } from '../lib/embeddingContract.js';
 import { api } from '../lib/api.js';
 import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
@@ -762,7 +763,9 @@ export default function MobileApp() {
     const downloadTask = (async () => {
       try {
         const res = await api.sync(endpoint);
-        const users = res.users || [];
+        const validated = validateSyncedUsers(res.users || [], res.embedding);
+        if (!validated.ok) throw new Error(validated.error);
+        const users = validated.users;
         const faces = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
         const sameData = JSON.stringify(users) === JSON.stringify(localUsers);
         if (Array.isArray(res.locations)) saveLocations(res.locations);
@@ -771,7 +774,7 @@ export default function MobileApp() {
         await minCheck;
 
         if (sameData) {
-          const data = setSyncData(res.serverTime, users);
+          const data = setSyncData(res.serverTime, users, res.embedding);
           setSyncDataState(data);
           run.download.items = [{ key: 'check', label: 'Memeriksa pembaruan server...', total: 1, done: 1 }];
           publish();
@@ -799,7 +802,7 @@ export default function MobileApp() {
           await sleep(900 / steps);
         }
 
-        const data = setSyncData(res.serverTime, users);
+        const data = setSyncData(res.serverTime, users, res.embedding);
         setSyncDataState(data);
 
         run.download.state = 'done';

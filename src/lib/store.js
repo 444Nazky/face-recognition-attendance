@@ -70,15 +70,22 @@ export function setServerName(name) {
 }
 
 export function getSyncData() {
-  return read(KEYS.sync, { syncedAt: null, serverTime: null, clockOffsetMs: 0, users: [] });
+  return read(KEYS.sync, {
+    syncedAt: null,
+    serverTime: null,
+    clockOffsetMs: 0,
+    embedding: null,
+    users: [],
+  });
 }
 
-export function setSyncData(serverTime, users) {
+export function setSyncData(serverTime, users, embedding = null) {
   const offset = serverTime ? new Date(serverTime).getTime() - Date.now() : 0;
   const data = {
     syncedAt: new Date().toISOString(),
     serverTime,
     clockOffsetMs: Number.isFinite(offset) ? offset : 0,
+    embedding: embedding || null,
     users: Array.isArray(users) ? users : [],
   };
   write(KEYS.sync, data);

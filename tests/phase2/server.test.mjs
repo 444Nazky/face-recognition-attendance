@@ -107,6 +107,9 @@ test('employee lifecycle + consent + supervised enrollment + template versioning
   assert.equal(cfg.enabled, true);
   assert.equal(cfg.rawPhotosStored, false);
   assert.deepEqual(cfg.poses, ['front', 'left', 'right']);
+  assert.equal(cfg.contractCompatible, true);
+  assert.equal(cfg.embeddingContract.modelId, 'experimental-browser-faceapi-128');
+  assert.equal(cfg.embeddingContract.dimension, 128);
 
   // enrollment without consent must fail
   const noConsent = await fetch(`${base}/api/admin/enrollment/sessions`, {
@@ -172,6 +175,8 @@ test('employee lifecycle + consent + supervised enrollment + template versioning
   assert.equal(empAfter.employee.enrollmentStatus, 'approved');
   assert.equal(empAfter.employee.currentTemplateVersion, 1);
   const syncAfterApprove = await (await fetch(`${base}/api/sync`)).json();
+  assert.equal(syncAfterApprove.embedding.modelId, 'experimental-browser-faceapi-128');
+  assert.equal(syncAfterApprove.embedding.dimension, 128);
   const syncedEmployee = syncAfterApprove.users.find((u) => u.name === 'Budi Test');
   assert.equal(syncedEmployee.faceDescriptors.length, 3);
   assert.ok(syncedEmployee.faceDescriptors.every((d) => Array.isArray(d) && d.length === 128));

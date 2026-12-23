@@ -4,6 +4,7 @@ import db from '../db.js';
 import { logAudit } from './audit.js';
 import { loginAdmin, logoutAdmin, requireAdmin, requireCsrf, requirePermission, sessionInfo, publicAdmin } from './auth.js';
 import { getOfflineTtlHours, setSetting, ensureLatestPackage, buildNewPackage, getSetting, touchPackageAfterMutation } from './packageService.js';
+import { EMBEDDING_CONTRACT } from '../embeddingContract.js';
 
 const router = express.Router();
 const now = () => new Date().toISOString();
@@ -16,7 +17,7 @@ function enrollmentEnabled() {
   return process.env.NODE_ENV !== 'production';
 }
 function configuredEnrollmentModel() {
-  return process.env.BIOMETRIC_ENROLLMENT_MODEL || 'experimental-browser-faceapi-128';
+  return process.env.BIOMETRIC_ENROLLMENT_MODEL || EMBEDDING_CONTRACT.modelId;
 }
 
 router.post('/login', loginAdmin);
@@ -254,12 +255,17 @@ router.post('/consents/:id/withdraw', requirePermission('enrollment.write'), (re
 router.get('/enrollment/config', requirePermission('enrollment.read'), (_req, res) => {
   const modelId = configuredEnrollmentModel();
   const model = db.prepare('SELECT * FROM biometric_models WHERE id = ?').get(modelId);
+  const contractCompatible = Boolean(model) &&
+    model.id === EMBEDDING_CONTRACT.modelId &&
+    Number(model.dimension) === EMBEDDING_CONTRACT.dimension;
   res.json({
-    enabled: enrollmentEnabled() && Boolean(model),
+    enabled: enrollmentEnabled() && contractCompatible,
     model: model ? {
       id: model.id, role: model.role, displayName: model.display_name, dimension: model.dimension,
       licenseStatus: model.license_status, productionEnabled: Boolean(model.production_enabled),
     } : { id: modelId, missing: true },
+    embeddingContract: { ...EMBEDDING_CONTRACT },
+    contractCompatible,
     poses: POSES,
     rawPhotosStored: false,
     notice: 'Experimental enrollment pipeline; not production biometric validated.',
@@ -297,6 +303,9 @@ router.post('/enrollment/sessions', requirePermission('enrollment.write'), (req,
     if (modelId !== configuredEnrollmentModel()) throw Object.assign(new Error('Model embedding tidak diizinkan oleh konfigurasi server'), { status: 422 });
     const model = db.prepare("SELECT * FROM biometric_models WHERE id = ? AND role = 'embedding'").get(modelId);
     if (!model) throw Object.assign(new Error('Model embedding tidak terdaftar'), { status: 422 });
+    if (model.id !== EMBEDDING_CONTRACT.modelId || Number(model.dimension) !== EMBEDDING_CONTRACT.dimension) {
+      throw Object.assign(new Error('Model embedding tidak kompatibel dengan kontrak aplikasi mobile'), { status: 422 });
+    }
     const ts = now();
     const info = db.prepare(
       `INSERT INTO enrollment_sessions (employee_id, created_by_admin_id, consent_record_id, model_id, dimension, status, created_at, updated_at)
