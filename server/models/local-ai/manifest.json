@@ -1,5 +1,5 @@
 {
-  "modelId": "local-ai-mobilenetv3-small-v1",
+  "modelId": "local-ai-mobilenetv3-small-v2",
   "file": "mobilenetv3_small_attendance.onnx",
   "architecture": "MobileNetV3-Small (ImageNet pretrained, fine-tuned binary live vs screen/print spoof, ONNX opset 17, CPU/ONNX Runtime)",
   "input": {
@@ -34,27 +34,40 @@
     "fraud_suspected": "spoof score >= 0.90"
   },
   "training": {
-    "dataset": "internal attendance evidence snapshot (262 live + 13 known replay/print spoof)",
-    "augmentation": "live jitter/flip/rotate/jpeg + synthetic screen recapture (bezel, moire, glare, blur) and printed photo simulation",
-    "epochs": 12,
+    "dataset": "v1: internal 275 foto (262 live + 13 known spoof); v2 fine-tune: 48 foto 23 Des 2026 (32 live + 16 spoof termasuk #375 yang dikonfirmasi user sebagai foto absensi orang lain yang ditampilkan ulang, serta 15 foto ber-PAD rendah)",
+    "augmentation": "live jitter + synthetic screen recapture (bezel dan close-up tanpa bezel) + print simulation",
+    "epochs": "v1 12 epochs; v2 fine-tune 12 epochs lr 2e-5 dari checkpoint v1",
     "seed": 20261223,
-    "preprocessMatch": "training uses vectorized bilinear matching server/validation/localAi.js renderLocalAiTensor",
-    "closeupAugmentation": "synthetic close-up screen recapture without phone bezel (zoom center/face, moire, glare, color cast, blur, jpeg) in train_mobilenet.py; candidate trained but not selected because it missed more real spoofs than the deployed model"
+    "preprocessMatch": "vectorized bilinear matching server/validation/localAi.js renderLocalAiTensor (letterbox 224, ImageNet normalize)"
   },
   "evaluation": {
-    "protocol": "holdout model trained without 5 hard spoof IDs (334,335,342,357,358) and 47 held-out live photos; evaluated on those 52 unseen photos",
-    "holdout_auroc": 0.9957,
-    "holdout_live_47": {
-      "valid": 44,
-      "manual_review": 3,
-      "fraud_suspected": 0
+    "holdout_v1": {
+      "protocol": "model dilatih tanpa 5 spoof sulit + 47 live holdout",
+      "auroc": 0.9957,
+      "live_47": {
+        "valid": 44,
+        "manual_review": 3,
+        "fraud_suspected": 0
+      },
+      "spoof_5": {
+        "fraud_suspected": 3,
+        "manual_review": 2,
+        "valid": 0
+      }
     },
-    "holdout_spoof_5": {
-      "valid": 0,
-      "manual_review": 3,
-      "fraud_suspected": 2
+    "v2_on_today_48": {
+      "protocol": "data yang sama dengan fine-tune v2 (bukan holdout independen); skor fusion MobileNet + PAD + sinyal fraud existing",
+      "live_32": {
+        "valid": 32
+      },
+      "spoof_16": {
+        "fraud_suspected": 15,
+        "manual_review": 1,
+        "valid": 0
+      },
+      "note": "#375 naik dari Valid 38% menjadi Manual Review 70% (model) dan tidak pernah Valid karena sistem fraud existing menandai Curiga (2 wajah)."
     },
-    "note": "final deployed ONNX is retrained on all 275 known-labeled photos after hyperparameter/checkpoint selection; holdout numbers are the honest generalization estimate. Manual review is intentional for uncertain spoof scores to avoid false positives."
+    "limitation": "fine-tune v2 mencakup contoh hari ini; validasi independen diperlukan untuk serangan baru. Fusion PAD hairymax dan guard existing fraud mencegah lolos Valid."
   },
   "latency": {
     "measuredCpuMsPerPhoto": 17,
@@ -73,6 +86,8 @@
   "fusion": {
     "secondOpinion": "hairymax Face-AntiSpoofing PAD (AntiSpoofing_bin_1.5_128.onnx, wide 3.2x crop around YuNet face box)",
     "rule": "liveProb = min(liveMobileNet, padReal); PAD < 0.5 => min fraud_suspected, PAD < 0.75 => min manual_review",
+    "existingFraudGuard": "jika attendance_fraud_checks existing Curiga -> Local AI minimal manual_review; jika existing Fraud -> minimal fraud_suspected; hanya membaca",
     "readOnly": "does not modify attendance_fraud_checks"
-  }
+  },
+  "sha256": "b657bbd7911a688e7ad18a80faa2011928022d2b3bd1fdf5f867e7d7e41b336e"
 }

@@ -20,6 +20,9 @@ Alasan tidak memilih VLM sebagai pemeriksa massal: latency puluhan detik/foto da
    - JPEG data URL -> decode `jpeg-js` -> letterbox 224x224 + normalisasi ImageNet (bilinear 2x2, identik dengan training).
    - ONNX Runtime CPU (`onnxruntime-node`, default 2 intra-op threads, bisa diatur `LOCAL_AI_THREADS`).
    - **Fusion dengan anti-spoofing hairymax**: skor PAD existing (`AntiSpoofing_bin_1.5_128.onnx`, crop lebar 3.2x di kotak wajah YuNet) dibaca sebagai second opinion. `liveProb = min(liveMobileNet, padReal)`; bila PAD < 0.50 hasil minimal Fraud Suspected, bila PAD 0.50–0.75 minimal Manual Review. Skor PAD hanya dibaca — tabel dan keputusan `attendance_fraud_checks` existing tidak diubah.
+   - **Guard kategori existing**: bila tabel `attendance_fraud_checks` existing menandai **Curiga** (mis. 2 wajah — kasus #375) maka Local AI minimal **Manual Review**; bila menandai **Fraud** maka minimal **Fraud Suspected**. Skor existing hanya dibaca, tidak diubah. Ini mencegah foto kategori curiga existing ditampilkan sebagai Valid oleh Local AI.
+   - **Setiap foto diberi marking + keterangan**: foto Valid mendapat lingkaran hijau `AI VALID` + alasan; Manual Review lingkaran oranye + alasan; Fraud Suspected lingkaran merah + alasan.
+   - **Retrain v2 (23 Des 2026)**: fine-tune dari checkpoint v1 pada 48 foto hari ini (32 live + 16 spoof, termasuk #375 yang dikonfirmasi pengguna sebagai foto absensi orang lain yang ditampilkan ulang dan 15 foto ber-PAD rendah), augmentasi close-up layar tanpa border HP. Hasil pada 48 foto: 32 live Valid (0 false Fraud), 16 spoof tidak ada yang Valid (15 Fraud Suspected + #375 Manual Review 70%). Karena contoh hari ini ikut dilatih, angka ini bukan holdout independen; estimasi generalisasi tetap dari holdout v1 (AUROC 0,9957). Model v2 sudah terpasang (`local-ai-mobilenetv3-small-v2`).
    - Output probabilitas spoof 0..1 dengan 3 verdict:
      - `valid`: spoof <= 0.50
      - `manual_review`: 0.50 < spoof < 0.90

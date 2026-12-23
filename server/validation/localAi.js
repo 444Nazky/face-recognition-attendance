@@ -207,6 +207,59 @@ export function fuseWithPad(mobileNetSpoof, padWide) {
 }
 
 /**
+ * Local AI tidak boleh menurunkan kategori sistem fraud existing (multi-wajah,
+ * duplikasi, identitas, PAD) menjadi Valid. Jika existing Curiga -> minimal
+ * Manual Review; jika existing Fraud -> minimal Fraud Suspected, beserta
+ * alasan dari sistem existing. Hanya membaca hasil existing (audit terpisah).
+ */
+export function applyExistingFraudContext(result, existingFraud) {
+  if (!result || !existingFraud || existingFraud.verdict === 'valid') return result;
+  const isFraudSignal = existingFraud.verdict === 'fraud';
+  const promoted = isFraudSignal ? 'fraud_suspected' : 'manual_review';
+  const score = Number.isFinite(Number(existingFraud.score)) ? Math.round(Number(existingFraud.score)) : null;
+  const existingMessages = Array.isArray(existingFraud.reasons)
+    ? existingFraud.reasons.map((r) => r.message).filter(Boolean)
+    : [];
+  const detail = existingMessages.length ? existingMessages.join(' ') : 'Sistem fraud existing menandai foto ini memerlukan pemeriksaan.';
+  const code = isFraudSignal ? 'existing_fraud_fraud' : 'existing_fraud_suspect';
+  const severity = isFraudSignal ? 'high' : 'medium';
+  const metrics = {
+    ...(result.metrics || {}),
+    existingFraudVerdict: existingFraud.verdict,
+    existingFraudScore: score,
+  };
+  const rank = { valid: 0, manual_review: 1, fraud_suspected: 2 };
+  if (rank[result.verdict] >= rank[promoted]) {
+    return {
+      ...result,
+      metrics,
+      reasons: [
+        ...(result.reasons || []),
+        {
+          code,
+          severity,
+          message: `Sistem fraud existing juga menandai ${isFraudSignal ? 'Fraud' : 'Curiga'} (${score ?? '-'}%): ${detail}`,
+        },
+      ],
+    };
+  }
+  return {
+    ...result,
+    verdict: promoted,
+    confidence: Math.max(Number(result.confidence) || 0, score ?? 0),
+    reasons: [
+      {
+        code,
+        severity,
+        message: `Sistem fraud existing menandai ${isFraudSignal ? 'Fraud' : 'Curiga'} (${score ?? '-'}%): ${detail} Local AI mengikuti kategori tersebut dan tidak menyatakan Valid.`,
+      },
+      ...(result.reasons || []),
+    ],
+    metrics,
+  };
+}
+
+/**
  * Mengubah probabilitas spoof menjadi verdict evaluasi:
  * - valid: spoof <= validMax
  * - fraud_suspected: spoof >= fraudMin

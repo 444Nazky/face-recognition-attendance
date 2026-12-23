@@ -116,7 +116,7 @@ const round4 = (v) => Math.round(v * 10000) / 10000;
  * ukuran foto agar bisa digambar presisi oleh dashboard pada thumbnail/preview.
  */
 export async function buildLocalAiAnnotation({ photo, image = null, result }) {
-  if (!result || result.verdict === 'valid') return null;
+  if (!result) return null;
   const img = image || decodeImageDataUrl(photo);
   let face = null;
   try {
@@ -138,9 +138,11 @@ export async function buildLocalAiAnnotation({ photo, image = null, result }) {
     normalized = clampBox({ x: 0.12, y: 0.08, width: 0.76, height: 0.84 });
     shape = 'box';
   }
-  const label = result.verdict === 'fraud_suspected' ? 'FRAUD SUSPECTED' : 'MANUAL REVIEW';
-  const color = result.verdict === 'fraud_suspected' ? 'red' : 'amber';
-  const caption = result.reasons?.[0]?.message || 'Terdeteksi indikasi tidak wajar oleh Local AI.';
+  const isFraud = result.verdict === 'fraud_suspected';
+  const isManual = result.verdict === 'manual_review';
+  const label = isFraud ? 'FRAUD SUSPECTED' : isManual ? 'MANUAL REVIEW' : 'AI VALID';
+  const color = isFraud ? 'red' : isManual ? 'amber' : 'green';
+  const caption = result.reasons?.[0]?.message || 'Hasil pemeriksaan Local AI.';
   return {
     shape,
     box: {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyLocalAiProbability,
   fuseWithPad,
+  applyExistingFraudContext,
   LOCAL_AI_DEFAULT_THRESHOLDS,
 } from '../../server/validation/localAi.js';
 
@@ -56,7 +57,9 @@ describe('Local AI Fraud Verification classification', () => {
     expect(mark.box.width).toBeGreaterThan(0);
     expect(mark.box.height).toBeGreaterThan(0);
     expect(mark.imageWidth).toBe(width);
-    expect(await buildLocalAiAnnotation({ image: { width, height, data }, result: { verdict: 'valid' } })).toBeNull();
+    const validMark = await buildLocalAiAnnotation({ image: { width, height, data }, result: { verdict: 'valid', reasons: [{ message: 'Tidak ditemukan indikasi.' }] } });
+    expect(validMark.label).toBe('AI VALID');
+    expect(validMark.color).toBe('green');
   });
 
   it('menggabungkan skor MobileNet dengan anti-spoofing hairymax', () => {
@@ -70,5 +73,29 @@ describe('Local AI Fraud Verification classification', () => {
     expect(fuseWithPad(0.1, 0.6).combined).toBeGreaterThanOrEqual(0.6);
     // Tanpa PAD tetap memakai MobileNet saja.
     expect(fuseWithPad(0.4, null)).toEqual({ combined: 0.4, source: 'mobilenet_only' });
+  });
+
+  it('tidak menurunkan Curiga/Fraud existing menjadi Valid', () => {
+    const validResult = {
+      verdict: 'valid', confidence: 62, spoofScore: 38.4, modelId: 'test',
+      reasons: [{ code: 'local_ai_no_spoof_pattern', message: 'Tidak ada indikasi.' }],
+      metrics: {},
+    };
+    const suspect = applyExistingFraudContext(validResult, {
+      verdict: 'suspect', score: 74,
+      reasons: [{ message: 'Terdeteksi 2 wajah pada foto bukti.' }],
+    });
+    expect(suspect.verdict).toBe('manual_review');
+    expect(suspect.confidence).toBe(74);
+    expect(suspect.reasons[0].message).toContain('2 wajah');
+    expect(suspect.metrics.existingFraudVerdict).toBe('suspect');
+
+    const fraud = applyExistingFraudContext(validResult, {
+      verdict: 'fraud', score: 49, reasons: [{ message: 'Spoof terdeteksi.' }],
+    });
+    expect(fraud.verdict).toBe('fraud_suspected');
+    expect(fraud.reasons[0].code).toBe('existing_fraud_fraud');
+    // Hasil Local AI yang sudah lebih berat tidak diturunkan.
+    expect(applyExistingFraudContext({ ...validResult, verdict: 'fraud_suspected', reasons: [] }, { verdict: 'suspect', score: 50, reasons: [] }).verdict).toBe('fraud_suspected');
   });
 });

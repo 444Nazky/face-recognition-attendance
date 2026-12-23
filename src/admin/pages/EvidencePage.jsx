@@ -58,7 +58,11 @@ function annotationGeometry(annotation, fit) {
 function AiAnnotationSvg({ annotation, fit }) {
   const g = annotationGeometry(annotation, fit);
   if (!g) return null;
-  const color = annotation.verdict === 'fraud_suspected' || annotation.color === 'red' ? '#dc2626' : '#d97706';
+  const color = annotation.verdict === 'fraud_suspected' || annotation.color === 'red'
+    ? '#dc2626'
+    : annotation.verdict === 'valid' || annotation.color === 'green'
+      ? '#0f766e'
+      : '#d97706';
   const common = { fill: 'none', stroke: color, strokeWidth: 4, vectorEffect: 'non-scaling-stroke' };
   return (
     <svg className={`ai-annotation-svg ai-annotation-${fit}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">

@@ -1,5 +1,5 @@
 import db from '../db.js';
-import { analyzePhotoLocalAi, getLocalAiModelInfo } from '../validation/localAi.js';
+import { analyzePhotoLocalAi, getLocalAiModelInfo, applyExistingFraudContext } from '../validation/localAi.js';
 import { getVlmStatus, runVlmAnalysis } from '../validation/localAiVlm.js';
 import { buildLocalAiAnnotation } from '../validation/localAiMarking.js';
 import { wibParts } from '../validation/attendanceRules.js';
@@ -41,14 +41,23 @@ export async function checkAttendanceLocalAi({ attendanceId, checkedByAdminId = 
   // Batasi pemeriksaan hanya untuk absensi tanggal hari ini (WIB) agar beban server ringan.
   if (row.date !== localAiTodayDate()) return null;
 
-  const result = await analyzePhotoLocalAi(row.photo);
+  let result = await analyzePhotoLocalAi(row.photo);
+  // Baca hasil fraud existing (tanpa mengubahnya) agar Local AI tidak
+  // menyatakan Valid saat sistem existing menandai Curiga/Fraud.
+  const fraudRow = db.prepare('SELECT verdict, score, reasons_json FROM attendance_fraud_checks WHERE attendance_id = ?').get(id);
+  if (fraudRow) {
+    result = applyExistingFraudContext(result, {
+      verdict: fraudRow.verdict,
+      score: fraudRow.score,
+      reasons: safeJson(fraudRow.reasons_json, []),
+    });
+  }
+  // Setiap foto (termasuk valid) mendapat marking kotak/lingkaran + keterangan.
   let annotation = null;
-  if (result.verdict !== 'valid') {
-    try {
-      annotation = await buildLocalAiAnnotation({ photo: row.photo, result });
-    } catch {
-      annotation = null;
-    }
+  try {
+    annotation = await buildLocalAiAnnotation({ photo: row.photo, result });
+  } catch {
+    annotation = null;
   }
   const ts = now();
   const latencyMs = Number.isFinite(result?.metrics?.latencyMs) ? result.metrics.latencyMs : null;
@@ -116,9 +125,14 @@ export async function scanTodayLocalAiMissing({ limit = 200, checkedByAdminId = 
        WHERE a.date = ? AND a.photo != ''
          AND (
            c.attendance_id IS NULL
-           OR (c.verdict != 'valid' AND (
-             c.annotation_json IS NULL OR c.annotation_json = '' OR c.annotation_json = '{}' OR c.annotation_json = 'null'
-           ))
+           OR c.annotation_json IS NULL OR c.annotation_json = '' OR c.annotation_json = '{}' OR c.annotation_json = 'null'
+           OR EXISTS (
+             SELECT 1 FROM attendance_fraud_checks f
+             WHERE f.attendance_id = a.id AND (
+               (f.verdict = 'fraud' AND c.verdict != 'fraud_suspected')
+               OR (f.verdict = 'suspect' AND c.verdict = 'valid')
+             )
+           )
          )
        ORDER BY a.id ASC LIMIT ?`
     ).all(today, max);
