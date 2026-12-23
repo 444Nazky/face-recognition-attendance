@@ -3555,3 +3555,98 @@ body:has(.m-shell) {
 .scan-screen button:focus-visible {
   outline: none;
 }
+
+/* ============ Peringatan keamanan layar penuh ============ */
+.security-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: calc(36px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));
+  background: #c81e1e;
+  background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+  color: #ffffff;
+  text-align: center;
+  touch-action: manipulation;
+  overscroll-behavior: contain;
+  isolation: isolate;
+}
+.security-lock-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 340px;
+}
+.security-lock-icon {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 14px 34px rgba(69, 10, 10, 0.28);
+}
+.security-lock h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+.security-lock p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.94);
+}
+.security-lock-actions {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.security-lock-btn {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 14px;
+  border: 0;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+.security-lock-btn:active {
+  transform: scale(0.985);
+}
+.security-lock-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.security-lock-btn.primary {
+  background: #ffffff;
+  color: #b91c1c;
+}
+.security-lock-btn.secondary {
+  background: rgba(0, 0, 0, 0.16);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+}
+.security-lock-btn:focus,
+.security-lock-btn:focus-visible {
+  outline: none;
+}

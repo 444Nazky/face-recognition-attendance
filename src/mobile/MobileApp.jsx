@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceScanOverlay from './FaceScanOverlay.jsx';
+import SecurityWarningOverlay from './SecurityWarningOverlay.jsx';
 import { api } from '../lib/api.js';
+import { checkSecurityIssue } from '../lib/securityGuard.js';
 import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
   getAttendance,
@@ -506,6 +508,7 @@ export default function MobileApp() {
   const [scanMode, setScanMode] = useState('in');
   const [scanGuardReady, setScanGuardReady] = useState(true);
   const [scanCooldownSec, setScanCooldownSecState] = useState(getScanCooldownSec);
+  const [securityIssue, setSecurityIssue] = useState(null);
   const [geofence, setGeofence] = useState(null);
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
@@ -519,6 +522,35 @@ export default function MobileApp() {
   useEffect(() => {
     warmupFaceModels().catch(() => {});
   }, []);
+
+  // Pantau fake GPS dan waktu manual terus-menerus, termasuk saat kembali dari Pengaturan.
+  useEffect(() => {
+    let active = true;
+    async function checkGuard() {
+      const issue = await checkSecurityIssue();
+      if (active) setSecurityIssue((prev) => (prev === issue ? prev : issue));
+    }
+    checkGuard();
+    const poll = setInterval(checkGuard, 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') checkGuard();
+    };
+    const onFocus = () => checkGuard();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!securityIssue) return;
+    setScanOpen(false);
+    setPage('home');
+  }, [securityIssue]);
 
   function toggleTheme() {
     setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark'));
@@ -782,12 +814,23 @@ export default function MobileApp() {
   }
 
   function handleNavigate(key) {
+    if (securityIssue) {
+      setPage('home');
+      return;
+    }
     setPage(key);
   }
 
   // Buka kamera scan; guard perangkat (GPS/waktu/fake GPS) ditunda dulu
   // selama tahap development agar scan cepat.
   async function handleOpenScan(type) {
+    const issue = await checkSecurityIssue();
+    if (issue) {
+      setSecurityIssue(issue);
+      setPage('home');
+      setScanOpen(false);
+      return;
+    }
     setScanMode(type === 'out' ? 'out' : 'in');
     setGeofence(null);
     setScanGuardReady(true);
@@ -838,16 +881,19 @@ export default function MobileApp() {
 
   if (scanOpen) {
     return (
-      <FaceScanOverlay
-        users={syncData.users || []}
-        records={records}
-        onRecorded={handleRecorded}
-        onClose={() => setScanOpen(false)}
-        requestedType={scanMode}
-        geofence={geofence}
-        guardReady={scanGuardReady}
-        cooldownSec={scanCooldownSec}
-      />
+      <>
+        <FaceScanOverlay
+          users={syncData.users || []}
+          records={records}
+          onRecorded={handleRecorded}
+          onClose={() => setScanOpen(false)}
+          requestedType={scanMode}
+          geofence={geofence}
+          guardReady={scanGuardReady}
+          cooldownSec={scanCooldownSec}
+        />
+        {securityIssue && <SecurityWarningOverlay issue={securityIssue} />}
+      </>
     );
   }
 
@@ -889,6 +935,8 @@ export default function MobileApp() {
       <TabBar page={page} onNavigate={handleNavigate} />
 
       {toast && <div className={`toast ${toast.kind}`}>{toast.msg}</div>}
+
+      {securityIssue && <SecurityWarningOverlay issue={securityIssue} />}
     </div>
   );
 }

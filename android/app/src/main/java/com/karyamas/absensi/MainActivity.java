@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TimeSettingsPlugin.class);
         registerPlugin(LocationSecurityPlugin.class);
         registerPlugin(ApkUpdaterPlugin.class);
+        registerPlugin(DeviceControlsPlugin.class);
         registerPlugin(BiometricTerminalPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
