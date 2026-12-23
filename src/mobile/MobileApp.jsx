@@ -518,6 +518,34 @@ export default function MobileApp() {
     };
   }, [endpoint]);
 
+  async function refreshDataFromServer() {
+    try {
+      const res = await api.sync(endpoint);
+      const users = Array.isArray(res.users) ? res.users : [];
+      if (Array.isArray(res.locations)) saveLocations(res.locations);
+      if (typeof res.settings?.geofenceEnabled === 'boolean') setGeofenceEnabled(res.settings.geofenceEnabled);
+      const data = setSyncData(res.serverTime, users);
+      setSyncDataState(data);
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  // Setelah aplikasi dibuka/di-update atau koneksi ke server tersedia,
+  // segarkan data karyawan & wajah dari tabel server terbaru.
+  useEffect(() => {
+    if (!online) return;
+    let active = true;
+    refreshDataFromServer().then((data) => {
+      if (!active || !data) return;
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, endpoint]);
+
   function notify(msg, kind = 'info') {
     setToast({ msg, kind });
     if (toastTimer.current) clearTimeout(toastTimer.current);

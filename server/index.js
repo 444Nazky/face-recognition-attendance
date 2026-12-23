@@ -97,20 +97,23 @@ function hashPassword(password, salt) {
 }
 
 function resolveFaceDescriptors(row) {
-  const stored = safeJson(row?.face_descriptors, []);
-  if (Array.isArray(stored) && stored.length > 0) return stored;
-  if (row?.employee_id) {
-    try {
-      const tpl = db
-        .prepare("SELECT embedding FROM biometric_templates WHERE employee_id = ? AND status = 'approved' ORDER BY template_version DESC LIMIT 1")
-        .get(row.employee_id);
-      const embedding = tpl ? safeJson(tpl.embedding, []) : [];
-      if (Array.isArray(embedding) && embedding.length > 0) return embedding;
-    } catch {
-      // Tabel template belum tersedia pada DB lama.
-    }
+  // Sumber kebenaran adalah tabel enrollment terbaru: hanya template berstatus
+  // approved yang dipublikasikan ke mobile. Data face_descriptors lama yang
+  // tidak punya template approved (mis. user berstatus Belum terdaftar di
+  // dashboard) tidak boleh terbawa ke mobile.
+  if (!row?.employee_id) return [];
+  try {
+    const tpl = db
+      .prepare(
+        "SELECT embedding FROM biometric_templates WHERE employee_id = ? AND status = 'approved' ORDER BY template_version DESC LIMIT 1",
+      )
+      .get(row.employee_id);
+    const embedding = tpl ? safeJson(tpl.embedding, []) : [];
+    return Array.isArray(embedding) ? embedding : [];
+  } catch {
+    // Tabel template belum tersedia pada DB lama.
+    return [];
   }
-  return Array.isArray(stored) ? stored : [];
 }
 
 function publicUser(row) {
