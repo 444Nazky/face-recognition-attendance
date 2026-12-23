@@ -6,12 +6,11 @@
 
 export const IDENTITY_VALID_SCORE = 95;
 export const IDENTITY_FRAUD_SCORE = 80;
-// Ambang PAD untuk satu foto bukti (bukan multi-frame): crop lebar 3.5x
-// menangkap bingkai layar/HP di sekitar wajah; crop ketat yang semuanya
-// mendekati nol menandakan refleksi/pola layar di dekat wajah.
-export const PAD_SPOOF_WIDE_MAX = 0.30;
-export const PAD_SPOOF_TIGHT_MAX = 0.02;
-export const PAD_REAL_WIDE_MIN = 0.60;
+// Ambang PAD model absensi (crop lebar 3.2x, probabilitas wajah asli 0..1).
+// Mengikuti threshold default upstream hairymax/Face-AntiSpoofing: di bawah
+// 0.5 dianggap spoof; 0.5-0.8 zona meragukan.
+export const PAD_SPOOF_WIDE_MAX = 0.5;
+export const PAD_REAL_WIDE_MIN = 0.75;
 export const DHASH_NEAR_MAX = 4;
 
 // Perceptual difference hash 8x8 (64 bit, 16 karakter hex) dari citra RGBA.
@@ -109,17 +108,13 @@ export function evaluateFraudCheck({ faceCount = null, identity = null, pad = nu
 
   let padScore = null;
   let padWide = null;
-  let padTightMax = null;
   if (pad && Number.isFinite(pad.wide)) {
-    padWide = Number(pad.wide.toFixed(4));
-    padScore = padWide;
-    padTightMax = Number.isFinite(pad.tightMax) ? Number(pad.tightMax.toFixed(4)) : null;
-    const tightSpoof = padTightMax != null && padTightMax <= PAD_SPOOF_TIGHT_MAX;
-    if (padWide <= PAD_SPOOF_WIDE_MAX || tightSpoof) {
-      const tightInfo = padTightMax != null ? `, crop ketat ${Math.round(padTightMax * 100)}%` : '';
-      add('spoof_detected', 'fraud', `Terdeteksi wajah dari foto/layar/video (skor crop lebar ${Math.round(padWide * 100)}%${tightInfo}).`);
-    } else if (padWide < PAD_REAL_WIDE_MIN) {
-      add('pad_uncertain', 'suspect', `Skor keaslian wajah meragukan (crop lebar ${Math.round(padWide * 100)}%).`);
+    padScore = Number(pad.wide.toFixed(4));
+    padWide = padScore;
+    if (padScore < PAD_SPOOF_WIDE_MAX) {
+      add('spoof_detected', 'fraud', `Terdeteksi wajah dari foto/layar/video (skor keaslian ${Math.round(padScore * 100)}%).`);
+    } else if (padScore < PAD_REAL_WIDE_MIN) {
+      add('pad_uncertain', 'suspect', `Skor keaslian wajah meragukan (${Math.round(padScore * 100)}%).`);
     }
   } else {
     add('pad_unavailable', 'suspect', padError ? `Analisis anti-spoof tidak tersedia: ${padError}` : 'Analisis anti-spoof tidak tersedia untuk foto ini.');
@@ -158,8 +153,6 @@ export function evaluateFraudCheck({ faceCount = null, identity = null, pad = nu
       identityScore,
       padScore,
       padWide,
-      padTightMax,
-      padTightMin: pad && Number.isFinite(pad.tightMin) ? Number(pad.tightMin.toFixed(4)) : null,
       padScales: pad && pad.scales ? pad.scales : null,
     },
   };

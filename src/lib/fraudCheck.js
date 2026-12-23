@@ -30,12 +30,19 @@ export async function extractFaceEvidence(photo) {
   if (!ctx) throw new Error('Canvas tidak tersedia untuk analisis foto');
   ctx.drawImage(img, 0, 0, width, height);
 
-  const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });
+  const detectWith = (threshold) => {
+    const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: threshold });
+    return faceapi.detectAllFaces(canvas, options).withFaceLandmarks().withFaceDescriptors();
+  };
   let detections = [];
   try {
-    detections = await faceapi.detectAllFaces(canvas, options).withFaceLandmarks().withFaceDescriptors();
+    detections = await detectWith(0.35);
+    // Foto layar sering mengurangi skor deteksi wajah; coba ambang lebih rendah
+    // hanya bila belum ada wajah yang terdeteksi (mis. foto dari layar HP).
+    if (!detections.length) detections = await detectWith(0.2);
   } catch {
     try {
+      const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.25 });
       detections = await faceapi.detectAllFaces(canvas, options);
     } catch {
       detections = [];
