@@ -1,6 +1,14 @@
 import * as faceapi from '@vladmandic/face-api';
+import {
+  isFaceFullyInsideScanFrame,
+  validateFaceCount,
+  validateFacePosition,
+  validateImageQualityResult,
+} from './faceValidation.js';
 
-export const MATCH_SCORE_THRESHOLD = 98;
+export const MATCH_SCORE_THRESHOLD = 95;
+export const FACE_EMBEDDING_MODEL = 'experimental-browser-faceapi-128';
+export const FACE_EMBEDDING_DIMENSION = 128;
 export const GOOD_FRAMES_REQUIRED = 3;
 // Ambang kecocokan uji live pendaftaran wajah dibuat lebih ketat.
 export const ENROLL_MATCH_THRESHOLD = 98;
@@ -44,6 +52,60 @@ export async function detectFace(videoOrCanvas, opts = {}) {
     .withFaceLandmarks()
     .withFaceDescriptor();
 }
+
+// Validasi scan mobile: tepat satu wajah, kualitas gambar, dan posisi wajah
+// sepenuhnya di dalam bingkai kamera.
+export async function detectScanFace(videoOrCanvas, opts = {}) {
+  const options = new faceapi.TinyFaceDetectorOptions({
+    inputSize: opts.inputSize || 256,
+    scoreThreshold: opts.scoreThreshold || 0.5,
+  });
+  const detections = await faceapi
+    .detectAllFaces(videoOrCanvas, options)
+    .withFaceLandmarks()
+    .withFaceDescriptors();
+  const list = Array.isArray(detections) ? detections : [];
+  const countCheck = validateFaceCount(list);
+  if (!countCheck.ok) {
+    return {
+      ...countCheck,
+      det: list[0] || null,
+      detections: list,
+      detectionCount: list.length,
+      box: list[0]?.detection?.box || null,
+    };
+  }
+  const det = list[0];
+  const box = det.detection?.box;
+  const quality = checkFrameQuality(videoOrCanvas, box);
+  const qualityCheck = validateImageQualityResult(quality);
+  if (!qualityCheck.ok) {
+    return { ...qualityCheck, det, detections: list, detectionCount: 1, box, quality };
+  }
+  const pose = checkScanPose(det);
+  const positionCheck = validateFacePosition(
+    box,
+    videoOrCanvas?.videoWidth || 0,
+    videoOrCanvas?.videoHeight || 0,
+    pose,
+  );
+  if (!positionCheck.ok) {
+    return { ...positionCheck, det, detections: list, detectionCount: 1, box, quality, pose };
+  }
+  return {
+    ok: true,
+    stage: 'passed',
+    reason: '',
+    det,
+    detections: list,
+    detectionCount: 1,
+    box,
+    quality,
+    pose,
+  };
+}
+
+export { isFaceFullyInsideScanFrame };
 
 export function euclideanDistance(a, b) {
   let sum = 0;
@@ -282,6 +344,30 @@ export function stopStream(stream) {
       // ignore
     }
   });
+}
+
+// Ambil bukti frame (foto + kotak wajah relatif terhadap foto) untuk validasi server.
+export function captureEvidenceFrame(videoEl, box, width = 640) {
+  if (!videoEl || !videoEl.videoWidth || !box) return null;
+  const ratio = videoEl.videoHeight / videoEl.videoWidth;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = Math.max(1, Math.round(width * ratio));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+  const scaleX = canvas.width / videoEl.videoWidth;
+  const scaleY = canvas.height / videoEl.videoHeight;
+  const photo = canvas.toDataURL('image/jpeg', 0.8);
+  return {
+    photo,
+    box: {
+      x: box.x * scaleX,
+      y: box.y * scaleY,
+      width: box.width * scaleX,
+      height: box.height * scaleY,
+    },
+  };
 }
 
 export function captureSnapshot(videoEl, width = 240) {

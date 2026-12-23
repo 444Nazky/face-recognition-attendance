@@ -1,7 +1,45 @@
-import { getLocations } from './office.js';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { getLocations, isValidCoord } from './office.js';
 
 const EARTH_RADIUS_M = 6371000;
 const GEOFENCE_KEY = 'absensi.geofenceEnabled';
+export const MAX_GPS_ACCURACY_M = 50;
+const LocationSecurity = registerPlugin('LocationSecurity');
+
+export function validateGpsAccuracy(accuracy, maxMeters = MAX_GPS_ACCURACY_M) {
+  const value = Number(accuracy);
+  if (!Number.isFinite(value) || value <= 0) {
+    return { ok: false, reason: 'Akurasi GPS tidak tersedia. Pastikan GPS aktif dan izin lokasi diberikan.' };
+  }
+  if (value > maxMeters) {
+    return {
+      ok: false,
+      reason: `Akurasi GPS terlalu rendah (${Math.round(value)} m, maksimal ${maxMeters} m). Pindah ke area terbuka lalu coba lagi.`,
+    };
+  }
+  return { ok: true, accuracy: Math.round(value) };
+}
+
+export function validateCoordinates(lat, lng) {
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (!isValidCoord(latitude, longitude)) {
+    return { ok: false, reason: 'Koordinat GPS tidak valid.' };
+  }
+  return { ok: true, lat: latitude, lng: longitude };
+}
+
+export async function isMockLocationDetected() {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const res = await LocationSecurity.check();
+      return Boolean(res?.mock);
+    } catch {
+      throw new Error('Gagal memeriksa keamanan lokasi perangkat (fake GPS).');
+    }
+  }
+  return Boolean(globalThis?.__LOCATION_MOCK__);
+}
 
 export function isGeofenceEnabled() {
   try {
@@ -57,18 +95,40 @@ export function getCurrentPosition() {
   });
 }
 
-// Pastikan perangkat berada di dalam radius titik kantor yang aktif.
+// Pastikan perangkat bukan memakai fake GPS, akurasi koordinat memadai,
+// dan (jika geofencing aktif) berada di dalam radius titik kantor aktif.
 export async function verifyGeofence() {
-  // Mode testing developer: admin mematikan geofencing di dashboard.
-  if (!isGeofenceEnabled()) return null;
+  if (await isMockLocationDetected()) {
+    throw new Error('Fake GPS terdeteksi. Matikan aplikasi lokasi palsu lalu coba lagi.');
+  }
+  const geofenceEnabled = isGeofenceEnabled();
   const location = getActiveLocation();
-  if (!location) {
+  if (geofenceEnabled && !location) {
     throw new Error('Lokasi kantor belum diatur. Minta admin mengisi titik geofence di dashboard Lokasi.');
   }
   const position = await getCurrentPosition();
+  const coord = validateCoordinates(position.coords.latitude, position.coords.longitude);
+  if (!coord.ok) throw new Error(coord.reason);
+  const accuracy = validateGpsAccuracy(position.coords.accuracy);
+  if (!accuracy.ok) throw new Error(accuracy.reason);
+  const base = {
+    lat: coord.lat,
+    lng: coord.lng,
+    accuracy: accuracy.accuracy,
+  };
+  if (!geofenceEnabled) {
+    return {
+      ...base,
+      locationId: '',
+      locationName: '',
+      distance: null,
+      radius: null,
+      geofenceDisabled: true,
+    };
+  }
   const distance = distanceMeters(
-    position.coords.latitude,
-    position.coords.longitude,
+    coord.lat,
+    coord.lng,
     Number(location.lat),
     Number(location.lng)
   );
@@ -81,11 +141,9 @@ export async function verifyGeofence() {
     );
   }
   return {
+    ...base,
     locationId: location.id,
     locationName: location.name,
-    lat: position.coords.latitude,
-    lng: position.coords.longitude,
-    accuracy: Number.isFinite(position.coords.accuracy) ? Math.round(position.coords.accuracy) : null,
     distance: Math.round(distance),
     radius: Math.round(Number(location.radius)),
   };

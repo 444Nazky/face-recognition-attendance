@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import {
+  FACE_EMBEDDING_MODEL,
   MATCH_SCORE_THRESHOLD,
   averageDescriptors,
   cameraErrorMessage,
+  captureEvidenceFrame,
   captureSnapshot,
-  checkFrameQuality,
-  checkScanPose,
-  detectFace,
+  detectScanFace,
   euclideanDistance,
   identifyBestMatch,
   loadFaceModels,
@@ -96,6 +96,8 @@ export default function FaceScanOverlay({
   const lastFaceAtRef = useRef(0);
   const unknownTimerRef = useRef(null);
   const settledRef = useRef(false);
+  const evidenceRef = useRef([]);
+  const lastEvidenceAtRef = useRef(0);
   const usersRef = useRef(users);
   const recordsRef = useRef(records);
   const guardRef = useRef(guardReady);
@@ -124,6 +126,8 @@ export default function FaceScanOverlay({
     faceSeenAtRef.current = 0;
     lastFaceAtRef.current = 0;
     settledRef.current = false;
+    evidenceRef.current = [];
+    lastEvidenceAtRef.current = 0;
     if (unknownTimerRef.current) {
       clearTimeout(unknownTimerRef.current);
       unknownTimerRef.current = null;
@@ -165,6 +169,8 @@ export default function FaceScanOverlay({
       badRef.current = 0;
       scanStartRef.current = 0;
       settledRef.current = false;
+      evidenceRef.current = [];
+      lastEvidenceAtRef.current = 0;
       clearFaceDeadline();
       setProgress(0);
       setHintText('');
@@ -179,7 +185,7 @@ export default function FaceScanOverlay({
       resetTimerRef.current = setTimeout(resetToReady, FEEDBACK_MS);
     };
 
-    const triggerSuccess = (match) => {
+    const triggerSuccess = (match, descriptor) => {
       if (settledRef.current) return;
       settledRef.current = true;
       clearFaceDeadline();
@@ -187,8 +193,13 @@ export default function FaceScanOverlay({
       const date = todayStr(now);
       const mode = getDailyState(match.username, recordsRef.current, date).nextType;
       const snapshot = captureSnapshot(videoRef.current, 640);
+      const recordId = `${now.getTime()}-${match.username}-${mode}`;
+      const evidence = evidenceRef.current
+        .map((frame) => ({ photo: frame.photo, box: frame.box, ts: frame.ts }))
+        .slice(0, 3);
       const record = {
-        id: `${now.getTime()}-${match.username}-${mode}`,
+        id: recordId,
+        eventUuid: recordId,
         username: match.username,
         name: match.name,
         type: mode,
@@ -197,10 +208,14 @@ export default function FaceScanOverlay({
         matchScore: match.score,
         distance: Number(match.distance.toFixed(3)),
         photo: snapshot || '',
+        descriptor: Array.isArray(descriptor) ? descriptor.map(Number) : [],
+        embeddingModel: FACE_EMBEDDING_MODEL,
+        evidence,
         lat: geofence?.lat ?? null,
         lng: geofence?.lng ?? null,
         accuracy: geofence?.accuracy ?? null,
         geofence: geofence?.locationName || '',
+        locationId: geofence?.locationId || '',
         pending: true,
       };
 
@@ -208,6 +223,8 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
+      evidenceRef.current = [];
+      lastEvidenceAtRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setHintText('');
       setVerifiedUser({
@@ -242,6 +259,8 @@ export default function FaceScanOverlay({
       stableRef.current = 0;
       badRef.current = 0;
       scanStartRef.current = 0;
+      evidenceRef.current = [];
+      lastEvidenceAtRef.current = 0;
       skipUntilRef.current = Date.now() + FEEDBACK_MS;
       setProgress(0);
       setHintText('');
@@ -297,98 +316,98 @@ export default function FaceScanOverlay({
       }
       busyRef.current = true;
       try {
-        const det = await detectFace(video, { inputSize: 256 });
+        const scan = await detectScanFace(video, { inputSize: 256 });
         if (!runRef.current || cancelled || settledRef.current) return;
-        if (det) {
-          const seenNow = Date.now();
-          lastFaceAtRef.current = seenNow;
-          if (!faceSeenAtRef.current) faceSeenAtRef.current = seenNow;
+        if (scan.ok) {
+          const det = scan.det;
+          const nowMs = Date.now();
+          lastFaceAtRef.current = nowMs;
+          if (!faceSeenAtRef.current) faceSeenAtRef.current = nowMs;
           scheduleUnknownDeadline();
           const box = det.detection?.box;
-          const quality = checkFrameQuality(video, box);
-          const pose = checkScanPose(det);
-          if (!quality.ok || !pose.ok) {
-            samplesRef.current = [];
+          setHintText('');
+          setPhase('scanning');
+          if (!scanStartRef.current) scanStartRef.current = nowMs;
+
+          // Kumpulkan bukti beberapa frame untuk validasi liveness/spoof server.
+          if (evidenceRef.current.length < 3 && nowMs - lastEvidenceAtRef.current >= 120) {
+            const frame = captureEvidenceFrame(video, box, 640);
+            if (frame?.photo) {
+              evidenceRef.current.push({ ...frame, ts: nowMs });
+              lastEvidenceAtRef.current = nowMs;
+            }
+          }
+
+          const rawDescriptor = Array.from(det.descriptor);
+          const previousAvg =
+            samplesRef.current.length >= 2 ? averageDescriptors(samplesRef.current) : null;
+          // Tolak lompatan descriptor (wajah berganti / foto diayunkan).
+          if (previousAvg && euclideanDistance(rawDescriptor, previousAvg) > DESCRIPTOR_DRIFT_MAX) {
+            samplesRef.current = [rawDescriptor];
+          } else {
+            samplesRef.current.push(rawDescriptor);
+            if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
+          }
+          const sampleCount = samplesRef.current.length;
+          const descriptor =
+            sampleCount >= 2 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
+          const match = identifyBestMatch(descriptor, registeredUsers);
+          const currentScore = match ? match.score : 0;
+          const isMatch = Boolean(match && currentScore >= MATCH_SCORE_THRESHOLD);
+          const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
+
+          if (!fullWindow) {
             stableRef.current = 0;
             badRef.current = 0;
-            scanStartRef.current = 0;
-            setHintText(!quality.ok ? quality.reason : pose.guide);
-            setProgress(0);
-            setPhase('ready');
+          } else if (isMatch) {
+            stableRef.current += 1;
+            badRef.current = 0;
           } else {
-            setHintText('');
-            setPhase('scanning');
-            if (!scanStartRef.current) scanStartRef.current = Date.now();
+            stableRef.current = 0;
+            badRef.current += 1;
+          }
 
-            const rawDescriptor = Array.from(det.descriptor);
-            const previousAvg =
-              samplesRef.current.length >= 2 ? averageDescriptors(samplesRef.current) : null;
-            // Tolak lompatan descriptor (wajah berganti / foto diayunkan).
-            if (previousAvg && euclideanDistance(rawDescriptor, previousAvg) > DESCRIPTOR_DRIFT_MAX) {
-              samplesRef.current = [rawDescriptor];
+          // Progres ring naik bertahap mengikuti sampel dan stabilitas wajah,
+          // lalu 100% saat verifikasi berhasil.
+          const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
+          const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
+          setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
+
+          const scanElapsed = Date.now() - (faceSeenAtRef.current || Date.now());
+          if (!isMatch && scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
+            triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
+          } else if (fullWindow && isMatch && stableRef.current >= SCAN_STABLE_FRAMES) {
+            // Validasi per wajah: tipe absen harus sesuai status hari ini.
+            const state = getDailyState(match.username, recordsRef.current, todayStr());
+            if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
+              triggerError('Anda sudah absen masuk', 'Silakan absen pulang.');
+            } else if (requestedType === 'out' && state.nextType === 'in') {
+              triggerError(
+                state.outRec ? 'Anda sudah absen pulang' : 'Anda belum absen masuk hari ini',
+                state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
+              );
+            } else if (evidenceRef.current.length < 2) {
+              setHintText('Memeriksa keaslian wajah...');
             } else {
-              samplesRef.current.push(rawDescriptor);
-              if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
-            }
-            const sampleCount = samplesRef.current.length;
-            const descriptor =
-              sampleCount >= 2 ? averageDescriptors(samplesRef.current) || det.descriptor : det.descriptor;
-            const match = identifyBestMatch(descriptor, registeredUsers);
-            const currentScore = match ? match.score : 0;
-            const isMatch = Boolean(match && currentScore >= MATCH_SCORE_THRESHOLD);
-            const fullWindow = sampleCount >= SCAN_SAMPLE_WINDOW;
-
-            if (!fullWindow) {
-              stableRef.current = 0;
-              badRef.current = 0;
-            } else if (isMatch) {
-              stableRef.current += 1;
-              badRef.current = 0;
-            } else {
-              stableRef.current = 0;
-              badRef.current += 1;
-            }
-
-            // Progres ring naik bertahap mengikuti sampel dan stabilitas wajah,
-            // lalu 100% saat verifikasi berhasil.
-            const sampleRatio = Math.min(1, sampleCount / SCAN_SAMPLE_WINDOW);
-            const stableRatio = Math.min(1, stableRef.current / SCAN_STABLE_FRAMES);
-            setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
-
-            const scanElapsed = Date.now() - (faceSeenAtRef.current || Date.now());
-            if (!isMatch && scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
-              triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
-            } else if (fullWindow && isMatch && stableRef.current >= SCAN_STABLE_FRAMES) {
-              // Validasi per wajah: tipe absen harus sesuai status hari ini.
-              const state = getDailyState(match.username, recordsRef.current, todayStr());
-              if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
-                triggerError(
-                  'Anda sudah absen masuk',
-                  'Silakan absen pulang.',
-                );
-              } else if (requestedType === 'out' && state.nextType === 'in') {
-                triggerError(
-                  state.outRec
-                    ? 'Anda sudah absen pulang'
-                    : 'Anda belum absen masuk hari ini',
-                  state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
-                );
-              } else {
-                triggerSuccess(match);
-              }
+              triggerSuccess(match, descriptor);
             }
           }
         } else {
-          // Deteksi bisa sesekali gagal satu bingkai; jangan langsung membuang
-          // batas waktu wajah tidak dikenal kecuali wajah benar-benar hilang.
-          if (!lastFaceAtRef.current || Date.now() - lastFaceAtRef.current >= 700) {
+          if ((scan.detectionCount || 0) > 0) {
+            lastFaceAtRef.current = Date.now();
+            clearFaceDeadline();
+          } else if (!lastFaceAtRef.current || Date.now() - lastFaceAtRef.current >= 700) {
+            // Deteksi bisa sesekali gagal satu bingkai; jangan langsung membuang
+            // batas waktu wajah tidak dikenal kecuali wajah benar-benar hilang.
             clearFaceDeadline();
           }
           samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
           scanStartRef.current = 0;
-          setHintText('');
+          evidenceRef.current = [];
+          lastEvidenceAtRef.current = 0;
+          setHintText(scan.reason || '');
           setProgress(0);
           setPhase('ready');
         }
