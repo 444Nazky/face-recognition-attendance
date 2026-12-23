@@ -195,6 +195,7 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
   const [draftUrl, setDraftUrl] = useState(endpoint);
   const [draftNote, setDraftNote] = useState('');
   const [applying, setApplying] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [banner, setBanner] = useState(false);
   const bannerTimer = useRef(null);
 
@@ -229,6 +230,19 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
       setApplying(false);
       setBanner(true);
     }, 500);
+  }
+
+  async function applyUpdate() {
+    if (updating) return;
+    setUpdating(true);
+    const startedAt = Date.now();
+    try {
+      await onUpdate();
+    } finally {
+      const remaining = 600 - (Date.now() - startedAt);
+      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+      setUpdating(false);
+    }
   }
 
   return (
@@ -336,9 +350,15 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
         <button type="button" className="btn primary sm-btn" onClick={applyServer} disabled={applying}>
           {applying ? 'Memproses...' : 'Simpan & Terapkan'}
         </button>
-        <button type="button" className="btn ghost sm-btn" onClick={onUpdate}>
-          <Icon name="download" size={14} />
-          Update
+        <button
+          type="button"
+          className="btn ghost sm-btn"
+          onClick={applyUpdate}
+          disabled={updating}
+          aria-busy={updating}
+        >
+          {updating ? <span className="spinner dark" /> : <Icon name="download" size={14} />}
+          {updating ? 'Memproses...' : 'Update'}
         </button>
       </div>
 
