@@ -5,7 +5,7 @@ function initials(name = '') {
 }
 const AV_COLORS = ['', 'green', 'amber', 'purple', 'teal', 'pink'];
 
-export default function EmployeesPage({ users, stats, loading, search, onSearch, onEnroll, onEdit, onToggleActive, canWrite, canEnroll }) {
+export default function EmployeesPage({ users, stats, loading, search, onSearch, onEnroll, onEdit, onToggleActive, onDelete, canWrite, canEnroll }) {
   return (
     <>
       <div className="kpi-grid cols-2">
@@ -45,9 +45,10 @@ export default function EmployeesPage({ users, stats, loading, search, onSearch,
                     <td>{u.active ? <span className="badge ok"><i className="badge-dot" />Aktif</span> : <span className="badge leave">Nonaktif</span>}</td>
                     <td>
                       <div className="row-actions">
-                        {canEnroll && <button type="button" className="btn sm ghost" onClick={() => onEnroll(u)} title="Enrollment wajah tersupervisi"><Icon name="camera" size={13} />Enrollment</button>}
+                        {canEnroll && <button type="button" className="btn sm ghost" onClick={() => onEnroll(u)} title="Scan ulang wajah"><Icon name="camera" size={13} />Scan ulang</button>}
                         {canWrite && <button type="button" className="btn sm ghost" onClick={() => onEdit(u)} title="Edit karyawan" aria-label="Edit karyawan"><Icon name="edit" size={13} /></button>}
                         {canWrite && <button type="button" className="btn sm ghost" onClick={() => onToggleActive(u)} title={u.active ? 'Nonaktifkan' : 'Aktifkan'}>{u.active ? 'Nonaktifkan' : 'Aktifkan'}</button>}
+                        {canWrite && !u.active && <button type="button" className="btn sm danger" onClick={() => onDelete(u)} title="Hapus karyawan" aria-label="Hapus karyawan"><Icon name="trash" size={13} /></button>}
                       </div>
                     </td>
                   </tr>

@@ -23,10 +23,11 @@ export default function EmployeeModal({ employee, onClose, onSaved, notify }) {
     if (!form.employeeId.trim()) { setError('Employee ID wajib diisi.'); return; }
     setBusy(true); setError('');
     try {
-      if (editing) await adminApi.updateEmployee(employee.id, { ...form, name: form.name.trim(), employeeId: form.employeeId.trim(), nip: form.nip.trim(), department: form.department.trim(), kemandoran: form.kemandoran.trim(), position: form.position.trim() });
-      else await adminApi.createEmployee({ ...form, name: form.name.trim(), employeeId: form.employeeId.trim(), nip: form.nip.trim(), department: form.department.trim(), kemandoran: form.kemandoran.trim(), position: form.position.trim() });
+      const saved = editing
+        ? (await adminApi.updateEmployee(employee.id, { ...form, name: form.name.trim(), employeeId: form.employeeId.trim(), nip: form.nip.trim(), department: form.department.trim(), kemandoran: form.kemandoran.trim(), position: form.position.trim() })).employee
+        : (await adminApi.createEmployee({ ...form, name: form.name.trim(), employeeId: form.employeeId.trim(), nip: form.nip.trim(), department: form.department.trim(), kemandoran: form.kemandoran.trim(), position: form.position.trim() })).employee;
       notify(editing ? 'Data karyawan diperbarui.' : 'Karyawan baru ditambahkan.', 'success');
-      onSaved();
+      onSaved(saved, editing);
     } catch (err) {
       setError(err.message || 'Gagal menyimpan karyawan.');
     } finally { setBusy(false); }

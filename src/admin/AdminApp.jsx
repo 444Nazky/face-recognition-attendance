@@ -134,6 +134,12 @@ export default function AdminApp() {
     try { await adminApi.updateEmployee(user.id, { active: next }); notify(`Karyawan ${next ? 'diaktifkan' : 'dinonaktifkan'}.`, 'success'); await loadAll(); }
     catch (err) { notify(`Gagal mengubah status: ${err.message}`, 'error'); }
   }
+  async function handleDelete(user) {
+    const label = `${user.name} - ${user.employeeId || user.username}`;
+    if (!window.confirm(`Yakin ingin menghapus (${label})?`)) return;
+    try { await adminApi.deleteEmployee(user.id); notify(`Karyawan ${user.name} dihapus.`, 'success'); await loadAll(); }
+    catch (err) { notify(`Gagal menghapus karyawan: ${err.message}`, 'error'); }
+  }
 
   if (checkingSession) return <div style={{ padding: 32 }}>Memeriksa sesi admin...</div>;
   if (!session) return <AdminLogin onLogin={(s) => { setSession(s); notify('Login berhasil.', 'success'); }} />;
@@ -194,6 +200,7 @@ export default function AdminApp() {
               onEnroll={(u) => setModal({ type: 'enroll', user: u })}
               onEdit={(u) => setModal({ type: 'edit', user: u })}
               onToggleActive={handleToggleActive}
+              onDelete={handleDelete}
               canWrite={hasPerm(session, 'employees.write')}
               canEnroll={hasPerm(session, 'enrollment.write')}
             />
@@ -207,7 +214,18 @@ export default function AdminApp() {
       </div>
 
       {modal?.type === 'create' || modal?.type === 'edit' ? (
-        <EmployeeModal employee={modal.user} notify={notify} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadAll(); }} />
+        <EmployeeModal
+          employee={modal.user}
+          notify={notify}
+          onClose={() => setModal(null)}
+          onSaved={(saved, wasEditing) => {
+            setModal(null);
+            loadAll();
+            if (!wasEditing && saved && saved.active !== false && hasPerm(session, 'enrollment.write')) {
+              setModal({ type: 'enroll', user: saved });
+            }
+          }}
+        />
       ) : null}
       {modal?.type === 'enroll' ? (
         <EnrollmentModal employee={modal.user} notify={notify} onClose={() => setModal(null)} onDone={loadAll} />
