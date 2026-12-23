@@ -27,8 +27,8 @@ const FEEDBACK_MS = 2500;
 const SCAN_TICK_MS = 16;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
-// Wajah tidak dikenal harus dilaporkan maksimal 2 detik.
-const UNKNOWN_FACE_TIMEOUT_MS = 2000;
+// Wajah tidak dikenal harus dilaporkan maksimal 1 detik.
+const UNKNOWN_FACE_TIMEOUT_MS = 1000;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
