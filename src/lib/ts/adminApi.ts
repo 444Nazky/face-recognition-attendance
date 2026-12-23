@@ -85,6 +85,29 @@ export type AuditLog = {
   createdAt: string;
 };
 
+export type FraudCheckReason = { code: string; severity: 'fraud' | 'suspect'; message: string };
+
+export type FraudCheck = {
+  attendanceId: number;
+  verdict: 'valid' | 'suspect' | 'fraud';
+  score: number;
+  identityScore: number | null;
+  padScore: number | null;
+  padWide: number | null;
+  faceCount: number | null;
+  duplicateOf: number[];
+  reasons: FraudCheckReason[];
+  metrics: Record<string, unknown>;
+  checkedAt: string;
+};
+
+export type FraudCheckEvidence = {
+  id: number;
+  faceCount: number | null;
+  box: { x: number; y: number; width: number; height: number } | null;
+  descriptor: number[] | null;
+};
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -190,6 +213,9 @@ export const adminApi = {
   revokeDevice: (id: string, reason = '') => request<{ device: { id: string; status: string } }>(`/devices/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: { reason } }),
   stats: () => request<{ users: number; withFace: number; todayAttendance: number; totalAttendance: number }>('/stats'),
   listAttendance: (limit = 500) => request<{ attendance: Array<Record<string, unknown>> }>(`/attendance?limit=${limit}`),
+  fraudChecks: (limit = 500) => request<{ checks: FraudCheck[] }>(`/attendance/fraud-checks?limit=${limit}`),
+  runFraudCheck: (items: FraudCheckEvidence[]) =>
+    request<{ checks: FraudCheck[] }>('/attendance/fraud-check', { method: 'POST', body: { items }, timeoutMs: 120000 }),
   auditLogs: (limit = 200) => request<{ logs: AuditLog[] }>(`/audit-logs?limit=${limit}`),
   settings: () => request<{ offlineTtlHours: number; configuredOfflineTtlHours: number; biometricEnrollmentEnabled: boolean; biometricEnrollmentModel: string }>('/settings'),
   updateSettings: (payload: { offlineTtlHours: number }) => request<{ offlineTtlHours: number }>('/settings', { method: 'PUT', body: payload }),

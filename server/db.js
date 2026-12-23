@@ -222,6 +222,20 @@ db.exec(`
     ack_json TEXT NOT NULL,
     received_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS attendance_fraud_checks (
+    attendance_id INTEGER PRIMARY KEY,
+    verdict TEXT NOT NULL CHECK (verdict IN ('valid','suspect','fraud')),
+    score INTEGER NOT NULL DEFAULT 0,
+    identity_score REAL,
+    pad_score REAL,
+    pad_wide REAL,
+    face_count INTEGER,
+    duplicate_of TEXT NOT NULL DEFAULT '',
+    reasons_json TEXT NOT NULL DEFAULT '[]',
+    metrics_json TEXT NOT NULL DEFAULT '{}',
+    checked_at TEXT NOT NULL,
+    checked_by_admin_id INTEGER
+  );
   CREATE TABLE IF NOT EXISTS biometric_models (
     id TEXT PRIMARY KEY,
     role TEXT NOT NULL CHECK (role IN ('detection','embedding','pad')),

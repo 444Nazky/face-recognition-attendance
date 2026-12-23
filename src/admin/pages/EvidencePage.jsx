@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
+import { adminApi } from '../../lib/ts/adminApi.ts';
+import { extractFaceEvidence } from '../../lib/fraudCheck.js';
 import './attendance-photo.css';
+
+const VERDICT_LABEL = { valid: 'Valid', suspect: 'Curiga', fraud: 'Fraud' };
+const VERDICT_FILTERS = [
+  ['all', 'Semua'],
+  ['valid', 'Valid'],
+  ['suspect', 'Curiga'],
+  ['fraud', 'Fraud'],
+  ['unchecked', 'Belum dicek'],
+];
 
 function formatTime(iso) {
   if (!iso) return '-';
@@ -18,6 +29,11 @@ export default function EvidencePage({ users, attendance }) {
   const [to, setTo] = useState(todayLocalStr());
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState(null);
+  const [checks, setChecks] = useState({});
+  const [filter, setFilter] = useState('all');
+  const [scanning, setScanning] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [scanError, setScanError] = useState('');
 
   useEffect(() => {
     if (!preview) return undefined;
@@ -25,6 +41,19 @@ export default function EvidencePage({ users, attendance }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [preview]);
+
+  useEffect(() => {
+    let active = true;
+    adminApi.fraudChecks()
+      .then((res) => {
+        if (!active) return;
+        const map = {};
+        for (const c of res.checks || []) map[c.attendanceId] = c;
+        setChecks(map);
+      })
+      .catch(() => { /* belum ada hasil / izin terbatas */ });
+    return () => { active = false; };
+  }, []);
 
   const userByName = useMemo(() => {
     const map = new Map();
@@ -49,6 +78,61 @@ export default function EvidencePage({ users, attendance }) {
     });
   }, [rangeRecords, userByName, query]);
 
+  const counts = useMemo(() => {
+    const result = { valid: 0, suspect: 0, fraud: 0, unchecked: 0 };
+    for (const r of evidence) {
+      const check = checks[r.id];
+      if (check) result[check.verdict] += 1;
+      else result.unchecked += 1;
+    }
+    return result;
+  }, [evidence, checks]);
+
+  const filteredEvidence = useMemo(() => {
+    if (filter === 'all') return evidence;
+    if (filter === 'unchecked') return evidence.filter((r) => !checks[r.id]);
+    return evidence.filter((r) => checks[r.id]?.verdict === filter);
+  }, [evidence, checks, filter]);
+
+  async function runFraudCheck() {
+    if (scanning) return;
+    const targets = rangeRecords.filter((r) => Boolean(r.photo));
+    if (!targets.length) {
+      setScanError('Tidak ada foto bukti pada rentang tanggal ini.');
+      return;
+    }
+    setScanning(true);
+    setScanError('');
+    setProgress({ done: 0, total: targets.length });
+    try {
+      const items = [];
+      for (let i = 0; i < targets.length; i += 1) {
+        const rec = targets[i];
+        try {
+          const evidenceData = await extractFaceEvidence(rec.photo);
+          items.push({ id: rec.id, ...evidenceData });
+        } catch {
+          items.push({ id: rec.id, faceCount: null, box: null, descriptor: null });
+        }
+        setProgress({ done: i + 1, total: targets.length });
+      }
+      for (let start = 0; start < items.length; start += 25) {
+        const chunk = items.slice(start, start + 25);
+        const res = await adminApi.runFraudCheck(chunk);
+        setChecks((prev) => {
+          const next = { ...prev };
+          for (const c of res.checks || []) next[c.attendanceId] = c;
+          return next;
+        });
+      }
+    } catch (err) {
+      setScanError(err.message || 'Fraud check gagal.');
+    } finally {
+      setScanning(false);
+      setProgress(null);
+    }
+  }
+
   function changeFrom(value) {
     setFrom(value);
     if (value && value > to) setTo(value);
@@ -58,6 +142,8 @@ export default function EvidencePage({ users, attendance }) {
     setTo(value);
     if (value && value < from) setFrom(value);
   }
+
+  const previewCheck = preview ? checks[preview.id] : null;
 
   return (
     <>
@@ -84,18 +170,49 @@ export default function EvidencePage({ users, attendance }) {
             <h3>Bukti Absensi</h3>
             <p>{evidence.length} foto bukti · {from === to ? from : `${from} – ${to}`}</p>
           </div>
-          <span className="badge"><Icon name="camera" size={12} /> Galeri bukti</span>
+          <div className="evidence-head-actions">
+            {scanning && progress && (
+              <span className="panel-sub"><span className="spinner dark" /> Menganalisis {progress.done}/{progress.total} foto...</span>
+            )}
+            <button type="button" className="btn sm primary" onClick={runFraudCheck} disabled={scanning || !rangeRecords.some((r) => r.photo)}>
+              <Icon name="shield" size={14} /> {scanning ? 'Memeriksa...' : 'Fraud Check'}
+            </button>
+          </div>
         </div>
-        {evidence.length === 0 ? (
-          <div className="table-empty"><Icon name="camera" size={26} /><strong>Belum ada foto bukti</strong><span>Tidak ada foto absensi pada rentang tanggal atau pencarian ini.</span></div>
+
+        <div className="evidence-toolbar">
+          {VERDICT_FILTERS.map(([key, label]) => {
+            const count = key === 'all' ? evidence.length : counts[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                className={`evidence-chip evidence-chip-${key}${filter === key ? ' is-active' : ''}`}
+                onClick={() => setFilter(key)}
+              >
+                {label} <span>{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        {scanError && <p className="form-error" style={{ padding: '0 18px' }}>{scanError}</p>}
+
+        {filteredEvidence.length === 0 ? (
+          <div className="table-empty">
+            <Icon name="camera" size={26} />
+            <strong>{evidence.length === 0 ? 'Belum ada foto bukti' : 'Tidak ada foto pada filter ini'}</strong>
+            <span>{evidence.length === 0 ? 'Tidak ada foto absensi pada rentang tanggal atau pencarian ini.' : 'Pilih filter lain atau jalankan Fraud Check untuk memeriksa foto.'}</span>
+          </div>
         ) : (
           <div className="evidence-grid evidence-grid-page">
-            {evidence.map((a) => {
+            {filteredEvidence.map((a) => {
               const u = userByName.get(a.username);
+              const check = checks[a.id];
               return (
-                <article key={a.id} className="evidence-card evidence-card-page" data-attendance-id={a.id}>
+                <article key={a.id} className={`evidence-card evidence-card-page${check ? ` is-${check.verdict}` : ''}`} data-attendance-id={a.id}>
                   <button type="button" className="evidence-thumb" onClick={() => setPreview(a)} title={`Perbesar foto ${a.name}`} aria-label={`Perbesar foto ${a.name}`}>
                     <img src={a.photo} alt={`Bukti absensi ${a.name}`} loading="lazy" />
+                    {check && <span className={`evidence-badge evidence-badge-${check.verdict}`}>{VERDICT_LABEL[check.verdict]}</span>}
                   </button>
                   <div className="evidence-meta">
                     <strong>{a.name}</strong>
@@ -105,8 +222,14 @@ export default function EvidencePage({ users, attendance }) {
                     <div className="evidence-tags">
                       <span className={`badge ${a.type === 'in' ? 'ok' : 'wfa'}`}>{a.type === 'in' ? 'Masuk' : 'Pulang'}</span>
                       {a.matchScore != null && <span className="badge">Skor {a.matchScore}%</span>}
+                      {check
+                        ? <span className={`badge evidence-verdict-badge is-${check.verdict}`}>{VERDICT_LABEL[check.verdict]} · {check.score}%</span>
+                        : <span className="badge">Belum dicek</span>}
                       <span className="badge">#{a.id}</span>
                     </div>
+                    {check?.reasons?.length > 0 && (
+                      <span className="evidence-reason">{check.reasons.map((r) => r.message).join(' ')}</span>
+                    )}
                   </div>
                 </article>
               );
@@ -126,6 +249,22 @@ export default function EvidencePage({ users, attendance }) {
               <button type="button" className="icon-btn" onClick={() => setPreview(null)} aria-label="Tutup preview"><Icon name="x" size={16} /></button>
             </div>
             <img src={preview.photo} alt={`Bukti absensi ${preview.name}`} />
+            {previewCheck && (
+              <div className={`fraud-summary is-${previewCheck.verdict}`}>
+                <strong>{VERDICT_LABEL[previewCheck.verdict]} · skor keaslian {previewCheck.score}%</strong>
+                {previewCheck.reasons.length > 0 ? (
+                  <ul>
+                    {previewCheck.reasons.map((r) => <li key={r.code}>{r.message}</li>)}
+                  </ul>
+                ) : (
+                  <p>Semua pemeriksaan lolos: wajah cocok dengan data master, anti-spoof lolos, dan tidak ada duplikasi foto.</p>
+                )}
+                <span className="fraud-metrics">
+                  Wajah: {previewCheck.faceCount ?? '-'} · Kecocokan identitas: {previewCheck.identityScore != null ? `${previewCheck.identityScore}%` : '-'} · PAD: {previewCheck.padScore != null ? `${Math.round(previewCheck.padScore * 100)}%` : '-'}
+                  {previewCheck.duplicateOf.length ? ` · Duplikat/mirip #${previewCheck.duplicateOf.join(', #')}` : ''}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}

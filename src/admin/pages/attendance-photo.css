@@ -203,3 +203,129 @@
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
 }
+
+/* Fraud check: kontrol, filter verdict, dan badge hasil analisis */
+.evidence-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.evidence-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 18px 14px;
+}
+
+.evidence-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.evidence-chip span {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.evidence-chip:hover {
+  border-color: var(--primary);
+  color: var(--ink);
+}
+
+.evidence-chip.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--ink);
+}
+
+.evidence-thumb {
+  position: relative;
+}
+
+.evidence-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.evidence-badge-valid { background: #059669; }
+.evidence-badge-suspect { background: #d97706; }
+.evidence-badge-fraud { background: #dc2626; }
+
+.evidence-card-page.is-valid { border-color: color-mix(in srgb, #059669 45%, var(--line)); }
+.evidence-card-page.is-suspect { border-color: color-mix(in srgb, #d97706 55%, var(--line)); }
+.evidence-card-page.is-fraud { border-color: color-mix(in srgb, #dc2626 65%, var(--line)); }
+
+.evidence-verdict-badge.is-valid { color: #059669; }
+.evidence-verdict-badge.is-suspect { color: #d97706; }
+.evidence-verdict-badge.is-fraud { color: #dc2626; }
+
+.evidence-meta > .evidence-reason {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+
+.fraud-summary {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.fraud-summary.is-valid { border-left-color: #059669; }
+.fraud-summary.is-suspect { border-left-color: #d97706; }
+.fraud-summary.is-fraud { border-left-color: #dc2626; }
+
+.fraud-summary strong {
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+
+.fraud-summary ul {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+  color: var(--mut);
+}
+
+.fraud-summary li {
+  margin-bottom: 2px;
+}
+
+.fraud-summary p {
+  margin: 4px 0 6px;
+  color: var(--mut);
+}
+
+.fraud-metrics {
+  display: block;
+  font-size: 10.5px;
+  color: var(--mut);
+}
