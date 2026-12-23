@@ -29,6 +29,7 @@ Alasan tidak memilih VLM sebagai pemeriksa massal: latency puluhan detik/foto da
    - Dijalankan di proses child terpisah (menghindari konflik versi `onnxruntime-node`, memori model dilepas setelah selesai), offline (`allowRemoteModels=false`), timeout 240 dtk.
    - Hasil disimpan di kolom `vlm_json` pada baris pemeriksaan Local AI yang sama; bukan penentu status absensi.
 3. **Mode evaluasi & batas scan harian**: semua hasil diberi `evaluation_mode=1` dan `decision='evaluation_only'`. Local AI **hanya memindai absensi tanggal hari ini (WIB)** — endpoint menolak/skip foto historis dan frontend hanya auto-scan foto `date === today` sehingga riwayat lama tidak diproses dan server tetap ringan. Tidak ada perubahan pada status kehadiran/validasi absensi.
+4. **Selalu aktif di server**: `startLocalAiWatcher()` berjalan otomatis di proses aplikasi (cek awal 3 detik setelah start lalu periodik default 5 menit; bisa diatur `LOCAL_AI_WATCH_INTERVAL_MS`, minimum 30 detik, tanpa saklar off) untuk memindai foto hari ini yang belum punya hasil/marking. Absensi baru yang tersimpan juga langsung dijadwalkan `scheduleAutoLocalAiCheck()` sehingga tidak bergantung pada dashboard dibuka. Status API menyertakan `alwaysOn` dan `watcherActive`. Perubahan Local AI ini murni server-side sehingga versi APK mobile tidak dinaikkan (tetap 0.1.85/versionCode 86).
 
 ## Dataset & Evaluasi
 

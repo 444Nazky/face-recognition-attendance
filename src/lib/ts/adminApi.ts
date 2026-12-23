@@ -255,6 +255,9 @@ export const adminApi = {
       evaluationMode: boolean;
       scope?: string;
       today?: string;
+      alwaysOn?: boolean;
+      watcherActive?: boolean;
+      watcherIntervalMs?: number | null;
       model: { modelId: string; available: boolean };
       vlm?: { available: boolean; modelId: string; reason?: string };
     }>(`/attendance/local-ai-checks?limit=${limit}`),

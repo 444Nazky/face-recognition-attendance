@@ -394,7 +394,7 @@ export default function EvidencePage({ users, attendance }) {
               </button>
             );
           })}
-          <span className="evidence-ai-note">Hanya memindai absensi hari ini ({aiToday}, {todayAiRecords.length} foto) · lokal/offline · mode evaluasi, tidak mengubah status absensi</span>
+          <span className="evidence-ai-note">Hanya memindai absensi hari ini ({aiToday}, {todayAiRecords.length} foto) · selalu aktif otomatis di server & lokal/offline · mode evaluasi, tidak mengubah status absensi</span>
         </div>
         {scanError && <p className="form-error" style={{ padding: '0 18px' }}>{scanError}</p>}
         {aiScanError && <p className="form-error" style={{ padding: '0 18px' }}>{aiScanError}</p>}

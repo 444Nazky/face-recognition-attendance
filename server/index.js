@@ -11,9 +11,11 @@ import adminRouter from './phase2/adminRoutes.js';
 import deviceRouter from './phase2/deviceRoutes.js';
 import { requireAdmin } from './phase2/auth.js';
 import { scheduleAutoFraudCheck, ensureFraudModelFresh } from './phase2/fraudService.js';
+import { scheduleAutoLocalAiCheck, startLocalAiWatcher } from './phase2/localAiService.js';
 import { validateAttendanceSubmission } from './validation/attendanceValidator.js';
 
 ensureFraudModelFresh();
+if (process.env.NODE_ENV !== 'test') startLocalAiWatcher();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, '..');
@@ -602,6 +604,9 @@ app.post('/api/attendance', async (req, res) => {
         faceCount: 1,
       });
     }
+    // Local AI selalu aktif: periksa foto absensi baru secara otomatis di
+    // latar belakang (hanya untuk absensi hari ini).
+    if (photo) scheduleAutoLocalAiCheck({ attendanceId });
 
     res.status(201).json({
       attendance: {

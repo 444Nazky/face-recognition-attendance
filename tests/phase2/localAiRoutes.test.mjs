@@ -17,6 +17,7 @@ const { app } = await import('../../server/index.js');
 const { createOrUpdateAdmin } = await import('../../server/phase2/auth.js');
 const db = (await import('../../server/db.js')).default;
 const { wibParts } = await import('../../server/validation/attendanceRules.js');
+const { scanTodayLocalAiMissing } = await import('../../server/phase2/localAiService.js');
 createOrUpdateAdmin({ email: 'super@test.local', password: 'SuperPass123!', role: 'super_admin' });
 
 const server = await new Promise((resolve) => {
@@ -100,4 +101,23 @@ test('Local AI endpoints berjalan terpisah, hanya hari ini, mode evaluasi, dan t
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM attendance_fraud_checks').get().n, 0);
   const hashAfter = crypto.createHash('sha256').update(JSON.stringify(db.prepare('SELECT * FROM attendance ORDER BY id').all())).digest('hex');
   assert.equal(hashAfter, hashBefore);
+});
+
+test('watcher scanTodayLocalAiMissing memindai otomatis foto hari ini yang belum punya hasil', async () => {
+  const today = wibParts(new Date()).date;
+  const photo = tinyJpegDataUrl();
+  const info = db.prepare(
+    "INSERT INTO attendance (username, name, type, date, timestamp, match_score, photo, created_at) VALUES ('auto', 'Auto', 'in', ?, ?, 95, ?, ?)"
+  ).run(today, `${today}T02:00:00.000Z`, photo, `${today}T02:00:00.000Z`);
+  const id = Number(info.lastInsertRowid);
+  const before = db.prepare('SELECT COUNT(*) AS n FROM attendance_local_ai_checks WHERE attendance_id = ?').get(id).n;
+  assert.equal(before, 0);
+  const res = await scanTodayLocalAiMissing({ limit: 50 });
+  assert.ok(res.scanned >= 1);
+  assert.equal(res.skipped, false);
+  const stored = db.prepare('SELECT * FROM attendance_local_ai_checks WHERE attendance_id = ?').get(id);
+  assert.ok(stored);
+  assert.ok(['valid', 'fraud_suspected', 'manual_review'].includes(stored.verdict));
+  const historical = db.prepare("SELECT COUNT(*) AS n FROM attendance_local_ai_checks c JOIN attendance a ON a.id = c.attendance_id WHERE a.date = '2020-01-01'").get().n;
+  assert.equal(historical, 0);
 });

@@ -7,6 +7,9 @@ import { wibParts } from '../validation/attendanceRules.js';
 const safeJson = (value, fallback) => { try { return JSON.parse(value); } catch { return fallback; } };
 const now = () => new Date().toISOString();
 export const localAiTodayDate = () => wibParts(new Date()).date;
+let watcherTimer = null;
+let watcherRunning = false;
+let watcherIntervalMs = 0;
 
 export function localAiCheckPublic(row) {
   return {
@@ -88,9 +91,76 @@ export function getLocalAiStatus() {
     evaluationMode: true,
     scope: 'today_only',
     today: localAiTodayDate(),
+    alwaysOn: true,
+    watcherActive: Boolean(watcherTimer),
+    watcherIntervalMs: watcherIntervalMs || null,
     model: getLocalAiModelInfo(),
     vlm: getVlmStatus(),
   };
+}
+
+/**
+ * Pindai foto absensi HARI INI yang belum punya hasil Local AI (atau hasil
+ * non-valid yang belum punya marking). Dipakai watcher selalu-aktif di server;
+ * tidak pernah memindai foto historis.
+ */
+export async function scanTodayLocalAiMissing({ limit = 200, checkedByAdminId = null } = {}) {
+  if (watcherRunning) return { scanned: 0, skipped: true, today: localAiTodayDate() };
+  watcherRunning = true;
+  try {
+    const today = localAiTodayDate();
+    const max = Math.max(1, Math.min(1000, Number(limit) || 200));
+    const rows = db.prepare(
+      `SELECT a.id FROM attendance a
+       LEFT JOIN attendance_local_ai_checks c ON c.attendance_id = a.id
+       WHERE a.date = ? AND a.photo != ''
+         AND (
+           c.attendance_id IS NULL
+           OR (c.verdict != 'valid' AND (
+             c.annotation_json IS NULL OR c.annotation_json = '' OR c.annotation_json = '{}' OR c.annotation_json = 'null'
+           ))
+         )
+       ORDER BY a.id ASC LIMIT ?`
+    ).all(today, max);
+    let scanned = 0;
+    for (const row of rows) {
+      const result = await checkAttendanceLocalAi({ attendanceId: row.id, checkedByAdminId });
+      if (result) scanned += 1;
+    }
+    return { scanned, skipped: false, today };
+  } finally {
+    watcherRunning = false;
+  }
+}
+
+// Dipanggil saat absensi baru tersimpan agar foto langsung diperiksa tanpa
+// menunggu dashboard dibuka.
+export function scheduleAutoLocalAiCheck({ attendanceId, checkedByAdminId = null }) {
+  setImmediate(() => {
+    checkAttendanceLocalAi({ attendanceId, checkedByAdminId }).catch((err) => {
+      console.warn(`[local-ai] auto check #${attendanceId} gagal: ${err?.message || err}`);
+    });
+  });
+}
+
+// Watcher selalu-aktif: cek awal setelah server hidup lalu periodik (default
+// 5 menit) untuk memastikan seluruh foto absensi hari ini terverifikasi.
+export function startLocalAiWatcher({ intervalMs } = {}) {
+  if (watcherTimer) return watcherTimer;
+  watcherIntervalMs = Math.max(30000, Number(intervalMs || process.env.LOCAL_AI_WATCH_INTERVAL_MS || 300000) || 300000);
+  const tick = () => {
+    if (watcherRunning) return;
+    scanTodayLocalAiMissing()
+      .then((res) => {
+        if (res?.scanned) console.log(`[local-ai] watcher memindai ${res.scanned} foto hari ini (${res.today})`);
+      })
+      .catch((err) => console.warn(`[local-ai] watcher gagal: ${err?.message || err}`));
+  };
+  const initial = setTimeout(tick, 3000);
+  initial.unref?.();
+  watcherTimer = setInterval(tick, watcherIntervalMs);
+  watcherTimer.unref?.();
+  return watcherTimer;
 }
 
 export async function runAttendanceLocalAiVlm({ attendanceId, checkedByAdminId = null }) {
