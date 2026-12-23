@@ -6,10 +6,12 @@
 
 export const IDENTITY_VALID_SCORE = 95;
 export const IDENTITY_FRAUD_SCORE = 80;
-export const PAD_REAL_GM_MIN = 0.46;
-export const PAD_REAL_WIDE_MIN = 0.35;
-export const PAD_SPOOF_GM_MAX = 0.30;
-export const PAD_SPOOF_WIDE_MAX = 0.20;
+// Ambang PAD untuk satu foto bukti (bukan multi-frame): crop lebar 3.5x
+// menangkap bingkai layar/HP di sekitar wajah; crop ketat yang semuanya
+// mendekati nol menandakan refleksi/pola layar di dekat wajah.
+export const PAD_SPOOF_WIDE_MAX = 0.30;
+export const PAD_SPOOF_TIGHT_MAX = 0.02;
+export const PAD_REAL_WIDE_MIN = 0.60;
 export const DHASH_NEAR_MAX = 4;
 
 // Perceptual difference hash 8x8 (64 bit, 16 karakter hex) dari citra RGBA.
@@ -107,13 +109,17 @@ export function evaluateFraudCheck({ faceCount = null, identity = null, pad = nu
 
   let padScore = null;
   let padWide = null;
-  if (pad && Number.isFinite(pad.gm)) {
-    padScore = Number(pad.gm.toFixed(4));
-    padWide = Number.isFinite(pad.wide) ? Number(pad.wide.toFixed(4)) : null;
-    if (padScore <= PAD_SPOOF_GM_MAX || (padWide != null && padWide <= PAD_SPOOF_WIDE_MAX)) {
-      add('spoof_detected', 'fraud', `Terdeteksi wajah dari foto/layar/video (skor keaslian ${Math.round(padScore * 100)}%).`);
-    } else if (padScore < PAD_REAL_GM_MIN || (padWide != null && padWide < PAD_REAL_WIDE_MIN)) {
-      add('pad_uncertain', 'suspect', `Skor keaslian wajah meragukan (${Math.round(padScore * 100)}%).`);
+  let padTightMax = null;
+  if (pad && Number.isFinite(pad.wide)) {
+    padWide = Number(pad.wide.toFixed(4));
+    padScore = padWide;
+    padTightMax = Number.isFinite(pad.tightMax) ? Number(pad.tightMax.toFixed(4)) : null;
+    const tightSpoof = padTightMax != null && padTightMax <= PAD_SPOOF_TIGHT_MAX;
+    if (padWide <= PAD_SPOOF_WIDE_MAX || tightSpoof) {
+      const tightInfo = padTightMax != null ? `, crop ketat ${Math.round(padTightMax * 100)}%` : '';
+      add('spoof_detected', 'fraud', `Terdeteksi wajah dari foto/layar/video (skor crop lebar ${Math.round(padWide * 100)}%${tightInfo}).`);
+    } else if (padWide < PAD_REAL_WIDE_MIN) {
+      add('pad_uncertain', 'suspect', `Skor keaslian wajah meragukan (crop lebar ${Math.round(padWide * 100)}%).`);
     }
   } else {
     add('pad_unavailable', 'suspect', padError ? `Analisis anti-spoof tidak tersedia: ${padError}` : 'Analisis anti-spoof tidak tersedia untuk foto ini.');
@@ -152,8 +158,9 @@ export function evaluateFraudCheck({ faceCount = null, identity = null, pad = nu
       identityScore,
       padScore,
       padWide,
-      padTight: pad && Number.isFinite(pad.tight) ? Number(pad.tight.toFixed(4)) : null,
-      padMid: pad && Number.isFinite(pad.mid) ? Number(pad.mid.toFixed(4)) : null,
+      padTightMax,
+      padTightMin: pad && Number.isFinite(pad.tightMin) ? Number(pad.tightMin.toFixed(4)) : null,
+      padScales: pad && pad.scales ? pad.scales : null,
     },
   };
 }

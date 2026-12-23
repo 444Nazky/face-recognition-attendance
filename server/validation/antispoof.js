@@ -8,6 +8,7 @@ export const PAD_MODEL_PATH = path.join(__dirname, '..', 'models', 'antispoof', 
 
 export const PAD_INPUT_SIZE = 128;
 export const PAD_CROP_SCALES = [1.3, 1.7, 1.9];
+export const FRAUD_PAD_SCALES = [1.3, 1.7, 1.9, 3.5];
 export const REAL_MEAN_MIN = 0.36;
 export const REAL_FLOOR_MEAN = 0.30;
 export const REAL_MEDIAN_MIN = 0.24;
@@ -144,6 +145,38 @@ export async function inferFrameScores(frame) {
   }
   const gm = geometricMean(scaleProbs);
   return { tight: scaleProbs[0], mid: scaleProbs[1], wide: scaleProbs[2], gm };
+}
+
+// Skor PAD untuk fraud check foto bukti: selain crop ketat (1.3-1.9) yang
+// fokus ke wajah, ambil crop lebar 3.5x yang menangkap bingkai layar/HP dan
+// konteks di sekitar wajah. Crop lebar inilah yang membedakan selfie asli dari
+// foto yang diambil ulang dari layar HP.
+export async function inferFraudPadScores({ photo, box }) {
+  if (!isImageDataUrl(photo)) throw new Error('Foto bukti wajah tidak valid');
+  const image = decodeImageDataUrl(photo);
+  if (!box || !Number.isFinite(Number(box.x)) || !Number.isFinite(Number(box.y)) || Number(box.width) <= 0 || Number(box.height) <= 0) {
+    throw new Error('Kotak wajah bukti tidak valid');
+  }
+  const session = await getPadSession();
+  const inputName = session.inputNames[0] || 'input';
+  const scales = {};
+  for (const inc of FRAUD_PAD_SCALES) {
+    const tensorData = renderPadTensor(image.data, image.width, image.height, box, inc);
+    const tensor = new ort.Tensor('float32', tensorData, [1, 3, PAD_INPUT_SIZE, PAD_INPUT_SIZE]);
+    const result = await session.run({ [inputName]: tensor });
+    const output = result[session.outputNames[0]] || result[Object.keys(result)[0]];
+    const probability = softmaxReal(output?.data);
+    if (probability == null) throw new Error('Output model PAD tidak valid');
+    scales[inc] = probability;
+  }
+  const tight = [scales[1.3], scales[1.7], scales[1.9]];
+  return {
+    scales,
+    tight,
+    tightMin: Math.min(...tight),
+    tightMax: Math.max(...tight),
+    wide: scales[3.5],
+  };
 }
 
 export function median(values) {

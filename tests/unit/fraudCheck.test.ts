@@ -40,32 +40,52 @@ describe('fraud check foto bukti absensi', () => {
     const result = evaluateFraudCheck({
       faceCount: 1,
       identity: { username: 'budi', ownScore: 98, bestOther: { username: 'sari', name: 'Sari', score: 40 } },
-      pad: { tight: 0.8, mid: 0.7, wide: 0.55, gm: 0.65 },
+      pad: { wide: 0.9, tightMax: 0.95, tightMin: 0.8 },
       duplicate: null,
     });
     expect(result.verdict).toBe('valid');
     expect(result.reasons).toEqual([]);
     expect(result.score).toBeGreaterThanOrEqual(70);
     expect(result.metrics.identityScore).toBe(98);
-    expect(result.metrics.padScore).toBe(0.65);
+    expect(result.metrics.padScore).toBe(0.9);
   });
 
   it('fraud saat PAD mendeteksi foto/layar/video', () => {
     const result = evaluateFraudCheck({
       faceCount: 1,
       identity: { username: 'budi', ownScore: 97 },
-      pad: { tight: 0.4, mid: 0.25, wide: 0.15, gm: 0.22 },
+      pad: { wide: 0.15, tightMax: 0.4, tightMin: 0.2 },
     });
     expect(result.verdict).toBe('fraud');
     expect(result.reasons.map((r: { code: string }) => r.code)).toContain('spoof_detected');
     expect(result.score).toBeLessThanOrEqual(49);
   });
 
+  it('fraud saat crop ketat PAD sangat rendah (pola layar dekat wajah)', () => {
+    const result = evaluateFraudCheck({
+      faceCount: 1,
+      identity: { username: 'budi', ownScore: 97 },
+      pad: { wide: 0.99, tightMax: 0.01, tightMin: 0.0 },
+    });
+    expect(result.verdict).toBe('fraud');
+    expect(result.reasons.map((r: { code: string }) => r.code)).toContain('spoof_detected');
+  });
+
+  it('curiga saat skor crop lebar PAD di zona abu-abu', () => {
+    const result = evaluateFraudCheck({
+      faceCount: 1,
+      identity: { username: 'budi', ownScore: 97 },
+      pad: { wide: 0.5, tightMax: 0.9, tightMin: 0.8 },
+    });
+    expect(result.verdict).toBe('suspect');
+    expect(result.reasons.map((r: { code: string }) => r.code)).toContain('pad_uncertain');
+  });
+
   it('fraud saat wajah tidak cocok dengan data master atau milik karyawan lain', () => {
     const mismatch = evaluateFraudCheck({
       faceCount: 1,
       identity: { username: 'budi', ownScore: 60 },
-      pad: { tight: 0.8, mid: 0.7, wide: 0.55, gm: 0.65 },
+      pad: { wide: 0.9, tightMax: 0.95, tightMin: 0.8 },
     });
     expect(mismatch.verdict).toBe('fraud');
     expect(mismatch.reasons.map((r: { code: string }) => r.code)).toContain('identity_mismatch');
@@ -73,7 +93,7 @@ describe('fraud check foto bukti absensi', () => {
     const proxy = evaluateFraudCheck({
       faceCount: 1,
       identity: { username: 'budi', ownScore: 70, bestOther: { username: 'sari', name: 'Sari', score: 97 } },
-      pad: { tight: 0.8, mid: 0.7, wide: 0.55, gm: 0.65 },
+      pad: { wide: 0.9, tightMax: 0.95, tightMin: 0.8 },
     });
     expect(proxy.verdict).toBe('fraud');
     expect(proxy.reasons.map((r: { code: string }) => r.code)).toContain('other_person');
@@ -83,7 +103,7 @@ describe('fraud check foto bukti absensi', () => {
     const exact = evaluateFraudCheck({
       faceCount: 1,
       identity: { username: 'budi', ownScore: 98 },
-      pad: { tight: 0.8, mid: 0.7, wide: 0.55, gm: 0.65 },
+      pad: { wide: 0.9, tightMax: 0.95, tightMin: 0.8 },
       duplicate: { exact: true, ids: [12, 34] },
     });
     expect(exact.verdict).toBe('fraud');
@@ -92,7 +112,7 @@ describe('fraud check foto bukti absensi', () => {
     const near = evaluateFraudCheck({
       faceCount: 1,
       identity: { username: 'budi', ownScore: 98 },
-      pad: { tight: 0.8, mid: 0.7, wide: 0.55, gm: 0.65 },
+      pad: { wide: 0.9, tightMax: 0.95, tightMin: 0.8 },
       duplicate: { near: true, hamming: 3, ids: [9] },
     });
     expect(near.verdict).toBe('suspect');
@@ -100,11 +120,11 @@ describe('fraud check foto bukti absensi', () => {
   });
 
   it('curiga saat wajah tidak terdeteksi, banyak wajah, atau PAD tidak tersedia', () => {
-    const noFace = evaluateFraudCheck({ faceCount: 0, identity: null, pad: { tight: 0.8, mid: 0.7, wide: 0.55, gm: 0.65 } });
+    const noFace = evaluateFraudCheck({ faceCount: 0, identity: null, pad: { wide: 0.9, tightMax: 0.95, tightMin: 0.8 } });
     expect(noFace.verdict).toBe('suspect');
     expect(noFace.reasons.map((r: { code: string }) => r.code)).toContain('no_face');
 
-    const multi = evaluateFraudCheck({ faceCount: 2, identity: { username: 'budi', ownScore: 98 }, pad: { tight: 0.8, mid: 0.7, wide: 0.55, gm: 0.65 } });
+    const multi = evaluateFraudCheck({ faceCount: 2, identity: { username: 'budi', ownScore: 98 }, pad: { wide: 0.9, tightMax: 0.95, tightMin: 0.8 } });
     expect(multi.verdict).toBe('suspect');
     expect(multi.reasons.map((r: { code: string }) => r.code)).toContain('multi_face');
 

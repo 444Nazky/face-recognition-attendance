@@ -4,7 +4,7 @@ import db from '../db.js';
 import { logAudit } from './audit.js';
 import { loginAdmin, logoutAdmin, requireAdmin, requireCsrf, requirePermission, sessionInfo, publicAdmin } from './auth.js';
 import { getOfflineTtlHours, setSetting, ensureLatestPackage, buildNewPackage, getSetting, touchPackageAfterMutation } from './packageService.js';
-import { decodeImageDataUrl, inferFrameScores } from '../validation/antispoof.js';
+import { decodeImageDataUrl, inferFraudPadScores } from '../validation/antispoof.js';
 import { computeDHash, hammingDistanceHex, evaluateFraudCheck, DHASH_NEAR_MAX } from '../validation/fraudCheck.js';
 import { isDescriptorValid, cosineSimilarity, scoreFromSimilarity } from '../validation/faceRecognition.js';
 
@@ -727,7 +727,7 @@ router.post('/attendance/fraud-check', requirePermission('attendance.read'), asy
       const box = item?.box;
       if (box && [box.x, box.y, box.width, box.height].every((v) => Number.isFinite(Number(v))) && Number(box.width) > 0 && Number(box.height) > 0) {
         try {
-          pad = await inferFrameScores({
+          pad = await inferFraudPadScores({
             photo: row.photo,
             box: { x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height) },
           });
