@@ -23,7 +23,7 @@
     "crop": "square around face box, centered, scale factors [1.3, 1.7, 1.9], edge-replicated outside frame",
     "resize": "aspect-preserving onto black 128x128 canvas",
     "tensor": "RGB planes / 255, CHW",
-    "aggregation": "geometric mean of real probabilities across scales; temporal verdict: real score (drop lowest outlier + median, >= 0.34, mean >= 0.30, median >= 0.28), fake only when mean <= 0.35 and median <= 0.24, ambiguous treated as real (identity match still required); sliding window retry up to 6000ms"
+    "aggregation": "geometric mean of real probabilities across scales; wide crop scale 1.9 median gates spoof <= 0.25 and real >= 0.35; real score (drop lowest outlier + median, >= 0.46, mean >= 0.40, median >= 0.28), spoof mean <= 0.35 with median <= 0.28; sliding window retry up to 6000ms, ambiguous rejected"
   },
   "license": {
     "declared": "none",

@@ -38,7 +38,7 @@ describe('PAD observation window policy', () => {
     expect(PAD_MAX_OBSERVATION_MS).toBe(2000);
     expect(padWindowDecision({ elapsedMs: 1999, observations: [0.9, 0.9, 0.9] }).action).toBe('collect');
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.9, 0.9, 0.9] }).action).toBe('decide');
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.45, 0.42, 0.38] }).action).toBe('decide');
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.45, 0.42, 0.38] }).action).toBe('inconclusive');
     expect(padWindowDecision({ elapsedMs: 99999, observations: [] }).action).toBe('inconclusive');
   });
 

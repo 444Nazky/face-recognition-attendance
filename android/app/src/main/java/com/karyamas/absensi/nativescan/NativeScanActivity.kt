@@ -149,6 +149,7 @@ class NativeScanActivity : AppCompatActivity() {
     private var lastFaceSeenAtMs = 0L
     private var sessionStartMs = 0L
     private val observations = ArrayList<Float>()
+    private val wideObservations = ArrayList<Float>()
     private val observationTimes = ArrayList<Long>()
     private var errors = 0
 
@@ -896,11 +897,13 @@ class NativeScanActivity : AppCompatActivity() {
         }
 
         val observation: Float? = if (result != null && result.size >= 4) result[3] else null
+        val wideObservation: Float? = if (result != null && result.size >= 4) result[2] else null
         val windowMs = max(PadPolicy.WINDOW_MS, PAD_WINDOW_MS)
         if (observation == null) {
             errors++
         } else {
             observations.add(observation)
+            wideObservations.add(wideObservation ?: 0f)
             observationTimes.add(frameTs)
         }
 
@@ -910,6 +913,7 @@ class NativeScanActivity : AppCompatActivity() {
         while (observationTimes.isNotEmpty() && observationTimes[0] < cutoff) {
             observationTimes.removeAt(0)
             if (observations.isNotEmpty()) observations.removeAt(0)
+            if (wideObservations.isNotEmpty()) wideObservations.removeAt(0)
         }
 
         if (finishing || destroyed) return
@@ -918,16 +922,13 @@ class NativeScanActivity : AppCompatActivity() {
 
         if (elapsed >= windowMs) {
             val verdict = try {
-                PadPolicy.decide(observations.toList(), errors, elapsed)
+                PadPolicy.decide(observations.toList(), errors, elapsed, wideObservations.toList())
             } catch (_: Throwable) {
                 PadVerdict.ERROR
             }
             if (verdict == PadVerdict.REAL || elapsed >= PadPolicy.MAX_WAIT_MS) {
-                // Skor yang tidak cukup kuat disebut fake setelah window retry
-                // habis dianggap lolos PAD; verifikasi identitas tetap wajib.
-                val finalVerdict = if (verdict == PadVerdict.INCONCLUSIVE) PadVerdict.REAL else verdict
-                Log.d("NativeScan", "pad verdict=$finalVerdict elapsed=$elapsed errors=$errors count=${observations.size}")
-                handleVerdict(finalVerdict, rgba, width, height)
+                Log.d("NativeScan", "pad verdict=$verdict elapsed=$elapsed errors=$errors count=${observations.size}")
+                handleVerdict(verdict, rgba, width, height)
             } else {
                 // Masih belum yakin: tahan status memeriksa dan coba window
                 // geser berikutnya sampai MAX_WAIT_MS sebelum gagal.
@@ -945,6 +946,7 @@ class NativeScanActivity : AppCompatActivity() {
     private fun resetPadSession() {
         sessionStartMs = 0L
         observations.clear()
+        wideObservations.clear()
         observationTimes.clear()
         errors = 0
     }

@@ -106,12 +106,30 @@ describe('PAD observation window', () => {
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [NaN, 0.9] }).action).toBe('inconclusive');
   });
 
-  it('accepts ambiguous moderate scores as real fallback instead of blocking', () => {
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.45, 0.42, 0.38] })).toMatchObject({ action: 'decide', verdict: 'real' });
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.95, 0.2] })).toMatchObject({ action: 'decide', verdict: 'real', reason: 'weak_real_fallback' });
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.25, 0.3] })).toMatchObject({ action: 'decide', verdict: 'real', reason: 'weak_real_fallback' });
+  it('keeps ambiguous scores inconclusive and rejects clear spoof', () => {
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.45, 0.42, 0.38] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.95, 0.2] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.25, 0.3] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.8, 0.75, 0.7] })).toMatchObject({ action: 'decide', verdict: 'real' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.15, 0.18, 0.2] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
+  });
+
+  it('uses the wide crop scale to reject screen photos while passing real faces', () => {
+    expect(padWindowDecision({
+      elapsedMs: PAD_MAX_OBSERVATION_MS,
+      observations: [0.9, 0.9, 0.9],
+      wideObservations: [0.9, 0.9, 0.9],
+    })).toMatchObject({ action: 'decide', verdict: 'real' });
+    expect(padWindowDecision({
+      elapsedMs: PAD_MAX_OBSERVATION_MS,
+      observations: [0.9, 0.9, 0.9],
+      wideObservations: [0.05, 0.05, 0.05],
+    })).toMatchObject({ action: 'decide', verdict: 'spoof', reason: 'wide_scale_spoof' });
+    expect(padWindowDecision({
+      elapsedMs: PAD_MAX_OBSERVATION_MS,
+      observations: [0.45, 0.42, 0.38],
+      wideObservations: [0.9, 0.9, 0.9],
+    })).toMatchObject({ action: 'inconclusive' });
   });
 
   it('accepts genuinely real moderate observations without letting replay pass', () => {

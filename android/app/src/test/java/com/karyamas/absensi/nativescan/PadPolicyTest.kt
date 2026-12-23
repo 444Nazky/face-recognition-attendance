@@ -36,13 +36,20 @@ class PadPolicyTest {
     }
 
     @Test fun mixedLowMedianIsRetriedInsteadOfSpoof() {
-        assertEquals(PadVerdict.INCONCLUSIVE, PadPolicy.decide(listOf(0.2f, 0.25f, 0.3f), 0, w))
+        assertEquals(PadVerdict.INCONCLUSIVE, PadPolicy.decide(listOf(0.2f, 0.3f, 0.4f), 0, w))
     }
 
-    @Test fun midObservationsAreMostlyReal() {
+    @Test fun midObservationsAreMostlyRealOrInconclusive() {
         assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.55f, 0.5f, 0.45f), 0, w))
         assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.65f, 0.62f, 0.6f), 0, w))
-        assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.45f, 0.42f, 0.38f), 0, w))
+        assertEquals(PadVerdict.INCONCLUSIVE, PadPolicy.decide(listOf(0.45f, 0.42f, 0.38f), 0, w))
+    }
+
+    @Test fun wideScaleGatesRealAndCatchesScreenPhoto() {
+        assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.9f, 0.9f, 0.9f), 0, w, listOf(0.9f, 0.9f, 0.9f)))
+        assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.9f, 0.9f, 0.9f), 0, w, listOf(0.05f, 0.05f, 0.05f)))
+        assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.6f, 0.5f, 0.55f), 0, w, listOf(0.1f, 0.2f, 0.15f)))
+        assertEquals(PadVerdict.INCONCLUSIVE, PadPolicy.decide(listOf(0.3f, 0.29f, 0.28f), 0, w, listOf(0.9f, 0.9f, 0.9f)))
     }
 
     @Test fun insufficientObservations() {
@@ -69,8 +76,8 @@ class PadPolicyTest {
     @Test fun boundaryValues() {
         assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.5f, 0.5f), 0, w))
         assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.2f, 0.2f, 0.2f), 0, w))
-        assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.34f, 0.34f, 0.34f), 0, w))
-        assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.39f, 0.39f, 0.39f), 0, w))
+        assertEquals(PadVerdict.INCONCLUSIVE, PadPolicy.decide(listOf(0.34f, 0.34f, 0.34f), 0, w))
+        assertEquals(PadVerdict.INCONCLUSIVE, PadPolicy.decide(listOf(0.39f, 0.39f, 0.39f), 0, w))
         assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(1.0f, 1.0f), 0, w))
         assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.0f, 0.0f), 0, w))
     }
@@ -78,11 +85,13 @@ class PadPolicyTest {
     @Test fun constantsMatchContract() {
         assertEquals(2000L, PadPolicy.WINDOW_MS)
         assertEquals(6000L, PadPolicy.MAX_WAIT_MS)
-        assertEquals(0.34, PadPolicy.REAL_MEAN_MIN.toDouble(), 0.0)
-        assertEquals(0.30, PadPolicy.REAL_FLOOR_MEAN.toDouble(), 0.0)
+        assertEquals(0.46, PadPolicy.REAL_MEAN_MIN.toDouble(), 0.0)
+        assertEquals(0.40, PadPolicy.REAL_FLOOR_MEAN.toDouble(), 0.0)
         assertEquals(0.28, PadPolicy.REAL_MEDIAN_MIN.toDouble(), 0.0)
         assertEquals(0.35, PadPolicy.SPOOF_MEAN_MAX.toDouble(), 0.0)
-        assertEquals(0.24, PadPolicy.SPOOF_MEDIAN_MAX.toDouble(), 0.0)
+        assertEquals(0.28, PadPolicy.SPOOF_MEDIAN_MAX.toDouble(), 0.0)
+        assertEquals(0.35, PadPolicy.WIDE_REAL_MEDIAN_MIN.toDouble(), 0.0)
+        assertEquals(0.25, PadPolicy.WIDE_SPOOF_MEDIAN_MAX.toDouble(), 0.0)
         assertEquals(2, PadPolicy.MIN_OBSERVATIONS)
     }
 }
