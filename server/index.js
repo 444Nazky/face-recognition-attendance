@@ -10,6 +10,7 @@ import db from './db.js';
 import adminRouter from './phase2/adminRoutes.js';
 import deviceRouter from './phase2/deviceRoutes.js';
 import { requireAdmin } from './phase2/auth.js';
+import { scheduleAutoFraudCheck } from './phase2/fraudService.js';
 import { validateAttendanceSubmission } from './validation/attendanceValidator.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -571,6 +572,20 @@ app.post('/api/attendance', async (req, res) => {
         normalized.clientEventAt,
         timestamp()
       );
+
+    const attendanceId = Number(info.lastInsertRowid);
+    // Fraud check otomatis di latar belakang untuk absensi baru dari mobile:
+    // kotak wajah diambil dari frame bukti, descriptor dari payload absensi.
+    const evidenceFrames = Array.isArray(body.evidence) ? body.evidence : [];
+    const hasFaceBox = evidenceFrames.some((frame) => frame?.box);
+    if (hasFaceBox) {
+      scheduleAutoFraudCheck({
+        attendanceId,
+        descriptor: Array.isArray(body.descriptor) ? body.descriptor : null,
+        evidence: evidenceFrames,
+        faceCount: 1,
+      });
+    }
 
     res.status(201).json({
       attendance: {

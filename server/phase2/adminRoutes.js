@@ -4,9 +4,7 @@ import db from '../db.js';
 import { logAudit } from './audit.js';
 import { loginAdmin, logoutAdmin, requireAdmin, requireCsrf, requirePermission, sessionInfo, publicAdmin } from './auth.js';
 import { getOfflineTtlHours, setSetting, ensureLatestPackage, buildNewPackage, getSetting, touchPackageAfterMutation } from './packageService.js';
-import { decodeImageDataUrl, inferFraudPadScores } from '../validation/antispoof.js';
-import { computeDHash, hammingDistanceHex, evaluateFraudCheck, DHASH_NEAR_MAX } from '../validation/fraudCheck.js';
-import { isDescriptorValid, cosineSimilarity, scoreFromSimilarity } from '../validation/faceRecognition.js';
+import { checkAttendanceFraud, fraudCheckPublic } from './fraudService.js';
 
 const router = express.Router();
 const now = () => new Date().toISOString();
@@ -592,66 +590,6 @@ router.get('/attendance', requirePermission('attendance.read'), (req, res) => {
 });
 
 // --- Fraud check foto bukti absensi ---
-function resolveUserFaceDescriptors(row) {
-  const stored = safeJson(row?.face_descriptors, []);
-  if (Array.isArray(stored) && stored.length > 0) return stored;
-  if (row?.id) {
-    try {
-      const tpl = db
-        .prepare("SELECT embedding FROM biometric_templates WHERE employee_id = ? AND status = 'approved' ORDER BY template_version DESC LIMIT 1")
-        .get(row.id);
-      const embedding = tpl ? safeJson(tpl.embedding, []) : [];
-      if (Array.isArray(embedding) && embedding.length > 0) return embedding;
-    } catch { /* tabel template mungkin belum tersedia */ }
-  }
-  return Array.isArray(stored) ? stored : [];
-}
-
-const photoHashCache = new Map();
-function getPhotoMeta(row) {
-  if (!row || !row.photo) return null;
-  const cached = photoHashCache.get(row.id);
-  if (cached && cached.photoLength === row.photo.length) return cached;
-  const sha = crypto.createHash('sha256').update(row.photo).digest('hex');
-  let dhash = '';
-  try {
-    dhash = computeDHash(decodeImageDataUrl(row.photo));
-  } catch {
-    dhash = '';
-  }
-  const meta = { sha, dhash, photoLength: row.photo.length };
-  photoHashCache.set(row.id, meta);
-  return meta;
-}
-
-function bestDescriptorScore(descriptor, descriptors) {
-  if (!Array.isArray(descriptors) || descriptors.length === 0) return null;
-  let best = null;
-  for (const stored of descriptors) {
-    if (!Array.isArray(stored) || stored.length !== descriptor.length) continue;
-    const similarity = cosineSimilarity(descriptor, stored);
-    const score = scoreFromSimilarity(similarity);
-    if (!best || similarity > best.similarity) best = { similarity, score };
-  }
-  return best;
-}
-
-function fraudCheckPublic(row) {
-  return {
-    attendanceId: row.attendance_id,
-    verdict: row.verdict,
-    score: row.score,
-    identityScore: row.identity_score,
-    padScore: row.pad_score,
-    padWide: row.pad_wide,
-    faceCount: row.face_count,
-    duplicateOf: String(row.duplicate_of || '').split(',').map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0),
-    reasons: safeJson(row.reasons_json, []),
-    metrics: safeJson(row.metrics_json, {}),
-    checkedAt: row.checked_at,
-  };
-}
-
 router.get('/attendance/fraud-checks', requirePermission('attendance.read'), (req, res) => {
   const max = Math.min(Number(req.query.limit || 500) || 500, 1000);
   const rows = db.prepare(`SELECT * FROM attendance_fraud_checks ORDER BY checked_at DESC LIMIT ${max}`).all();
@@ -664,105 +602,18 @@ router.post('/attendance/fraud-check', requirePermission('attendance.read'), asy
     if (!items.length) throw Object.assign(new Error('Daftar foto yang akan diperiksa wajib diisi'), { status: 422 });
     if (items.length > 100) throw Object.assign(new Error('Maksimal 100 foto per pemeriksaan'), { status: 422 });
 
-    const historyRows = db
-      .prepare("SELECT id, username, name, date, timestamp, type, photo FROM attendance WHERE photo != '' ORDER BY id DESC LIMIT 2000")
-      .all();
-    const historyMeta = new Map();
-    for (const r of historyRows) {
-      const meta = getPhotoMeta(r);
-      if (meta) historyMeta.set(r.id, { ...meta, row: r });
-    }
-    const users = db.prepare('SELECT * FROM users').all().map((u) => ({ ...u, faceDescriptors: resolveUserFaceDescriptors(u) }));
-
     const checks = [];
     for (const item of items) {
       const id = Number(item?.id);
       if (!Number.isInteger(id) || id <= 0) continue;
-      const row = db.prepare('SELECT * FROM attendance WHERE id = ?').get(id);
-      if (!row || !row.photo) continue;
-      const meta = historyMeta.get(id) || getPhotoMeta(row);
-      if (!meta) continue;
-
-      const exactIds = [];
-      let bestNear = null;
-      for (const [otherId, other] of historyMeta) {
-        if (otherId === id) continue;
-        if (other.sha === meta.sha) {
-          exactIds.push(otherId);
-        } else if (meta.dhash && other.dhash) {
-          const hamming = hammingDistanceHex(meta.dhash, other.dhash);
-          if (hamming <= DHASH_NEAR_MAX && (!bestNear || hamming < bestNear.hamming)) {
-            bestNear = { id: otherId, hamming };
-          }
-        }
-      }
-      let duplicate = null;
-      if (exactIds.length) duplicate = { exact: true, ids: exactIds.slice(0, 5) };
-      else if (bestNear) duplicate = { near: true, hamming: bestNear.hamming, ids: [bestNear.id] };
-
-      const descriptor = Array.isArray(item?.descriptor) && isDescriptorValid(item.descriptor) ? item.descriptor.map(Number) : null;
-      let identity = null;
-      if (descriptor) {
-        const targetUsername = String(row.username || '').toLowerCase();
-        const target = users.find((u) => String(u.username || '').toLowerCase() === targetUsername);
-        const own = bestDescriptorScore(descriptor, target?.faceDescriptors || []);
-        let bestOther = null;
-        for (const u of users) {
-          if (String(u.username || '').toLowerCase() === targetUsername) continue;
-          const match = bestDescriptorScore(descriptor, u.faceDescriptors || []);
-          if (match && (!bestOther || match.score > bestOther.score)) {
-            bestOther = { username: u.username, name: u.name, score: match.score };
-          }
-        }
-        identity = {
-          username: targetUsername,
-          ownScore: own ? own.score : null,
-          noMaster: !own,
-          bestOther,
-        };
-      }
-
-      let pad = null;
-      let padError = '';
-      const box = item?.box;
-      if (box && [box.x, box.y, box.width, box.height].every((v) => Number.isFinite(Number(v))) && Number(box.width) > 0 && Number(box.height) > 0) {
-        try {
-          pad = await inferFraudPadScores({
-            photo: row.photo,
-            box: { x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height) },
-          });
-        } catch (err) {
-          padError = String(err?.message || err).slice(0, 200);
-        }
-      }
-
-      const faceCount = Number.isFinite(Number(item?.faceCount)) ? Number(item.faceCount) : null;
-      const evaluated = evaluateFraudCheck({ faceCount, identity, pad, duplicate, padError });
-      const ts = now();
-      db.prepare(
-        `INSERT INTO attendance_fraud_checks
-         (attendance_id, verdict, score, identity_score, pad_score, pad_wide, face_count, duplicate_of, reasons_json, metrics_json, checked_at, checked_by_admin_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(attendance_id) DO UPDATE SET
-           verdict = excluded.verdict, score = excluded.score, identity_score = excluded.identity_score,
-           pad_score = excluded.pad_score, pad_wide = excluded.pad_wide, face_count = excluded.face_count,
-           duplicate_of = excluded.duplicate_of, reasons_json = excluded.reasons_json, metrics_json = excluded.metrics_json,
-           checked_at = excluded.checked_at, checked_by_admin_id = excluded.checked_by_admin_id`
-      ).run(
-        id,
-        evaluated.verdict,
-        evaluated.score,
-        evaluated.metrics.identityScore,
-        evaluated.metrics.padScore,
-        evaluated.metrics.padWide,
-        evaluated.metrics.faceCount,
-        evaluated.duplicateOf.join(','),
-        JSON.stringify(evaluated.reasons),
-        JSON.stringify(evaluated.metrics),
-        ts,
-        req.admin.id
-      );
-      checks.push(fraudCheckPublic(db.prepare('SELECT * FROM attendance_fraud_checks WHERE attendance_id = ?').get(id)));
+      const result = await checkAttendanceFraud({
+        attendanceId: id,
+        descriptor: item?.descriptor || null,
+        box: item?.box || null,
+        faceCount: item?.faceCount,
+        checkedByAdminId: req.admin.id,
+      });
+      if (result) checks.push(result);
     }
 
     const counts = checks.reduce((acc, c) => ({ ...acc, [c.verdict]: (acc[c.verdict] || 0) + 1 }), {});

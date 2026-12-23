@@ -46,6 +46,15 @@ export default function EvidencePage({ users, attendance }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [preview]);
 
+  const attendanceSignal = useMemo(() => {
+    let maxId = 0;
+    for (const r of attendance) {
+      const n = Number(r.id);
+      if (n > maxId) maxId = n;
+    }
+    return `${attendance.length}:${maxId}`;
+  }, [attendance]);
+
   useEffect(() => {
     let active = true;
     adminApi.fraudChecks()
@@ -53,12 +62,12 @@ export default function EvidencePage({ users, attendance }) {
         if (!active) return;
         const map = {};
         for (const c of res.checks || []) map[c.attendanceId] = c;
-        setChecks(map);
+        setChecks((prev) => ({ ...prev, ...map }));
       })
       .catch(() => { /* hasil lama tidak tersedia; semua foto akan dianalisis ulang */ })
       .finally(() => { if (active) setChecksLoaded(true); });
     return () => { active = false; };
-  }, []);
+  }, [attendanceSignal]);
 
   const userByName = useMemo(() => {
     const map = new Map();
