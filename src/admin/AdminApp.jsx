@@ -7,6 +7,7 @@ import EnrollmentModal from './EnrollmentModal.jsx';
 import HistoryModal from './HistoryModal.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
 import AttendancePage from './pages/AttendancePage.jsx';
+import EvidencePage from './pages/EvidencePage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
 import SitesPage from './pages/SitesPage.jsx';
 import RecapPage from './pages/RecapPage.jsx';
@@ -35,6 +36,7 @@ function hasPerm(session, perm) { return Boolean(session?.admin?.permissions?.in
 const NAV = [
   { key: 'overview', label: 'Ringkasan', icon: 'home', section: 'Utama', perm: 'attendance.read' },
   { key: 'attendance', label: 'Kehadiran', icon: 'clock', section: 'Utama', perm: 'attendance.read' },
+  { key: 'evidence', label: 'Bukti Absensi', icon: 'camera', section: 'Utama', perm: 'attendance.read' },
   { key: 'employees', label: 'Karyawan & Biometrik', icon: 'users', section: 'Manajemen', perm: 'employees.read' },
   { key: 'devices', label: 'Perangkat', icon: 'server', section: 'Manajemen', perm: 'devices.read' },
   { key: 'sites', label: 'Lokasi', icon: 'pin', section: 'Manajemen', perm: 'employees.write' },
@@ -45,6 +47,7 @@ const NAV = [
 const TITLES = {
   overview: ['Ringkasan', 'Kehadiran dan aktivitas karyawan'],
   attendance: ['Kehadiran', 'Log absen masuk & pulang dari aplikasi mobile'],
+  evidence: ['Bukti Absensi', 'Galeri foto bukti absensi karyawan'],
   employees: ['Karyawan & Biometrik', 'Data karyawan dan enrollment wajah tersupervisi'],
   devices: ['Perangkat', 'Registrasi, approval, revocation terminal Android'],
   sites: ['Lokasi', 'Titik geofence operasional'],
@@ -98,12 +101,12 @@ export default function AdminApp() {
 
   // Muat ulang data saat membuka tab Kehadiran agar absensi hasil sinkron mobile langsung tampil.
   useEffect(() => {
-    if (tab === 'attendance' && session) loadAll();
+    if ((tab === 'attendance' || tab === 'evidence') && session) loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
   useEffect(() => {
-    if (!session || tab !== 'attendance') return undefined;
+    if (!session || (tab !== 'attendance' && tab !== 'evidence')) return undefined;
     const id = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') loadAll();
     }, 10000);
@@ -184,7 +187,8 @@ export default function AdminApp() {
 
         <main className="admin-content">
           {tab === 'overview' && <OverviewPage users={employees} attendance={attendance} stats={stats} today={today} />}
-          {tab === 'attendance' && <AttendancePage users={employees} attendance={attendance} />}
+          {tab === 'attendance' && <AttendancePage users={employees} attendance={attendance} onOpenEvidence={() => setTab('evidence')} />}
+          {tab === 'evidence' && <EvidencePage users={employees} attendance={attendance} />}
           {tab === 'employees' && (
             <EmployeesPage
               users={filteredUsers} stats={stats} loading={loading} search={search} onSearch={setSearch}

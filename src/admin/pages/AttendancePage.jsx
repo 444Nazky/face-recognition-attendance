@@ -12,27 +12,21 @@ function todayLocalStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export default function AttendancePage({ users, attendance }) {
+export default function AttendancePage({ users, attendance, onOpenEvidence }) {
   const [from, setFrom] = useState(todayLocalStr());
   const [to, setTo] = useState(todayLocalStr());
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState(null);
   const [previewPhoto, setPreviewPhoto] = useState(false);
-  const [showEvidence, setShowEvidence] = useState(false);
-  const [galleryPreview, setGalleryPreview] = useState(null);
-  const [galleryQuery, setGalleryQuery] = useState('');
 
   useEffect(() => {
-    if (!previewPhoto && !galleryPreview && !showEvidence) return undefined;
+    if (!previewPhoto) return undefined;
     const onKey = (e) => {
-      if (e.key !== 'Escape') return;
-      if (galleryPreview) setGalleryPreview(null);
-      else if (showEvidence) setShowEvidence(false);
-      else if (previewPhoto) setPreviewPhoto(false);
+      if (e.key === 'Escape') setPreviewPhoto(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [previewPhoto, galleryPreview, showEvidence]);
+  }, [previewPhoto]);
 
   const userByName = useMemo(() => {
     const map = new Map();
@@ -58,13 +52,6 @@ export default function AttendancePage({ users, attendance }) {
       );
     });
   }, [rangeRecords, query, userByName]);
-
-  const evidencePhotos = useMemo(() => {
-    const q = galleryQuery.trim().toLowerCase();
-    return rangeRecords
-      .filter((r) => Boolean(r.photo))
-      .filter((r) => !q || [r.name, r.username].some((v) => String(v || '').toLowerCase().includes(q)));
-  }, [rangeRecords, galleryQuery]);
 
   function changeFrom(value) {
     setFrom(value);
@@ -98,7 +85,7 @@ export default function AttendancePage({ users, attendance }) {
       <div className="card">
         <div className="card-head card-pad-b">
           <div><h3>Log kehadiran</h3><p>{rows.length} record · {from === to ? from : `${from} – ${to}`}</p></div>
-          <button type="button" className="btn sm ghost" onClick={() => { setGalleryQuery(''); setShowEvidence(true); }}>
+          <button type="button" className="btn sm ghost" onClick={onOpenEvidence}>
             <Icon name="camera" size={14} /> Cek Bukti
           </button>
         </div>
@@ -164,57 +151,6 @@ export default function AttendancePage({ users, attendance }) {
               <div className="status-row"><span>Skor wajah</span><span className="num">{detail.matchScore != null ? `${detail.matchScore}%` : '-'}</span></div>
               <div className="status-row"><span>Perangkat</span><span className="num">{detail.device || '-'}</span></div>
             </div>
-          </div>
-        </div>
-      )}
-
-      {showEvidence && (
-        <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && setShowEvidence(false)}>
-          <div className="modal evidence-modal" role="dialog" aria-modal="true" aria-label="Galeri bukti absensi">
-            <div className="modal-head">
-              <div>
-                <h3>Cek Bukti Absensi</h3>
-                <p>{evidencePhotos.length} foto bukti · {from === to ? from : `${from} – ${to}`}</p>
-              </div>
-              <button className="icon-btn" type="button" onClick={() => setShowEvidence(false)} aria-label="Tutup"><Icon name="x" size={16} /></button>
-            </div>
-            <div className="modal-body">
-              <div className="input" style={{ marginBottom: 12 }}>
-                <Icon name="search" size={14} />
-                <input value={galleryQuery} onChange={(e) => setGalleryQuery(e.target.value)} placeholder="Cari nama karyawan..." />
-              </div>
-              {evidencePhotos.length === 0 ? (
-                <div className="table-empty"><Icon name="camera" size={26} /><strong>Belum ada foto bukti</strong><span>Tidak ada foto absensi pada rentang tanggal atau pencarian ini.</span></div>
-              ) : (
-                <div className="evidence-grid">
-                  {evidencePhotos.map((a) => (
-                    <button key={a.id} type="button" className="evidence-card" onClick={() => setGalleryPreview(a)} title={`Perbesar foto ${a.name}`}>
-                      <span className="evidence-thumb"><img src={a.photo} alt={`Wajah ${a.name}`} loading="lazy" /></span>
-                      <span className="evidence-meta">
-                        <strong>{a.name}</strong>
-                        <span>@{a.username} · {a.date} {formatTime(a.timestamp)}</span>
-                        <span className={`badge ${a.type === 'in' ? 'ok' : 'wfa'}`}>{a.type === 'in' ? 'Masuk' : 'Pulang'}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {galleryPreview && (
-        <div className="photo-lightbox" role="dialog" aria-modal="true" aria-label="Preview bukti foto absensi" onMouseDown={(e) => e.target === e.currentTarget && setGalleryPreview(null)}>
-          <div className="photo-lightbox-inner">
-            <div className="photo-lightbox-head">
-              <div>
-                <strong>{galleryPreview.name}</strong>
-                <span>@{galleryPreview.username} · {galleryPreview.type === 'in' ? 'Masuk' : 'Pulang'} · {galleryPreview.date} {formatTime(galleryPreview.timestamp)}</span>
-              </div>
-              <button type="button" className="icon-btn" onClick={() => setGalleryPreview(null)} aria-label="Tutup preview"><Icon name="x" size={16} /></button>
-            </div>
-            <img src={galleryPreview.photo} alt={`Bukti absensi ${galleryPreview.name}`} />
           </div>
         </div>
       )}

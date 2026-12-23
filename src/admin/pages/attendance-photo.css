@@ -101,19 +101,21 @@
   background: #0b1424;
 }
 
-.evidence-modal {
-  width: min(94vw, 920px);
-  max-height: 90vh;
-}
-
-.evidence-modal .modal-body {
-  overflow-y: auto;
+.evidence-page-card {
+  overflow: hidden;
 }
 
 .evidence-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.evidence-grid-page {
+  width: 100%;
+  padding: 0 18px 18px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
 }
 
 .evidence-card {
@@ -126,23 +128,29 @@
   background: var(--surface2, var(--slate));
   color: inherit;
   text-align: left;
-  cursor: zoom-in;
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
-.evidence-card:hover,
-.evidence-card:focus-visible {
+.evidence-card:hover {
   border-color: var(--primary);
-  transform: translateY(-1px);
 }
 
 .evidence-thumb {
   display: block;
   width: 100%;
   aspect-ratio: 1 / 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
   border-radius: 10px;
   overflow: hidden;
   background: #0b1424;
+  cursor: zoom-in;
+}
+
+.evidence-thumb:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .evidence-thumb img {
@@ -150,30 +158,48 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.2s ease;
+}
+
+.evidence-thumb:hover img {
+  transform: scale(1.04);
 }
 
 .evidence-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
+  padding: 0 2px 2px;
 }
 
 .evidence-meta strong {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.evidence-meta > span:not(.badge) {
+.evidence-meta > span {
   font-size: 10.5px;
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.evidence-meta .badge {
-  align-self: flex-start;
+.evidence-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .evidence-grid-page {
+    padding: 0 12px 12px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
 }
