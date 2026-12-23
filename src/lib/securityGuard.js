@@ -20,6 +20,18 @@ export const SECURITY_WARNINGS = {
   },
 };
 
+export async function requestLocationPermission() {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const status = await LocationSecurity.checkPermissions();
+    if (status?.location === 'granted') return true;
+    const result = await LocationSecurity.requestPermissions();
+    return result?.location === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 export function resolveSecurityIssue({ mockLocation = false, autoTime = true } = {}) {
   if (mockLocation) return SECURITY_ISSUE.MOCK_LOCATION;
   if (autoTime === false) return SECURITY_ISSUE.MANUAL_TIME;

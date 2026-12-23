@@ -4,7 +4,7 @@ import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceScanOverlay from './FaceScanOverlay.jsx';
 import SecurityWarningOverlay from './SecurityWarningOverlay.jsx';
 import { api } from '../lib/api.js';
-import { checkSecurityIssue } from '../lib/securityGuard.js';
+import { checkSecurityIssue, requestLocationPermission } from '../lib/securityGuard.js';
 import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
   getAttendance,
@@ -551,6 +551,7 @@ export default function MobileApp() {
       if (active) setSecurityIssue((prev) => (prev === issue ? prev : issue));
     }
     checkGuard();
+    requestLocationPermission().then(() => checkGuard()).catch(() => {});
     const poll = setInterval(checkGuard, 1000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') checkGuard();
