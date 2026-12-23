@@ -161,6 +161,8 @@ export const adminApi = {
     request<{ employee: Employee }>('/employees', { method: 'POST', body: payload }),
   updateEmployee: (id: number, payload: Partial<{ name: string; employeeId: string; nip: string; department: string; departmentId: number | null; position: string; active: boolean }>) =>
     request<{ employee: Employee }>(`/employees/${id}`, { method: 'PUT', body: payload }),
+  saveEmployeeFace: (id: number, payload: { descriptors: number[][]; avatar?: string; qualityScore?: number }) =>
+    request<{ employee: Employee; template: { id: number; templateVersion: number } }>(`/employees/${id}/face`, { method: 'POST', body: payload }),
   employeeHistory: (id: number) => request<{
     consentRecords: Array<{ id: number; consentVersion: string; status: string; grantedAt: string; withdrawnAt: string | null }>;
     enrollmentSessions: Array<{ id: number; status: string; modelId: string; dimension: number; createdAt: string; reviewedAt: string | null; rejectionReason: string }>;

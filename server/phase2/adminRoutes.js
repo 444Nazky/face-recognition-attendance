@@ -207,6 +207,56 @@ router.put('/employees/:id', requirePermission('employees.write'), (req, res) =>
   } catch (err) { sendError(res, err); }
 });
 
+// Pendaftaran wajah langsung dari dashboard: simpan descriptor hasil capture
+// kamera tanpa alur consent/sesi/review. Tidak ada consent yang dibuat-buat;
+// kolom consent_record_id dibiarkan NULL bila belum ada consent tercatat.
+router.post('/employees/:id/face', requirePermission('enrollment.write'), (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    if (!row) throw Object.assign(new Error('Karyawan tidak ditemukan'), { status: 404 });
+    if (!row.active) throw Object.assign(new Error('Karyawan tidak aktif'), { status: 422 });
+    const rawDescriptors = req.body?.descriptors;
+    if (!Array.isArray(rawDescriptors) || rawDescriptors.length < 1) throw Object.assign(new Error('Descriptor wajah wajib dikirim'), { status: 422 });
+    if (rawDescriptors.length > 8) throw Object.assign(new Error('Maksimal 8 centroid descriptor'), { status: 422 });
+    const modelId = configuredEnrollmentModel();
+    const model = db.prepare("SELECT * FROM biometric_models WHERE id = ? AND role = 'embedding'").get(modelId);
+    const dimension = model?.dimension || 128;
+    const descriptors = rawDescriptors.map((d) => validateDescriptor(d, dimension));
+    const avatar = req.body?.avatar;
+    if (avatar != null && (typeof avatar !== 'string' || !avatar.startsWith('data:image/') || avatar.length > 300000)) {
+      throw Object.assign(new Error('Avatar tidak valid'), { status: 422 });
+    }
+    const quality = Number(req.body?.qualityScore);
+    const qualityScore = Number.isFinite(quality) && quality >= 0 ? quality : 0;
+    const ts = now();
+    const maxVer = db.prepare('SELECT COALESCE(MAX(template_version), 0) AS v FROM biometric_templates WHERE employee_id = ?').get(id).v;
+    const nextVersion = Number(maxVer) + 1;
+    let templateId;
+    db.exec('BEGIN');
+    try {
+      db.prepare("UPDATE biometric_templates SET status = 'revoked', revoked_at = ?, revoke_reason = ? WHERE employee_id = ? AND status = 'approved'")
+        .run(ts, `superseded by template v${nextVersion}`, id);
+      const info = db.prepare(
+        `INSERT INTO biometric_templates (employee_id, template_version, model_id, dimension, embedding, quality_score, status, created_by_admin_id, approved_by_admin_id, consent_record_id, created_at, approved_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, NULL, ?, ?)`
+      ).run(id, nextVersion, modelId, dimension, JSON.stringify(descriptors), qualityScore, req.admin.id, req.admin.id, ts, ts);
+      templateId = info.lastInsertRowid;
+      db.prepare("UPDATE users SET enrollment_status = 'approved', current_template_version = ?, face_descriptors = ?, avatar = ?, updated_at = ? WHERE id = ?")
+        .run(nextVersion, JSON.stringify(descriptors), avatar != null ? avatar : (row.avatar || ''), ts, id);
+      db.exec('COMMIT');
+    } catch (err) { db.exec('ROLLBACK'); throw err; }
+    logAudit({ actorType: 'admin', actorId: req.admin.id, action: 'enrollment.direct', targetType: 'employee', targetId: id, details: { templateId, templateVersion: nextVersion, modelId, dimension, centroids: descriptors.length }, req });
+    const pkg = touchPackageAfterMutation(`admin:${req.admin.id}`);
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    res.json({
+      employee: employeePublic(updated),
+      template: { id: templateId, employeeId: id, templateVersion: nextVersion, modelId, dimension, status: 'approved' },
+      packageVersion: pkg?.packageVersion || null,
+    });
+  } catch (err) { sendError(res, err); }
+});
+
 router.get('/employees/:id/history', requirePermission('enrollment.read'), (req, res) => {
   const id = Number(req.params.id);
   const employee = db.prepare('SELECT * FROM users WHERE id = ?').get(id);

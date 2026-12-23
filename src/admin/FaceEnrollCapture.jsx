@@ -8,9 +8,7 @@ import {
   captureSnapshot,
   checkFrameQuality,
   checkHeadPose,
-  createMouthTracker,
   detectFace,
-  faceMar,
   loadFaceModels,
   openCamera,
   stopStream,
@@ -18,15 +16,14 @@ import {
 } from '../lib/face.js';
 import './enroll.css';
 
-// Perekaman dipecah per instruksi gerakan: hadap depan, toleh kiri, toleh kanan,
-// lalu buka mulut. Progress hanya dijeda (tidak dibatalkan) bila gerakan belum
+// Perekaman dipecah per instruksi gerakan: hadap depan, toleh kanan, lalu
+// toleh kiri. Progress hanya dijeda (tidak dibatalkan) bila gerakan belum
 // dilakukan, sehingga sampel yang sudah terkumpul tidak hilang.
 const ENROLL_STEPS = (() => {
   const base = [
     { key: 'front', label: 'Hadap lurus ke kamera' },
-    { key: 'left', label: 'Toleh sedikit ke kiri' },
     { key: 'right', label: 'Toleh sedikit ke kanan' },
-    { key: 'mouth', label: 'Buka mulut' },
+    { key: 'left', label: 'Toleh sedikit ke kiri' },
   ];
   const per = Math.ceil(ENROLL_TARGET_SAMPLES / base.length);
   return base.map((step, idx) => ({
@@ -108,8 +105,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
   const stepRef = useRef(0);
   const stepSamplesRef = useRef(0);
   const settleRef = useRef(0);
-  const mouthRef = useRef(createMouthTracker());
-  const mouthDoneRef = useRef(false);
+  const qualityScoresRef = useRef([]);
 
   function goPhase(next) {
     phaseRef.current = next;
@@ -129,8 +125,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     stepRef.current = 0;
     stepSamplesRef.current = 0;
     settleRef.current = 0;
-    mouthRef.current = createMouthTracker();
-    mouthDoneRef.current = false;
+    qualityScoresRef.current = [];
     setStepIndex(0);
     setCount(0);
     setTrained([]);
@@ -178,16 +173,9 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                 setStatus(`${quality.reason || 'Gambar kurang jelas'}. Perekaman dijeda - posisikan wajah di depan kamera.`);
               } else {
                 const step = ENROLL_STEPS[Math.min(stepRef.current, TOTAL_STEPS - 1)];
-                const pose = checkHeadPose(det, step.key === 'mouth' ? 'front' : step.key);
-                let poseReady = pose.ok;
-                let guide = pose.guide;
-                if (poseReady && step.key === 'mouth') {
-                  if (mouthRef.current.update(faceMar(det)).opened) mouthDoneRef.current = true;
-                  if (!mouthDoneRef.current) {
-                    poseReady = false;
-                    guide = 'Buka mulut sekali untuk melanjutkan';
-                  }
-                }
+                const pose = checkHeadPose(det, step.key);
+                const poseReady = pose.ok;
+                const guide = pose.guide;
                 setMesh(mapped);
                 if (!poseReady) {
                   // Progress dijeda: sampel yang sudah terkumpul tetap disimpan.
@@ -199,6 +187,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                 } else {
                   if (!avatarRef.current) avatarRef.current = captureSnapshot(video, 240);
                   descriptorsRef.current.push(Array.from(det.descriptor));
+                  qualityScoresRef.current.push(Number(quality.sharpness) || 0);
                   stepSamplesRef.current += 1;
                   const next = descriptorsRef.current.length;
                   setCount(next);
@@ -207,8 +196,6 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                     stepRef.current += 1;
                     stepSamplesRef.current = 0;
                     settleRef.current = 0;
-                    mouthRef.current.reset();
-                    mouthDoneRef.current = false;
                     setStepIndex(stepRef.current);
                     setStatus(`Perekaman dijeda. Bersiap: ${ENROLL_STEPS[stepRef.current].label}`);
                   }
@@ -216,7 +203,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                     recordingRef.current = false;
                     setRecording(false);
                     goPhase('collected');
-                    setStatus('100 sampel berhasil dikumpulkan. Simpan wajah atau uji live terlebih dahulu.');
+                    setStatus(`${ENROLL_TARGET_SAMPLES} sampel berhasil dikumpulkan. Simpan wajah atau uji live terlebih dahulu.`);
                   }
                 }
               }
@@ -308,7 +295,9 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
         streamRef.current = stream;
         runRef.current = true;
         goPhase('capture');
-        setStatus('Posisikan wajah lurus ke kamera');
+        recordingRef.current = true;
+        setRecording(true);
+        setStatus(`Ikuti instruksi: ${ENROLL_STEPS[0].label}`);
         loop();
       } catch (err) {
         if (!cancelled) {
@@ -369,8 +358,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     stepRef.current = 0;
     stepSamplesRef.current = 0;
     settleRef.current = 0;
-    mouthRef.current.reset();
-    mouthDoneRef.current = false;
+    qualityScoresRef.current = [];
     setStepIndex(0);
     recordingRef.current = false;
     setRecording(false);
@@ -396,18 +384,35 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
     return descriptors;
   }
 
+  function qualityScore() {
+    const scores = qualityScoresRef.current;
+    if (!scores.length) return 0;
+    const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
+    return Math.round(mean * 100) / 100;
+  }
+
+  async function persist(descriptors) {
+    try {
+      await onReady({
+        descriptors,
+        avatar: avatarRef.current || captureSnapshot(videoRef.current, 240),
+        qualityScore: qualityScore(),
+      });
+    } catch (err) {
+      goPhase('capture');
+      setStatus(`Gagal menyimpan wajah: ${err.message || err}`);
+    }
+  }
+
   function saveNow() {
     if (descriptorsRef.current.length < ENROLL_TARGET_SAMPLES) return;
     recordingRef.current = false;
     setRecording(false);
     goPhase('training');
     setStatus('Memproses embedding wajah...');
-    setTimeout(() => {
+    setTimeout(async () => {
       const descriptors = trainDescriptors();
-      onReady({
-        descriptors,
-        avatar: avatarRef.current || captureSnapshot(videoRef.current, 240),
-      });
+      await persist(descriptors);
     }, 80);
   }
 
@@ -433,10 +438,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
 
   function saveTrained() {
     if (!trained.length || !testReady) return;
-    onReady({
-      descriptors: trained,
-      avatar: avatarRef.current || captureSnapshot(videoRef.current, 240),
-    });
+    persist(trained);
   }
 
   if (phase === 'error') {
@@ -548,7 +550,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
           {complete && (
             <p className="enroll-done-label">
               <Icon name="check" size={13} />
-              100 sampel berhasil dikumpulkan
+              {ENROLL_TARGET_SAMPLES} sampel berhasil dikumpulkan
             </p>
           )}
           <div className="enroll-actions">

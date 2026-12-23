@@ -13,8 +13,8 @@ export const GOOD_FRAMES_REQUIRED = 3;
 // Ambang kecocokan uji live pendaftaran wajah dibuat lebih ketat.
 export const ENROLL_MATCH_THRESHOLD = 98;
 // Pendaftaran wajah memakai perekaman beruntun (burst capture) frontal,
-// minimal 100 sampel gambar seperti panel Image Samples Teachable Machine.
-export const ENROLL_TARGET_SAMPLES = 100;
+// minimal 150 sampel gambar seperti panel Image Samples Teachable Machine.
+export const ENROLL_TARGET_SAMPLES = 150;
 export const ENROLL_CLUSTER_COUNT = 3;
 const SHARPNESS_MIN = 10;
 const BRIGHTNESS_MIN = 15;
