@@ -4,7 +4,6 @@ import ThemeToggle from '../components/ThemeToggle.jsx';
 import AdminLogin from './AdminLogin.jsx';
 import EmployeeModal from './EmployeeModal.jsx';
 import EnrollmentModal from './EnrollmentModal.jsx';
-import HistoryModal from './HistoryModal.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
 import AttendancePage from './pages/AttendancePage.jsx';
 import EvidencePage from './pages/EvidencePage.jsx';
@@ -194,7 +193,6 @@ export default function AdminApp() {
               users={filteredUsers} stats={stats} loading={loading} search={search} onSearch={setSearch}
               onEnroll={(u) => setModal({ type: 'enroll', user: u })}
               onEdit={(u) => setModal({ type: 'edit', user: u })}
-              onHistory={(u) => setModal({ type: 'history', user: u })}
               onToggleActive={handleToggleActive}
               canWrite={hasPerm(session, 'employees.write')}
               canEnroll={hasPerm(session, 'enrollment.write')}
@@ -213,9 +211,6 @@ export default function AdminApp() {
       ) : null}
       {modal?.type === 'enroll' ? (
         <EnrollmentModal employee={modal.user} notify={notify} onClose={() => setModal(null)} onDone={loadAll} />
-      ) : null}
-      {modal?.type === 'history' ? (
-        <HistoryModal employee={modal.user} canRevoke={hasPerm(session, 'templates.revoke')} notify={notify} onClose={() => setModal(null)} onChanged={loadAll} />
       ) : null}
       {toast && <div className={`toast admin-toast ${toast.kind}`}>{toast.msg}</div>}
     </div>

@@ -137,13 +137,6 @@
   max-width: 420px;
 }
 
-.admin-app .emp-face-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-}
-
 /* Kartu KPI karyawan */
 .admin-app .admin-kpi {
   display: flex;

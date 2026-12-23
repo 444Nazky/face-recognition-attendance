@@ -4,9 +4,8 @@ function initials(name = '') {
   return name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?';
 }
 const AV_COLORS = ['', 'green', 'amber', 'purple', 'teal', 'pink'];
-const ENROLL_LABEL = { approved: 'Approved', not_enrolled: 'Belum terdaftar', pending: 'Menunggu' };
 
-export default function EmployeesPage({ users, stats, loading, search, onSearch, onEnroll, onEdit, onHistory, onToggleActive, canWrite, canEnroll }) {
+export default function EmployeesPage({ users, stats, loading, search, onSearch, onEnroll, onEdit, onToggleActive, canWrite, canEnroll }) {
   return (
     <>
       <div className="kpi-grid cols-2">
@@ -26,7 +25,6 @@ export default function EmployeesPage({ users, stats, loading, search, onSearch,
             <Icon name="search" size={14} />
             <input type="search" value={search} onChange={(e) => onSearch(e.target.value)} placeholder="Cari Employee ID, NIP, nama..." aria-label="Cari karyawan" />
           </label>
-          <span className="badge ok emp-face-badge"><Icon name="camera" size={12} />{stats.withFace} template aktif</span>
         </div>
         <div className="table-wrap">
           {users.length === 0 ? (
@@ -35,7 +33,7 @@ export default function EmployeesPage({ users, stats, loading, search, onSearch,
             </div>
           ) : (
             <table className="table">
-              <thead><tr><th>Karyawan</th><th>Employee ID / NIP</th><th>Kebun/Divisi</th><th>Kemandoran</th><th>Jabatan</th><th>Status</th><th>Biometrik</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
+              <thead><tr><th>Karyawan</th><th>Employee ID / NIP</th><th>Kebun/Divisi</th><th>Kemandoran</th><th>Jabatan</th><th>Status</th><th style={{ textAlign: 'right' }}>Aksi</th></tr></thead>
               <tbody>
                 {users.map((u, idx) => (
                   <tr key={u.id}>
@@ -46,14 +44,8 @@ export default function EmployeesPage({ users, stats, loading, search, onSearch,
                     <td>{u.position || '—'}</td>
                     <td>{u.active ? <span className="badge ok"><i className="badge-dot" />Aktif</span> : <span className="badge leave">Nonaktif</span>}</td>
                     <td>
-                      {u.enrollmentStatus === 'approved'
-                        ? <span className="badge ok"><i className="badge-dot" />Approved · v{u.currentTemplateVersion}</span>
-                        : <span className="badge leave">{ENROLL_LABEL[u.enrollmentStatus] || u.enrollmentStatus}</span>}
-                    </td>
-                    <td>
                       <div className="row-actions">
                         {canEnroll && <button type="button" className="btn sm ghost" onClick={() => onEnroll(u)} title="Enrollment wajah tersupervisi"><Icon name="camera" size={13} />Enrollment</button>}
-                        <button type="button" className="btn sm ghost" onClick={() => onHistory(u)} title="Riwayat consent & template" aria-label="Riwayat"><Icon name="clock" size={13} /></button>
                         {canWrite && <button type="button" className="btn sm ghost" onClick={() => onEdit(u)} title="Edit karyawan" aria-label="Edit karyawan"><Icon name="edit" size={13} /></button>}
                         {canWrite && <button type="button" className="btn sm ghost" onClick={() => onToggleActive(u)} title={u.active ? 'Nonaktifkan' : 'Aktifkan'}>{u.active ? 'Nonaktifkan' : 'Aktifkan'}</button>}
                       </div>
