@@ -48,8 +48,11 @@ export const PAD_MIN_OBSERVATIONS_AT_TIMEOUT = 2;
 // Ambang keputusan akhir: real cukup >=0.55 (buang outlier bawah + median),
 // fake <=0.35 memakai rata-rata penuh. Band inconclusive dibuat sempit agar
 // wajah asli tidak sering ditolak.
-export const PAD_REAL_MEAN_MIN = 0.55;
+export const PAD_REAL_MEAN_MIN = 0.46;
+export const PAD_REAL_FLOOR_MEAN = 0.40;
 export const PAD_SPOOF_MEAN_MAX = 0.35;
+export const PAD_SPOOF_MEDIAN_MAX = 0.28;
+export const PAD_MAX_WAIT_MS = 6000;
 // Ambang pewarnaan box live per observasi (hijau >=0.5, merah <0.5).
 export const PAD_DECISION_THRESHOLD = 0.5;
 export const PAD_COLOR_REAL = '#00e676';
@@ -183,21 +186,18 @@ export function padWindowDecision({ elapsedMs, observations = [], errors = 0, ma
   const sorted = [...valid].sort((a, b) => a - b);
   const count = sorted.length;
   const mean = sorted.reduce((a, b) => a + b, 0) / count;
+  const median = count % 2 === 1
+    ? sorted[Math.floor(count / 2)]
+    : (sorted[count / 2 - 1] + sorted[count / 2]) / 2;
   // Skor real tahan outlier: untuk >=3 observasi buang nilai terendah lalu
   // ambil nilai lebih tinggi antara rata-rata terpangkas dan median.
   const realScore = count < 3
     ? (sorted[0] >= 0.5 ? mean : 0)
-    : (() => {
-        const trimmed = sorted.slice(1).reduce((a, b) => a + b, 0) / (count - 1);
-        const median = count % 2 === 1
-          ? sorted[Math.floor(count / 2)]
-          : (sorted[count / 2 - 1] + sorted[count / 2]) / 2;
-        return Math.max(trimmed, median);
-      })();
-  if (realScore >= PAD_REAL_MEAN_MIN) {
+    : Math.max(sorted.slice(1).reduce((a, b) => a + b, 0) / (count - 1), median);
+  if (realScore >= PAD_REAL_MEAN_MIN && mean >= PAD_REAL_FLOOR_MEAN) {
     return { action: 'decide', verdict: 'real', reason: 'mean_real', mean: realScore };
   }
-  if (mean <= PAD_SPOOF_MEAN_MAX) {
+  if (mean <= PAD_SPOOF_MEAN_MAX && median <= PAD_SPOOF_MEDIAN_MAX) {
     return { action: 'decide', verdict: 'spoof', reason: 'mean_spoof', mean };
   }
   return { action: 'inconclusive', reason: 'ambiguous_pad_score', mean, count };

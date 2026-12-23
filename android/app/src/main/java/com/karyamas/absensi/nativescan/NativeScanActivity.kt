@@ -119,7 +119,7 @@ class NativeScanActivity : AppCompatActivity() {
     private var cameraProvider: ProcessCameraProvider? = null
     private var analysisExecutor: ExecutorService? = null
     private var faceDetector: FaceDetector? = null
-    private var padHandle: Long = 0L
+    private var padDetector: PadDetector? = null
 
     private val padLock = Any()
     private val cleanupStarted = AtomicBoolean(false)
@@ -149,6 +149,7 @@ class NativeScanActivity : AppCompatActivity() {
     private var lastFaceSeenAtMs = 0L
     private var sessionStartMs = 0L
     private val observations = ArrayList<Float>()
+    private val observationTimes = ArrayList<Long>()
     private var errors = 0
 
     private val cameraPermissionLauncher = registerForActivityResult(
@@ -601,10 +602,10 @@ class NativeScanActivity : AppCompatActivity() {
                 return@execute
             }
             val runtimeDetector = NativeScanRuntime.faceDetector()
-            val runtimeHandle = NativeScanRuntime.padHandle()
+            val runtimePad = NativeScanRuntime.padDetector()
             synchronized(padLock) {
                 if (!destroyed) {
-                    padHandle = runtimeHandle
+                    padDetector = runtimePad
                     faceDetector = runtimeDetector
                 }
             }
@@ -874,13 +875,12 @@ class NativeScanActivity : AppCompatActivity() {
 
         val result: FloatArray? = synchronized(padLock) {
             if (destroyed || finishing) return
-            val handle = padHandle
-            if (handle == 0L) {
+            val detector = padDetector
+            if (detector == null) {
                 null
             } else {
                 try {
-                    NativePad.nativeProcess(
-                        handle,
+                    detector.infer(
                         rgba,
                         width,
                         height,
@@ -896,16 +896,25 @@ class NativeScanActivity : AppCompatActivity() {
         }
 
         val observation: Float? = if (result != null && result.size >= 4) result[3] else null
+        val windowMs = max(PadPolicy.WINDOW_MS, PAD_WINDOW_MS)
         if (observation == null) {
             errors++
         } else {
             observations.add(observation)
+            observationTimes.add(frameTs)
+        }
+
+        // Sliding window: observasi lebih tua dari 2 detik dibuang agar skor
+        // mengikuti kondisi wajah terkini.
+        val cutoff = frameTs - windowMs
+        while (observationTimes.isNotEmpty() && observationTimes[0] < cutoff) {
+            observationTimes.removeAt(0)
+            if (observations.isNotEmpty()) observations.removeAt(0)
         }
 
         if (finishing || destroyed) return
 
-        val elapsed = max(0L, SystemClock.elapsedRealtime() - sessionStartMs)
-        val windowMs = max(PadPolicy.WINDOW_MS, PAD_WINDOW_MS)
+        val elapsed = max(0L, frameTs - sessionStartMs)
 
         if (elapsed >= windowMs) {
             val verdict = try {
@@ -913,7 +922,14 @@ class NativeScanActivity : AppCompatActivity() {
             } catch (_: Throwable) {
                 PadVerdict.ERROR
             }
-            handleVerdict(verdict, rgba, width, height)
+            if (verdict == PadVerdict.REAL || elapsed >= PadPolicy.MAX_WAIT_MS) {
+                Log.d("NativeScan", "pad verdict=$verdict elapsed=$elapsed errors=$errors count=${observations.size}")
+                handleVerdict(verdict, rgba, width, height)
+            } else {
+                // Masih belum yakin: tahan status memeriksa dan coba window
+                // geser berikutnya sampai MAX_WAIT_MS sebelum gagal.
+                postStatus(STATUS_SCANNING, 99f, TONE_SCANNING)
+            }
         } else {
             val progress = min(
                 99f,
@@ -926,6 +942,7 @@ class NativeScanActivity : AppCompatActivity() {
     private fun resetPadSession() {
         sessionStartMs = 0L
         observations.clear()
+        observationTimes.clear()
         errors = 0
     }
 
@@ -1433,15 +1450,6 @@ class NativeScanActivity : AppCompatActivity() {
         finish()
     }
 
-    private fun safeDestroyHandle(handle: Long) {
-        if (handle == 0L) return
-        try {
-            NativePad.nativeDestroy(handle)
-        } catch (_: Throwable) {
-            // abaikan
-        }
-    }
-
     private fun safeCloseDetector(detector: FaceDetector?) {
         if (detector == null) return
         try {
@@ -1484,7 +1492,7 @@ class NativeScanActivity : AppCompatActivity() {
         synchronized(padLock) {
             // Model dimiliki NativeScanRuntime agar dapat dipakai ulang scan berikutnya.
             faceDetector = null
-            padHandle = 0L
+            padDetector = null
         }
     }
 

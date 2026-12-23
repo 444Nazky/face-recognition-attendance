@@ -4,17 +4,16 @@ import android.content.Context
 import android.util.Log
 
 /**
- * Menyimpan model PAD (Rust tract) dan detektor YuNet (ORT) yang sudah dimuat
+ * Menyimpan model PAD (ONNX Runtime) dan detektor YuNet (ORT) yang sudah dimuat
  * agar scan pertama tidak menunggu inisialisasi model di dalam Activity.
  */
 object NativeScanRuntime {
     private const val TAG = "NativeScan"
-    private const val PAD_MODEL_ASSET = "public/models/antispoof/AntiSpoofing_bin_1.5_128.onnx"
 
     private val lock = Any()
 
     @Volatile
-    private var padHandle: Long = 0L
+    private var padDetector: PadDetector? = null
 
     @Volatile
     private var detector: FaceDetector? = null
@@ -22,9 +21,9 @@ object NativeScanRuntime {
     @Volatile
     private var prewarmStarted = false
 
-    fun isReady(): Boolean = padHandle != 0L && detector != null
+    fun isReady(): Boolean = padDetector != null && detector != null
 
-    fun padHandle(): Long = padHandle
+    fun padDetector(): PadDetector? = padDetector
 
     fun faceDetector(): FaceDetector? = detector
 
@@ -53,19 +52,19 @@ object NativeScanRuntime {
         if (isReady()) return true
         return try {
             val appContext = context.applicationContext
-            val modelBytes = appContext.assets.open(PAD_MODEL_ASSET).use { it.readBytes() }
-            val handle = NativePad.nativeInit(modelBytes)
-            if (handle == 0L) {
-                Log.w(TAG, "nativeInit mengembalikan handle 0")
+            val newPad = try {
+                PadDetector(appContext)
+            } catch (t: Throwable) {
+                Log.w(TAG, "inisialisasi PAD gagal: ${t.message}", t)
                 return false
             }
             val newDetector = try {
                 FaceDetector(appContext)
             } catch (t: Throwable) {
-                NativePad.nativeDestroy(handle)
+                runCatching { newPad.close() }
                 throw t
             }
-            padHandle = handle
+            padDetector = newPad
             detector = newDetector
             true
         } catch (t: Throwable) {

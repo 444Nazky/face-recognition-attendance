@@ -4,10 +4,16 @@ enum class PadVerdict { COLLECT, REAL, SPOOF, INCONCLUSIVE, ERROR }
 
 object PadPolicy {
     const val WINDOW_MS = 2000L
-    // Ambang keputusan akhir: wajah asli cukup rata-rata >=0.55 (dengan
-    // pembuangan outlier bawah + median), fake <=0.35 memakai rata-rata penuh.
-    const val REAL_MEAN_MIN = 0.55
+    // Beri kesempatan window geser berikutnya bila wajah sempat buram/bergerak
+    // sebelum menampilkan error ke pengguna.
+    const val MAX_WAIT_MS = 6000L
+    // Ambang keputusan akhir: wajah asli lolos bila skor real (setelah buang
+    // outlier bawah + median) >=0.46 dan rata-rata >=0.40; fake hanya bila
+    // rata-rata <=0.35 dan median <=0.28.
+    const val REAL_MEAN_MIN = 0.46
+    const val REAL_FLOOR_MEAN = 0.40
     const val SPOOF_MEAN_MAX = 0.35
+    const val SPOOF_MEDIAN_MAX = 0.28
     const val MIN_OBSERVATIONS = 2
 
     /**
@@ -28,6 +34,11 @@ object PadPolicy {
         val sorted = valid.sorted()
         val count = sorted.size
         val mean = sorted.sumOf { it.toDouble() } / count
+        val median = if (count % 2 == 1) {
+            sorted[count / 2].toDouble()
+        } else {
+            (sorted[count / 2 - 1] + sorted[count / 2]).toDouble() / 2.0
+        }
 
         // Skor real tahan outlier: buang observasi terendah saat >=3 observasi,
         // lalu ambil yang lebih tinggi antara rata-rata terpangkas dan median.
@@ -35,16 +46,11 @@ object PadPolicy {
             if (sorted.first() >= 0.5) mean else 0.0
         } else {
             val trimmed = sorted.drop(1).sumOf { it.toDouble() } / (count - 1)
-            val median = if (count % 2 == 1) {
-                sorted[count / 2].toDouble()
-            } else {
-                (sorted[count / 2 - 1] + sorted[count / 2]).toDouble() / 2.0
-            }
             maxOf(trimmed, median)
         }
 
-        if (realScore >= REAL_MEAN_MIN) return PadVerdict.REAL
-        if (mean <= SPOOF_MEAN_MAX) return PadVerdict.SPOOF
+        if (realScore >= REAL_MEAN_MIN && mean >= REAL_FLOOR_MEAN) return PadVerdict.REAL
+        if (mean <= SPOOF_MEAN_MAX && median <= SPOOF_MEDIAN_MAX) return PadVerdict.SPOOF
         return PadVerdict.INCONCLUSIVE
     }
 }
