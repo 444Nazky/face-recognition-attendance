@@ -108,6 +108,22 @@ export type FraudCheckEvidence = {
   descriptor: number[] | null;
 };
 
+export type LocalAiReason = { code: string; severity?: string; message: string };
+
+export type LocalAiCheck = {
+  attendanceId: number;
+  modelId: string;
+  verdict: 'valid' | 'fraud_suspected' | 'manual_review';
+  confidence: number;
+  spoofScore: number | null;
+  reasons: LocalAiReason[];
+  metrics: Record<string, unknown>;
+  vlm: Record<string, unknown> | null;
+  evaluationMode: boolean;
+  latencyMs: number | null;
+  checkedAt: string;
+};
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -218,6 +234,19 @@ export const adminApi = {
   fraudChecks: (limit = 500) => request<{ checks: FraudCheck[] }>(`/attendance/fraud-checks?limit=${limit}`),
   runFraudCheck: (items: FraudCheckEvidence[]) =>
     request<{ checks: FraudCheck[] }>('/attendance/fraud-check', { method: 'POST', body: { items }, timeoutMs: 120000 }),
+  localAiChecks: (limit = 1000) =>
+    request<{
+      checks: LocalAiCheck[];
+      evaluationMode: boolean;
+      scope?: string;
+      today?: string;
+      model: { modelId: string; available: boolean };
+      vlm?: { available: boolean; modelId: string; reason?: string };
+    }>(`/attendance/local-ai-checks?limit=${limit}`),
+  runLocalAiCheck: (items: Array<{ id: number }>) =>
+    request<{ checks: LocalAiCheck[]; skipped?: number; today?: string; scope?: string; evaluationMode: boolean }>('/attendance/local-ai-check', { method: 'POST', body: { items }, timeoutMs: 180000 }),
+  runLocalAiVlm: (id: number) =>
+    request<{ check: LocalAiCheck; evaluationMode: boolean }>('/attendance/local-ai-vlm-check', { method: 'POST', body: { id }, timeoutMs: 240000 }),
   auditLogs: (limit = 200) => request<{ logs: AuditLog[] }>(`/audit-logs?limit=${limit}`),
   settings: () => request<{ offlineTtlHours: number; configuredOfflineTtlHours: number; biometricEnrollmentEnabled: boolean; biometricEnrollmentModel: string }>('/settings'),
   updateSettings: (payload: { offlineTtlHours: number }) => request<{ offlineTtlHours: number }>('/settings', { method: 'PUT', body: payload }),

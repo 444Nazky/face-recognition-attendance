@@ -62,11 +62,70 @@
   gap: 12px;
   width: min(92vw, 720px);
   max-height: 92vh;
+  overflow-y: auto;
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: var(--surface);
   box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+}
+
+.photo-lightbox-media {
+  position: relative;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  background: #0b1424;
+}
+
+.photo-lightbox-media.has-ai-valid { border-color: #0f766e; }
+.photo-lightbox-media.has-ai-fraud_suspected { border-color: #dc2626; }
+.photo-lightbox-media.has-ai-manual_review { border-color: #d97706; }
+
+.photo-lightbox-media img {
+  display: block;
+  width: 100%;
+  max-width: 680px;
+  height: auto;
+  max-height: calc(92vh - 170px);
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 9px;
+}
+
+.photo-ai-stamp {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: calc(100% - 20px);
+  padding: 7px 11px;
+  border-radius: 8px;
+  color: #fff;
+  line-height: 1.25;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.photo-ai-stamp.is-valid { background: rgba(15, 118, 110, 0.9); }
+.photo-ai-stamp.is-fraud_suspected { background: rgba(185, 28, 28, 0.93); }
+.photo-ai-stamp.is-manual_review { background: rgba(180, 83, 9, 0.93); }
+
+.photo-ai-stamp strong {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.photo-ai-stamp span {
+  font-size: 10.5px;
+  opacity: 0.95;
 }
 
 .photo-lightbox-head {
@@ -254,6 +313,57 @@
   position: relative;
 }
 
+.evidence-thumb.has-ai-mark.has-ai-fraud_suspected {
+  box-shadow: inset 0 0 0 3px #dc2626;
+}
+
+.evidence-thumb.has-ai-mark.has-ai-manual_review {
+  box-shadow: inset 0 0 0 3px #d97706;
+}
+
+.evidence-thumb.has-ai-mark.has-ai-valid {
+  box-shadow: inset 0 0 0 2px #0f766e;
+}
+
+.evidence-ai-mark {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  text-align: left;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.evidence-ai-mark.is-valid { background: rgba(15, 118, 110, 0.86); }
+.evidence-ai-mark.is-fraud_suspected { background: rgba(185, 28, 28, 0.92); }
+.evidence-ai-mark.is-manual_review { background: rgba(180, 83, 9, 0.92); }
+
+.evidence-ai-mark span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evidence-card-page.has-ai-fraud_suspected {
+  border-color: color-mix(in srgb, #b91c1c 70%, var(--line));
+}
+
+.evidence-card-page.has-ai-manual_review {
+  border-color: color-mix(in srgb, #b45309 60%, var(--line));
+}
+
 .evidence-badge {
   position: absolute;
   top: 8px;
@@ -334,4 +444,157 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Local AI Fraud Verification (mode evaluasi, terpisah dari fraud check existing) */
+.evidence-ai-toolbar {
+  padding-top: 0;
+  align-items: center;
+}
+
+.evidence-ai-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--mut);
+  margin-right: 2px;
+}
+
+.evidence-ai-note {
+  font-size: 10.5px;
+  color: var(--mut);
+  margin-left: auto;
+}
+
+.evidence-ai-chip-valid.is-active {
+  border-color: #0f766e;
+  background: color-mix(in srgb, #0f766e 16%, transparent);
+}
+
+.evidence-ai-chip-fraud_suspected.is-active {
+  border-color: #b91c1c;
+  background: color-mix(in srgb, #b91c1c 16%, transparent);
+}
+
+.evidence-ai-chip-manual_review.is-active {
+  border-color: #b45309;
+  background: color-mix(in srgb, #b45309 16%, transparent);
+}
+
+.evidence-ai-badge {
+  left: 8px;
+  right: auto;
+  max-width: calc(62% - 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  padding: 2px 7px;
+}
+
+.evidence-ai-badge-valid { background: #0f766e; }
+.evidence-ai-badge-fraud_suspected { background: #b91c1c; }
+.evidence-ai-badge-manual_review { background: #b45309; }
+
+.evidence-ai-verdict.is-valid { color: #0f766e; }
+.evidence-ai-verdict.is-fraud_suspected { color: #b91c1c; }
+.evidence-ai-verdict.is-manual_review { color: #b45309; }
+
+.evidence-ai-reason strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.evidence-ai-reason-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border-left: 3px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+
+.evidence-ai-reason-box strong {
+  font-size: 10.5px;
+  color: var(--ink);
+}
+
+.evidence-ai-reason-box.is-fraud_suspected {
+  border-left-color: #b91c1c;
+  background: color-mix(in srgb, #b91c1c 10%, transparent);
+}
+
+.evidence-ai-reason-box.is-manual_review {
+  border-left-color: #b45309;
+  background: color-mix(in srgb, #b45309 10%, transparent);
+}
+
+.local-ai-reason-title {
+  margin: 4px 0 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.local-ai-summary {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.local-ai-summary.is-valid { border-left-color: #0f766e; background: color-mix(in srgb, #0f766e 6%, transparent); }
+.local-ai-summary.is-fraud_suspected { border-left-color: #b91c1c; background: color-mix(in srgb, #b91c1c 8%, transparent); }
+.local-ai-summary.is-manual_review { border-left-color: #b45309; background: color-mix(in srgb, #b45309 8%, transparent); }
+
+.local-ai-summary strong {
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+
+.local-ai-summary ul {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+  color: var(--mut);
+}
+
+.local-ai-summary li {
+  margin-bottom: 2px;
+}
+
+.local-ai-vlm-result {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.local-ai-vlm-result strong {
+  font-size: 11.5px;
+  margin-bottom: 2px;
+}
+
+.local-ai-vlm-result p {
+  margin: 2px 0 6px;
+  color: var(--mut);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.local-ai-vlm-btn {
+  margin-top: 6px;
+}
+
+@media (max-width: 640px) {
+  .evidence-ai-note {
+    margin-left: 0;
+    width: 100%;
+  }
 }
