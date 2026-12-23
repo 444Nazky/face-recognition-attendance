@@ -49,11 +49,13 @@ CROP_SCALES = (1.3, 1.7, 1.9)
 PAD_INPUT_SIZE = 128
 PAD_WINDOW_MS = 2000
 PAD_MAX_WAIT_MS = 6000
-REAL_MEAN_MIN = 0.34
-REAL_FLOOR_MEAN = 0.30
+REAL_MEAN_MIN = 0.46
+REAL_FLOOR_MEAN = 0.40
 REAL_MEDIAN_MIN = 0.28
 SPOOF_MEAN_MAX = 0.35
-SPOOF_MEDIAN_MAX = 0.24
+SPOOF_MEDIAN_MAX = 0.28
+WIDE_REAL_MEDIAN_MIN = 0.35
+WIDE_SPOOF_MEDIAN_MAX = 0.25
 MIN_OBSERVATIONS = 2
 FACE_LOST_RESET_MS = 700
 
@@ -71,6 +73,7 @@ class ClipResult:
     observations: int
     mean: float | None
     median: float | None
+    wide_median: float | None
     frame_scores: list[float]
 
 
@@ -135,7 +138,8 @@ class PadEvaluator:
         best = max(faces, key=lambda f: float(f[2]) * float(f[3]))
         return tuple(float(v) for v in best[:4])
 
-    def frame_score(self, frame_bgr: np.ndarray, box: tuple[float, float, float, float]) -> float:
+    def frame_score(self, frame_bgr: np.ndarray, box: tuple[float, float, float, float]) -> tuple[float, float]:
+        """Return (geometric mean across 3 scales, wide scale 1.9 probability)."""
         frame_rgb = frame_bgr[:, :, ::-1]
         probs: list[float] = []
         for inc in CROP_SCALES:
@@ -143,13 +147,15 @@ class PadEvaluator:
             out = self.pad_session.run(None, {self.pad_input: tensor})[0]
             probs.append(softmax_real(out[0]))
         if any((not math.isfinite(p)) or p < 0 or p > 1 for p in probs):
-            return float('nan')
+            return float('nan'), float('nan')
+        wide = probs[-1]
         if any(p <= 0 for p in probs):
-            return 0.0
-        return float(math.exp(sum(math.log(p) for p in probs) / len(probs)))
+            return 0.0, wide
+        combined = float(math.exp(sum(math.log(p) for p in probs) / len(probs)))
+        return combined, wide
 
 
-def decide(observations: list[float], errors: int = 0) -> str:
+def decide(observations: list[float], wide_observations: list[float] | None = None, errors: int = 0) -> str:
     valid = sorted(v for v in observations if math.isfinite(v) and 0.0 <= v <= 1.0)
     if len(valid) < MIN_OBSERVATIONS:
         return 'ERROR' if errors > 0 else 'INCONCLUSIVE'
@@ -157,7 +163,19 @@ def decide(observations: list[float], errors: int = 0) -> str:
     mean = sum(valid) / n
     median = valid[n // 2] if n % 2 == 1 else (valid[n // 2 - 1] + valid[n // 2]) / 2.0
     real_score = (mean if valid[0] >= 0.5 else 0.0) if n < 3 else max(sum(valid[1:]) / (n - 1), median)
-    if real_score >= REAL_MEAN_MIN and mean >= REAL_FLOOR_MEAN and median >= REAL_MEDIAN_MIN:
+    wide_valid = sorted(w for w in (wide_observations or []) if math.isfinite(w) and 0.0 <= w <= 1.0)
+    wide_median = None
+    if wide_valid:
+        wn = len(wide_valid)
+        wide_median = wide_valid[wn // 2] if wn % 2 == 1 else (wide_valid[wn // 2 - 1] + wide_valid[wn // 2]) / 2.0
+    if wide_median is not None and wide_median <= WIDE_SPOOF_MEDIAN_MAX:
+        return 'SPOOF'
+    if (
+        real_score >= REAL_MEAN_MIN
+        and mean >= REAL_FLOOR_MEAN
+        and median >= REAL_MEDIAN_MIN
+        and (wide_median is None or wide_median >= WIDE_REAL_MEDIAN_MIN)
+    ):
         return 'REAL'
     if mean <= SPOOF_MEAN_MAX and median <= SPOOF_MEDIAN_MAX:
         return 'SPOOF'
@@ -221,7 +239,7 @@ def iter_frames(kind: str, files: list[Path], fps: float):
 
 def evaluate_clip(ev: PadEvaluator, name: str, kind: str, files: list[Path], fps: float, source: str) -> ClipResult:
     frame_scores: list[float] = []
-    observations: list[tuple[int, float]] = []
+    observations: list[tuple[int, float, float]] = []
     errors = 0
     first_ms: int | None = None
     last_face_ms: int | None = None
@@ -237,7 +255,7 @@ def evaluate_clip(ev: PadEvaluator, name: str, kind: str, files: list[Path], fps
                 errors = 0
                 first_ms = None
             continue
-        score = ev.frame_score(frame, box)
+        score, wide = ev.frame_score(frame, box)
         frame_scores.append(score)
         if not math.isfinite(score):
             errors += 1
@@ -245,30 +263,37 @@ def evaluate_clip(ev: PadEvaluator, name: str, kind: str, files: list[Path], fps
         if first_ms is None:
             first_ms = t_ms
         last_face_ms = t_ms
-        observations.append((t_ms, score))
+        observations.append((t_ms, score, wide))
         cutoff = t_ms - PAD_WINDOW_MS
-        observations = [(ts, s) for ts, s in observations if ts >= cutoff]
-        if first_ms is None:
-            first_ms = t_ms
+        observations = [(ts, s, w) for ts, s, w in observations if ts >= cutoff]
         elapsed = t_ms - first_ms
         if elapsed >= PAD_WINDOW_MS:
-            current = decide([s for _, s in observations], errors)
+            current = decide(
+                [s for _, s, _ in observations],
+                [w for _, _, w in observations],
+                errors,
+            )
             if current == 'REAL':
                 verdict = 'REAL'
                 decision_ms = elapsed
                 break
             if elapsed >= PAD_MAX_WAIT_MS:
-                verdict = current if current in ('SPOOF', 'ERROR') else 'REAL'
+                verdict = current if current in ('SPOOF', 'INCONCLUSIVE', 'ERROR') else 'INCONCLUSIVE'
                 decision_ms = elapsed
                 break
 
     finite = [s for s in frame_scores if math.isfinite(s)]
+    wide_finite = [w for _, _, w in observations if math.isfinite(w)]
     mean = sum(finite) / len(finite) if finite else None
     median = float(np.median(finite)) if finite else None
+    wide_median = float(np.median(wide_finite)) if wide_finite else None
     if verdict == 'NO_DECISION' and finite:
         # Klip gambar tunggal (tanpa jendela waktu): klasifikasi per-frame saja.
         s = median
-        verdict = 'SPOOF' if (s is not None and s <= SPOOF_MEAN_MAX) else 'REAL'
+        if wide_median is not None and wide_median <= WIDE_SPOOF_MEDIAN_MAX:
+            verdict = 'SPOOF'
+        else:
+            verdict = 'REAL' if (s is not None and s >= REAL_MEAN_MIN) else 'SPOOF'
     return ClipResult(
         name=name,
         kind=kind,
@@ -278,6 +303,7 @@ def evaluate_clip(ev: PadEvaluator, name: str, kind: str, files: list[Path], fps
         observations=len(finite),
         mean=mean,
         median=median,
+        wide_median=wide_median,
         frame_scores=frame_scores,
     )
 
@@ -318,7 +344,7 @@ def main(argv: list[str]) -> int:
                 print(
                     f'[{label:7}] {result.name:28} {result.verdict:10} '
                     f'obs={result.observations:3d} mean={fmt(result.mean)} median={fmt(result.median)} '
-                    f'ms={result.decision_ms if result.decision_ms is not None else "-"}'
+                    f'wide={fmt(result.wide_median)} ms={result.decision_ms if result.decision_ms is not None else "-"}'
                 )
 
     genuine = all_results['genuine']
@@ -347,6 +373,7 @@ def main(argv: list[str]) -> int:
                     'observations': r.observations,
                     'mean': r.mean,
                     'median': r.median,
+                    'wideMedian': r.wide_median,
                     'frameScores': [None if not math.isfinite(s) else round(s, 4) for s in r.frame_scores],
                 }
                 for r in results
