@@ -580,10 +580,16 @@ export default function MobileApp() {
             timestamp: rec.timestamp,
             matchScore: rec.matchScore,
             photo: rec.photo || '',
+            descriptor: rec.descriptor || [],
+            embeddingModel: rec.embeddingModel || '',
+            evidence: rec.evidence || [],
+            eventUuid: rec.eventUuid || rec.id,
+            device: serverName || '',
             lat: rec.lat,
             lng: rec.lng,
             accuracy: rec.accuracy,
             geofence: rec.geofence || '',
+            locationId: rec.locationId || '',
           });
           const logs = run.upload.items.find((item) => item.key === 'logs');
           if (logs) logs.done += 1;
@@ -592,7 +598,11 @@ export default function MobileApp() {
             if (photos) photos.done += 1;
           }
           setRecords((prev) => {
-            const next = prev.map((r) => (r.id === rec.id ? { ...r, pending: false, photo: '' } : r));
+            const next = prev.map((r) =>
+              r.id === rec.id
+                ? { ...r, pending: false, photo: '', descriptor: [], evidence: [] }
+                : r,
+            );
             saveAttendance(next);
             return next;
           });

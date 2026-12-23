@@ -4,6 +4,7 @@ import db from '../db.js';
 import { logAudit } from './audit.js';
 import { loginAdmin, logoutAdmin, requireAdmin, requireCsrf, requirePermission, sessionInfo, publicAdmin } from './auth.js';
 import { getOfflineTtlHours, setSetting, ensureLatestPackage, buildNewPackage, getSetting, touchPackageAfterMutation } from './packageService.js';
+import { DEFAULT_ATTENDANCE_SCHEDULE, normalizeSchedule } from '../validation/schedule.js';
 
 const router = express.Router();
 const now = () => new Date().toISOString();
@@ -531,12 +532,22 @@ router.get('/audit-logs', requirePermission('audit.read'), (req, res) => {
   })) });
 });
 
+function getStoredSchedule() {
+  try {
+    const raw = getSetting('attendance_schedule', '');
+    return normalizeSchedule(raw ? JSON.parse(raw) : DEFAULT_ATTENDANCE_SCHEDULE);
+  } catch {
+    return normalizeSchedule(DEFAULT_ATTENDANCE_SCHEDULE);
+  }
+}
+
 router.get('/settings', requireAdmin, (req, res) => {
   res.json({
     offlineTtlHours: getOfflineTtlHours(),
     biometricEnrollmentEnabled: enrollmentEnabled(),
     biometricEnrollmentModel: configuredEnrollmentModel(),
     configuredOfflineTtlHours: Number(getSetting('offline_ttl_hours', '72')),
+    attendanceSchedule: getStoredSchedule(),
   });
 });
 
@@ -547,6 +558,19 @@ router.put('/settings', requirePermission('settings.manage'), (req, res) => {
     setSetting('offline_ttl_hours', ttl);
     logAudit({ actorType: 'admin', actorId: req.admin.id, action: 'settings.update', targetType: 'settings', targetId: 'offline_ttl_hours', details: { offlineTtlHours: ttl }, req });
     res.json({ offlineTtlHours: ttl });
+  } catch (err) { sendError(res, err); }
+});
+
+router.get('/attendance-schedule', requireAdmin, (_req, res) => {
+  res.json({ attendanceSchedule: getStoredSchedule() });
+});
+
+router.put('/attendance-schedule', requirePermission('settings.manage'), (req, res) => {
+  try {
+    const schedule = normalizeSchedule(req.body?.attendanceSchedule ?? req.body);
+    setSetting('attendance_schedule', JSON.stringify(schedule));
+    logAudit({ actorType: 'admin', actorId: req.admin.id, action: 'schedule.update', targetType: 'settings', targetId: 'attendance_schedule', details: schedule, req });
+    res.json({ attendanceSchedule: schedule });
   } catch (err) { sendError(res, err); }
 });
 

@@ -10,6 +10,8 @@ import db from './db.js';
 import adminRouter from './phase2/adminRoutes.js';
 import deviceRouter from './phase2/deviceRoutes.js';
 import { requireAdmin } from './phase2/auth.js';
+import { validateAttendanceSubmission } from './validation/attendanceValidator.js';
+import { DEFAULT_ATTENDANCE_SCHEDULE, normalizeSchedule } from './validation/schedule.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, '..');
@@ -164,6 +166,14 @@ function geofenceEnabled() {
   return getSetting('geofenceEnabled', 'true') !== 'false';
 }
 
+function attendanceSchedule() {
+  try {
+    return normalizeSchedule(safeJson(getSetting('attendance_schedule', JSON.stringify(DEFAULT_ATTENDANCE_SCHEDULE)), DEFAULT_ATTENDANCE_SCHEDULE));
+  } catch {
+    return { ...DEFAULT_ATTENDANCE_SCHEDULE };
+  }
+}
+
 function publicLocation(row) {
   return {
     id: row.id,
@@ -184,7 +194,10 @@ app.get('/api/sync', (_req, res) => {
     serverTime: timestamp(),
     users: rows.map(syncUser),
     locations: locations.map(publicLocation),
-    settings: { geofenceEnabled: geofenceEnabled() },
+    settings: {
+      geofenceEnabled: geofenceEnabled(),
+      attendanceSchedule: attendanceSchedule(),
+    },
   });
 });
 
@@ -436,24 +449,13 @@ app.get('/api/attendance', requireAdmin, (req, res) => {
   });
 });
 
-app.post('/api/attendance', (req, res) => {
+app.post('/api/attendance', async (req, res) => {
   try {
-    const {
-      username,
-      type,
-      date,
-      timestamp: ts,
-      matchScore = null,
-      device = '',
-      photo: rawPhoto = '',
-      lat = null,
-      lng = null,
-      accuracy = null,
-      geofence = '',
-    } = req.body || {};
+    const body = req.body || {};
+    const { username, type } = body;
     if (!username) return res.status(422).json({ error: 'Username wajib diisi' });
     if (!['in', 'out'].includes(type)) return res.status(422).json({ error: 'Tipe absensi tidak valid' });
-    const photo = typeof rawPhoto === 'string' ? rawPhoto.trim() : '';
+    const photo = typeof body.photo === 'string' ? body.photo.trim() : '';
     if (photo) {
       if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo)) {
         return res.status(422).json({ error: 'Format foto wajah absensi tidak valid' });
@@ -462,33 +464,64 @@ app.post('/api/attendance', (req, res) => {
         return res.status(422).json({ error: 'Foto wajah absensi terlalu besar' });
       }
     }
-    const user = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username).trim().toLowerCase());
-    if (!user) return res.status(404).json({ error: 'Pengguna tidak ditemukan di server' });
-    const now = timestamp();
-    const recordDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : now.slice(0, 10);
-    const recordTs = ts && !Number.isNaN(Date.parse(ts)) ? new Date(ts).toISOString() : now;
 
-    const numOrNull = (value) => (Number.isFinite(Number(value)) && value !== null && value !== '' ? Number(value) : null);
+    const normalizedUsername = String(username).trim().toLowerCase();
+    const user = db.prepare('SELECT * FROM users WHERE username = ?').get(normalizedUsername);
+    const users = db.prepare('SELECT * FROM users').all().map((row) => ({
+      ...row,
+      faceDescriptors: safeJson(row.face_descriptors, []),
+    }));
+    const existingRows = db
+      .prepare('SELECT event_uuid, username, date, type FROM attendance WHERE username = ? OR (event_uuid IS NOT NULL AND event_uuid = ?)')
+      .all(normalizedUsername, String(body.eventUuid || ''));
+    const locations = db.prepare('SELECT * FROM locations ORDER BY active DESC, name ASC').all();
+    const now = new Date();
+
+    const result = await validateAttendanceSubmission({
+      body,
+      user,
+      users,
+      existingRows,
+      locations,
+      geofenceEnabled: geofenceEnabled(),
+      schedule: attendanceSchedule(),
+      now,
+    });
+    if (!result.ok) {
+      return res.status(422).json({
+        error: result.error || 'Validasi absensi gagal',
+        validations: result.validations,
+      });
+    }
+
+    const normalized = result.normalized;
+    const matchScore =
+      Number.isFinite(Number(body.matchScore)) ? Number(body.matchScore) : result.validations.faceRecognition.score;
     const info = db
       .prepare(
-        `INSERT INTO attendance (user_id, username, name, type, date, timestamp, match_score, device, photo, lat, lng, accuracy, geofence, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO attendance
+         (user_id, username, name, type, date, timestamp, match_score, device, photo, lat, lng, accuracy, geofence,
+          event_uuid, device_id, client_event_at, resolution_status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'validated', ?)`
       )
       .run(
         user.id,
         user.username,
         user.name,
         type,
-        recordDate,
-        recordTs,
+        normalized.date,
+        normalized.timestamp,
         matchScore,
-        String(device || ''),
+        String(body.device || ''),
         photo,
-        numOrNull(lat),
-        numOrNull(lng),
-        numOrNull(accuracy),
-        String(geofence || ''),
-        now
+        normalized.lat,
+        normalized.lng,
+        normalized.accuracy,
+        normalized.geofence,
+        normalized.eventUuid,
+        String(body.deviceId || body.device || ''),
+        normalized.clientEventAt,
+        timestamp()
       );
 
     res.status(201).json({
@@ -498,16 +531,17 @@ app.post('/api/attendance', (req, res) => {
         username: user.username,
         name: user.name,
         type,
-        date: recordDate,
-        timestamp: recordTs,
+        date: normalized.date,
+        timestamp: normalized.timestamp,
         matchScore,
-        device: String(device || ''),
+        device: String(body.device || ''),
         photo,
-        lat: numOrNull(lat),
-        lng: numOrNull(lng),
-        accuracy: numOrNull(accuracy),
-        geofence: String(geofence || ''),
+        lat: normalized.lat,
+        lng: normalized.lng,
+        accuracy: normalized.accuracy,
+        geofence: normalized.geofence,
       },
+      validations: result.validations,
     });
   } catch (err) {
     res.status(422).json({ error: err.message || 'Gagal menyimpan absensi' });

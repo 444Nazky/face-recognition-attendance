@@ -1,0 +1,34 @@
+{
+  "modelId": "antispoofing-bin-1.5-128",
+  "file": "AntiSpoofing_bin_1.5_128.onnx",
+  "sha256": "a6c0553fab996a56962baeb0a49013a03c32b866999f6aea76936b6833929bda",
+  "sizeBytes": 1896015,
+  "sourceRepository": "https://github.com/444Nazky/face-api",
+  "upstreamOrigin": "https://github.com/hairymax/Face-AntiSpoofing",
+  "input": {
+    "name": "input",
+    "shape": [1, 3, 128, 128],
+    "dtype": "float32",
+    "layout": "NCHW",
+    "channelOrder": "RGB",
+    "range": [0, 1]
+  },
+  "output": {
+    "name": "output",
+    "shape": [1, 2],
+    "classes": ["real", "fake"],
+    "interpretation": "softmax(logits)[0] = probability real; verified from upstream video_predict.py argmax label 0 = REAL"
+  },
+  "preprocessing": {
+    "crop": "square around face box, centered, scale factors [1.3, 1.7, 1.9], edge-replicated outside frame",
+    "resize": "aspect-preserving onto black 128x128 canvas",
+    "tensor": "RGB planes / 255, CHW",
+    "aggregation": "geometric mean of real probabilities across scales; wide crop scale 1.9 median gates spoof <= 0.25 and real >= 0.35; real score (drop lowest outlier + median, >= 0.46, mean >= 0.40, median >= 0.28), spoof mean <= 0.35 with median <= 0.28; sliding window retry up to 6000ms, ambiguous rejected"
+  },
+  "license": {
+    "declared": "none",
+    "originNote": "hairymax/Face-AntiSpoofing has no declared license; CelebA-Spoof dataset is restricted to non-commercial research and derived data commercial use is prohibited",
+    "status": "EXPERIMENTAL_INTERNAL_VALIDATION_ONLY",
+    "commercialUseAllowed": false
+  }
+}

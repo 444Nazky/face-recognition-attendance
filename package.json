@@ -21,6 +21,8 @@
     "@capacitor/core": "^9.2.0",
     "@vladmandic/face-api": "^1.7.15",
     "express": "^5.1.0",
+    "jpeg-js": "^0.4.4",
+    "onnxruntime-node": "^1.31.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "selfsigned": "^5.5.0",
