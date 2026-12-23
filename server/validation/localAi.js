@@ -166,6 +166,46 @@ export async function inferLocalAiSpoofProbability(photo) {
   return { spoofProbability: probability, inferenceMs: performance.now() - started };
 }
 
+// Skor anti-spoofing hairymax (PAD) untuk foto bukti. Kotak wajah dari YuNet
+// lokal; jika wajah tidak terdeteksi, pakai area tengah sebagai fallback.
+export async function inferHairymaxPad(photo) {
+  const image = decodeImageDataUrl(photo);
+  const { detectPrimaryFace } = await import('./localAiMarking.js');
+  const face = await detectPrimaryFace(image);
+  const box = face
+    ? { x: face.x, y: face.y, width: face.width, height: face.height }
+    : { x: image.width * 0.2, y: image.height * 0.15, width: image.width * 0.6, height: image.height * 0.7 };
+  const { inferFraudPadScores } = await import('./antispoof.js');
+  const pad = await inferFraudPadScores({ photo, box });
+  return { padWide: pad.wide, faceDetected: Boolean(face) };
+}
+
+/**
+ * Gabungkan probabilitas spoof MobileNet dengan probabilitas wajah-asli PAD.
+ * liveProb = min(live MobileNet, pad real), sehingga salah satu model yang
+ * sangat yakin spoof tidak bisa lolos sebagai valid. Bila PAD sangat tidak
+ * yakin wajah asli (< 0.5) hasil dikunci minimal Fraud Suspected, karena PAD
+ * hairymax terkalibrasi tajam (spoof nyata ~0, live ~1).
+ */
+export function fuseWithPad(mobileNetSpoof, padWide) {
+  const mb = clamp01(mobileNetSpoof);
+  if (padWide == null || !Number.isFinite(Number(padWide))) {
+    return { combined: mb, source: 'mobilenet_only' };
+  }
+  const pad = clamp01(padWide);
+  const live = Math.min(1 - mb, pad);
+  let combined = 1 - live;
+  let source = pad < 1 - mb ? 'pad' : 'mobilenet';
+  if (pad < 0.5 && combined < 0.9) {
+    combined = 0.9;
+    source = 'pad';
+  } else if (pad < 0.75 && combined < 0.6) {
+    combined = 0.6;
+    source = 'pad';
+  }
+  return { combined, source };
+}
+
 /**
  * Mengubah probabilitas spoof menjadi verdict evaluasi:
  * - valid: spoof <= validMax
@@ -233,13 +273,33 @@ export async function analyzePhotoLocalAi(photo) {
   const info = getLocalAiModelInfo();
   try {
     const { spoofProbability, inferenceMs } = await inferLocalAiSpoofProbability(photo);
+    // Second opinion anti-spoofing (model PAD hairymax yang sudah berjalan).
+    // Hanya membaca skor; tidak menulis ke tabel fraud existing.
+    let pad = null;
+    try {
+      pad = await inferHairymaxPad(photo);
+    } catch {
+      pad = null;
+    }
+    const fused = fuseWithPad(spoofProbability, pad?.padWide);
     const classified = classifyLocalAiProbability({
-      spoofProbability,
+      spoofProbability: fused.combined,
       thresholds: info.thresholds,
       modelId: info.modelId,
       latencyMs: performance.now() - started,
     });
     classified.metrics.inferenceMs = Math.round(inferenceMs);
+    classified.metrics.mobileNetSpoof = Number(spoofProbability.toFixed(4));
+    classified.metrics.padWide = pad?.padWide ?? null;
+    classified.metrics.padFaceDetected = pad?.faceDetected ?? null;
+    classified.metrics.fusion = fused.source;
+    if (pad?.padWide != null && pad.padWide < 0.5) {
+      classified.reasons.push({
+        code: 'pad_hairymax_spoof',
+        severity: 'high',
+        message: `Anti-spoofing hairymax juga menilai foto ini bukan wajah asli (skor asli ${Math.round(pad.padWide * 100)}%)${fused.source === 'pad' ? ', sehingga hasil MobileNet yang ragu dinaikkan menjadi mencurigakan' : ''}.`,
+      });
+    }
     return classified;
   } catch (err) {
     const message = String(err?.message || err).slice(0, 240);

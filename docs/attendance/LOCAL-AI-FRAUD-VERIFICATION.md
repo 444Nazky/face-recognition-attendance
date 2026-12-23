@@ -19,11 +19,14 @@ Alasan tidak memilih VLM sebagai pemeriksa massal: latency puluhan detik/foto da
 1. **Pemeriksa utama (otomatis, semua foto)**: `server/validation/localAi.js`
    - JPEG data URL -> decode `jpeg-js` -> letterbox 224x224 + normalisasi ImageNet (bilinear 2x2, identik dengan training).
    - ONNX Runtime CPU (`onnxruntime-node`, default 2 intra-op threads, bisa diatur `LOCAL_AI_THREADS`).
+   - **Fusion dengan anti-spoofing hairymax**: skor PAD existing (`AntiSpoofing_bin_1.5_128.onnx`, crop lebar 3.2x di kotak wajah YuNet) dibaca sebagai second opinion. `liveProb = min(liveMobileNet, padReal)`; bila PAD < 0.50 hasil minimal Fraud Suspected, bila PAD 0.50–0.75 minimal Manual Review. Skor PAD hanya dibaca — tabel dan keputusan `attendance_fraud_checks` existing tidak diubah.
    - Output probabilitas spoof 0..1 dengan 3 verdict:
      - `valid`: spoof <= 0.50
      - `manual_review`: 0.50 < spoof < 0.90
      - `fraud_suspected`: spoof >= 0.90
-   - Confidence = `max(spoof, live)` (0..100). Reason selalu diisi (termasuk alasan valid).
+   - Confidence = `max(spoof, live)` (0..100). Reason selalu diisi (termasuk alasan valid), dan alasan PAD ditambahkan bila hairymax juga menilai spoof.
+   - Latency terukur (i7 dev): ~79 ms/foto termasuk deteksi wajah YuNet + PAD; masih ringan untuk puluhan foto per hari.
+   - Catatan evaluasi: pada 48 foto hari ini, 15 foto yang dinilai PAD sebagai spoof semuanya berakhir Fraud Suspected (0 lolos Valid, termasuk #374 yang sempat Valid karena border HP tidak terlihat), dan 33 foto live tidak ada yang masuk Fraud Suspected (2 Manual Review).
 2. **Pemeriksa tambahan (opsional, on-demand)**: `server/validation/localAiVlm.js` + `localAiVlmWorker.mjs`
    - Tombol **"Cek Tambahan dengan SmolVLM Lokal"** muncul di preview foto hanya jika runtime + model VLM lokal terpasang.
    - Dijalankan di proses child terpisah (menghindari konflik versi `onnxruntime-node`, memori model dilepas setelah selesai), offline (`allowRemoteModels=false`), timeout 240 dtk.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyLocalAiProbability,
+  fuseWithPad,
   LOCAL_AI_DEFAULT_THRESHOLDS,
 } from '../../server/validation/localAi.js';
 
@@ -40,8 +41,7 @@ describe('Local AI Fraud Verification classification', () => {
     expect(outOfRange.spoofScore).toBe(0);
   });
 
-  it('membuat marking kotak dan keterangan untuk kategori mencurigakan/fraud', async () => {
-    const { buildLocalAiAnnotation } = await import('../../server/validation/localAiMarking.js');
+  it('membuat marking kotak dan keterangan untuk kategori mencurigakan/fraud', async () => {    const { buildLocalAiAnnotation } = await import('../../server/validation/localAiMarking.js');
     const width = 16; const height = 16;
     const data = new Uint8Array(width * height * 4).fill(128);
     for (let i = 3; i < data.length; i += 4) data[i] = 255;
@@ -57,5 +57,18 @@ describe('Local AI Fraud Verification classification', () => {
     expect(mark.box.height).toBeGreaterThan(0);
     expect(mark.imageWidth).toBe(width);
     expect(await buildLocalAiAnnotation({ image: { width, height, data }, result: { verdict: 'valid' } })).toBeNull();
+  });
+
+  it('menggabungkan skor MobileNet dengan anti-spoofing hairymax', () => {
+    // PAD sangat yakin wajah asli -> pakai skor MobileNet.
+    expect(fuseWithPad(0.2, 0.99).combined).toBeCloseTo(0.2, 5);
+    // MobileNet ragu tapi PAD yakin spoof -> tidak boleh lolos valid.
+    const fused = fuseWithPad(0.38, 0.26);
+    expect(fused.combined).toBeGreaterThanOrEqual(0.9);
+    expect(fused.source).toBe('pad');
+    // PAD zona ragu -> minimal manual review.
+    expect(fuseWithPad(0.1, 0.6).combined).toBeGreaterThanOrEqual(0.6);
+    // Tanpa PAD tetap memakai MobileNet saja.
+    expect(fuseWithPad(0.4, null)).toEqual({ combined: 0.4, source: 'mobilenet_only' });
   });
 });

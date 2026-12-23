@@ -38,7 +38,8 @@
     "augmentation": "live jitter/flip/rotate/jpeg + synthetic screen recapture (bezel, moire, glare, blur) and printed photo simulation",
     "epochs": 12,
     "seed": 20261223,
-    "preprocessMatch": "training uses vectorized bilinear matching server/validation/localAi.js renderLocalAiTensor"
+    "preprocessMatch": "training uses vectorized bilinear matching server/validation/localAi.js renderLocalAiTensor",
+    "closeupAugmentation": "synthetic close-up screen recapture without phone bezel (zoom center/face, moire, glare, color cast, blur, jpeg) in train_mobilenet.py; candidate trained but not selected because it missed more real spoofs than the deployed model"
   },
   "evaluation": {
     "protocol": "holdout model trained without 5 hard spoof IDs (334,335,342,357,358) and 47 held-out live photos; evaluated on those 52 unseen photos",
@@ -68,5 +69,10 @@
     "faceDetector": "YuNet 2023Mar ONNX (OpenCV Zoo, MIT)",
     "faceDetectorFile": "face_detection_yunet_2023mar.onnx",
     "output": "circle around detected face (fallback box 12%-88% area) + label + caption reason, stored in attendance_local_ai_checks.annotation_json for manual_review and fraud_suspected"
+  },
+  "fusion": {
+    "secondOpinion": "hairymax Face-AntiSpoofing PAD (AntiSpoofing_bin_1.5_128.onnx, wide 3.2x crop around YuNet face box)",
+    "rule": "liveProb = min(liveMobileNet, padReal); PAD < 0.5 => min fraud_suspected, PAD < 0.75 => min manual_review",
+    "readOnly": "does not modify attendance_fraud_checks"
   }
 }
