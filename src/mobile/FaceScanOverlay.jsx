@@ -432,7 +432,7 @@ export default function FaceScanOverlay({
                 triggerError('Pemindaian terlalu lama', 'Tahan posisi wajah lalu coba lagi.');
               }
             } else if (evidenceRef.current.length < 2) {
-              setHintText('Memeriksa keaslian wajah...');
+              setHintText('');
             } else if (!guardRef.current) {
               setHintText('Memeriksa lokasi & waktu...');
             } else {
