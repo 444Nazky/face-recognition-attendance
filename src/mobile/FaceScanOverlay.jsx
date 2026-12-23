@@ -85,6 +85,8 @@ export default function FaceScanOverlay({
   const ringStartRef = useRef(0);
   const ringActiveRef = useRef(false);
   const ringDoneRef = useRef(false);
+  const ringFillRef = useRef(false);
+  const pendingResultRef = useRef(null);
 
   const stageRef = useRef(null);
   const videoRef = useRef(null);
@@ -118,16 +120,24 @@ export default function FaceScanOverlay({
       setRingProgress((prev) => {
         if (!ringActiveRef.current) return prev === 0 ? prev : 0;
         const elapsed = Date.now() - ringStartRef.current;
-        const target = ringDoneRef.current
+        const target = ringFillRef.current
           ? 100
-          : Math.min(99, Math.floor((elapsed / 2000) * 99));
+          : Math.min(99, Math.floor((elapsed / 800) * 99));
         if (prev === target) return prev;
-        const step = ringDoneRef.current ? 4 : 1;
-        return prev < target ? Math.min(target, prev + step) : Math.max(target, prev - step);
+        return prev < target ? Math.min(target, prev + 1) : Math.max(target, prev - 1);
       });
-    }, 16);
+    }, 8);
     return () => clearInterval(id);
   }, []);
+
+  // Tampilkan hasil sukses/gagal hanya setelah ring loading biru mencapai 100%.
+  useEffect(() => {
+    if (ringProgress < 100 || !pendingResultRef.current) return;
+    const commit = pendingResultRef.current;
+    pendingResultRef.current = null;
+    ringFillRef.current = false;
+    commit();
+  }, [ringProgress]);
 
   // Layar dibuat terang penuh selama halaman scan terbuka, lalu dikembalikan.
   // Latar putih berfungsi sebagai pemantul cahaya tambahan ke wajah.
@@ -207,6 +217,8 @@ export default function FaceScanOverlay({
       evidenceRef.current = [];
       lastEvidenceAtRef.current = 0;
       ringActiveRef.current = false;
+      ringFillRef.current = false;
+      pendingResultRef.current = null;
       ringStartRef.current = 0;
       setRingProgress(0);
       clearFaceDeadline();
@@ -223,97 +235,108 @@ export default function FaceScanOverlay({
       resetTimerRef.current = setTimeout(resetToReady, FEEDBACK_MS);
     };
 
+    const queueResult = (commit) => {
+      pendingResultRef.current = commit;
+      ringActiveRef.current = true;
+      if (!ringStartRef.current) ringStartRef.current = Date.now();
+      ringFillRef.current = true;
+    };
+
     const triggerSuccess = (match, descriptor) => {
       if (settledRef.current) return;
       settledRef.current = true;
       clearFaceDeadline();
-      const now = new Date();
-      const date = todayStr(now);
-      const mode = getDailyState(match.username, recordsRef.current, date).nextType;
-      const snapshot = captureSnapshot(videoRef.current, 640);
-      const recordId = `${now.getTime()}-${match.username}-${mode}`;
-      const evidence = evidenceRef.current
-        .map((frame) => ({ photo: frame.photo, box: frame.box, ts: frame.ts }))
-        .slice(0, 3);
-      const currentGeofence = geofenceRef.current;
-      const record = {
-        id: recordId,
-        eventUuid: recordId,
-        username: match.username,
-        name: match.name,
-        type: mode,
-        date,
-        timestamp: now.toISOString(),
-        matchScore: match.score,
-        distance: Number(match.distance.toFixed(3)),
-        photo: snapshot || '',
-        descriptor: Array.isArray(descriptor) ? descriptor.map(Number) : [],
-        embeddingModel: FACE_EMBEDDING_MODEL,
-        evidence,
-        lat: currentGeofence?.lat ?? null,
-        lng: currentGeofence?.lng ?? null,
-        accuracy: currentGeofence?.accuracy ?? null,
-        geofence: currentGeofence?.locationName || '',
-        locationId: currentGeofence?.locationId || '',
-        pending: true,
-      };
+      queueResult(() => {
+        const now = new Date();
+        const date = todayStr(now);
+        const mode = getDailyState(match.username, recordsRef.current, date).nextType;
+        const snapshot = captureSnapshot(videoRef.current, 640);
+        const recordId = `${now.getTime()}-${match.username}-${mode}`;
+        const evidence = evidenceRef.current
+          .map((frame) => ({ photo: frame.photo, box: frame.box, ts: frame.ts }))
+          .slice(0, 3);
+        const currentGeofence = geofenceRef.current;
+        const record = {
+          id: recordId,
+          eventUuid: recordId,
+          username: match.username,
+          name: match.name,
+          type: mode,
+          date,
+          timestamp: now.toISOString(),
+          matchScore: match.score,
+          distance: Number(match.distance.toFixed(3)),
+          photo: snapshot || '',
+          descriptor: Array.isArray(descriptor) ? descriptor.map(Number) : [],
+          embeddingModel: FACE_EMBEDDING_MODEL,
+          evidence,
+          lat: currentGeofence?.lat ?? null,
+          lng: currentGeofence?.lng ?? null,
+          accuracy: currentGeofence?.accuracy ?? null,
+          geofence: currentGeofence?.locationName || '',
+          locationId: currentGeofence?.locationId || '',
+          pending: true,
+        };
 
-      samplesRef.current = [];
-      stableRef.current = 0;
-      badRef.current = 0;
-      scanStartRef.current = 0;
-      evidenceRef.current = [];
-      lastEvidenceAtRef.current = 0;
-      skipUntilRef.current = Date.now() + FEEDBACK_MS;
-      setHintText('');
-      setVerifiedUser({
-        name: match.name || '',
-        nip: match.nip || '',
-        department: match.department || '',
-      });
-      setToastInfo({
-        key: record.id,
-        type: 'success',
-        title: `${match.name} - Absen ${mode === 'in' ? 'Masuk' : 'Pulang'}`,
-        subtitle: 'Berhasil',
-        time: formatWibTime(now),
-      });
-      setProgress(100);
-      setPhase('success');
-      scheduleReset();
-      if (onRecorded) {
-        try {
-          Promise.resolve(onRecorded(record)).catch(() => {});
-        } catch {
-          // tetap lanjut; data lokal disimpan oleh pemanggil
+        samplesRef.current = [];
+        stableRef.current = 0;
+        badRef.current = 0;
+        scanStartRef.current = 0;
+        evidenceRef.current = [];
+        lastEvidenceAtRef.current = 0;
+        skipUntilRef.current = Date.now() + FEEDBACK_MS;
+        setHintText('');
+        setVerifiedUser({
+          name: match.name || '',
+          nip: match.nip || '',
+          department: match.department || '',
+        });
+        setToastInfo({
+          key: record.id,
+          type: 'success',
+          title: `${match.name} - Absen ${mode === 'in' ? 'Masuk' : 'Pulang'}`,
+          subtitle: 'Berhasil',
+          time: formatWibTime(now),
+        });
+        setProgress(100);
+        setPhase('success');
+        scheduleReset();
+        if (onRecorded) {
+          try {
+            Promise.resolve(onRecorded(record)).catch(() => {});
+          } catch {
+            // tetap lanjut; data lokal disimpan oleh pemanggil
+          }
         }
-      }
+      });
     };
 
     const triggerError = (message = 'Wajah tidak dikenal', subtitle = 'Coba lagi dengan pencahayaan cukup') => {
       if (settledRef.current) return;
       settledRef.current = true;
       clearFaceDeadline();
-      samplesRef.current = [];
-      stableRef.current = 0;
-      badRef.current = 0;
-      scanStartRef.current = 0;
-      evidenceRef.current = [];
-      lastEvidenceAtRef.current = 0;
-      skipUntilRef.current = Date.now() + FEEDBACK_MS;
-      setProgress(0);
-      setHintText('');
-      setVerifiedUser(null);
-      setErrorText(message);
-      setToastInfo({
-        key: `error-${Date.now()}`,
-        type: 'error',
-        title: message,
-        subtitle,
-        time: formatWibTime(new Date()),
+      queueResult(() => {
+        samplesRef.current = [];
+        stableRef.current = 0;
+        badRef.current = 0;
+        scanStartRef.current = 0;
+        evidenceRef.current = [];
+        lastEvidenceAtRef.current = 0;
+        skipUntilRef.current = Date.now() + FEEDBACK_MS;
+        setProgress(0);
+        setHintText('');
+        setVerifiedUser(null);
+        setErrorText(message);
+        setToastInfo({
+          key: `error-${Date.now()}`,
+          type: 'error',
+          title: message,
+          subtitle,
+          time: formatWibTime(new Date()),
+        });
+        setPhase('error');
+        scheduleReset();
       });
-      setPhase('error');
-      scheduleReset();
     };
 
     // Pengaman batas waktu wajah tidak dikenal: berjalan sejak wajah pertama
@@ -334,7 +357,7 @@ export default function FaceScanOverlay({
     };
 
     const tick = async () => {
-      if (!runRef.current || cancelled) return;
+      if (!runRef.current || cancelled || settledRef.current) return;
       if (Date.now() < skipUntilRef.current) {
         timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
