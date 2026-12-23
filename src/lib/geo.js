@@ -73,6 +73,47 @@ export function getActiveLocation() {
   return list.find((item) => item.active) || list[0] || null;
 }
 
+// Ambil koordinat GPS terkini untuk stempel foto bukti tanpa memblokir atau
+// menggagalkan alur scan; null bila izin/lokasi tidak tersedia (tidak dipalsukan).
+export function getCurrentCoordinates(options = {}) {
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 5000;
+  const maximumAgeMs = Number.isFinite(Number(options.maximumAgeMs)) ? Number(options.maximumAgeMs) : 30000;
+  return new Promise((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+    let settled = false;
+    let timer = null;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(value);
+    };
+    timer = setTimeout(() => finish(null), timeoutMs + 250);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords = position?.coords || {};
+        const lat = Number(coords.latitude);
+        const lng = Number(coords.longitude);
+        const accuracy = Number(coords.accuracy);
+        if (!validateCoordinates(lat, lng).ok) {
+          finish(null);
+          return;
+        }
+        finish({
+          lat,
+          lng,
+          accuracy: Number.isFinite(accuracy) && accuracy > 0 ? Math.round(accuracy) : null,
+        });
+      },
+      () => finish(null),
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: maximumAgeMs }
+    );
+  });
+}
+
 export function getCurrentPosition() {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {

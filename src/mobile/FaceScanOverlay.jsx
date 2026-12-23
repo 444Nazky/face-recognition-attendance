@@ -17,6 +17,7 @@ import {
 import { getDailyState, todayStr } from '../lib/store.js';
 import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.js';
 import { SCAN_COOLDOWN_DEFAULT_SEC, normalizeCooldownSec } from '../lib/scanPolicy.js';
+import { getCurrentCoordinates } from '../lib/geo.js';
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
 // bingkai supaya descriptor cukup stabil.
@@ -115,6 +116,8 @@ export default function FaceScanOverlay({
   guardRef.current = guardReady;
   const geofenceRef = useRef(geofence);
   geofenceRef.current = geofence;
+  const coordsRef = useRef(null);
+  const coordsPromiseRef = useRef(null);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -137,7 +140,7 @@ export default function FaceScanOverlay({
     const commit = pendingResultRef.current;
     pendingResultRef.current = null;
     ringFillRef.current = false;
-    commit();
+    Promise.resolve(commit()).catch(() => {});
   }, [ringProgress]);
 
   // Layar dibuat terang penuh selama halaman scan terbuka, lalu dikembalikan.
@@ -186,6 +189,15 @@ export default function FaceScanOverlay({
     setVerifiedUser(null);
     setFatalError('');
 
+    // Mulai ambil koordinat lebih awal agar siap saat wajah berhasil dikenali.
+    coordsRef.current = null;
+    coordsPromiseRef.current = getCurrentCoordinates({ timeoutMs: 3500, maximumAgeMs: 30000 })
+      .then((coords) => {
+        if (coords) coordsRef.current = coords;
+        return coords;
+      })
+      .catch(() => null);
+
     const registeredUsers = (usersRef.current || []).filter((u) => (u.faceDescriptors || []).length > 0);
     if (!registeredUsers.length) {
       setFatalError('Belum ada wajah terdaftar. Daftarkan wajah di Admin Dashboard, lalu sinkronkan ulang.');
@@ -206,6 +218,26 @@ export default function FaceScanOverlay({
       }
       faceSeenAtRef.current = 0;
       lastFaceAtRef.current = 0;
+    };
+
+    // Tunggu singkat GPS yang sudah berjalan; jangan mengarang koordinat bila gagal.
+    const waitForCoordinates = async () => {
+      if (coordsRef.current) return coordsRef.current;
+      const pending = coordsPromiseRef.current;
+      if (!pending) return null;
+      let timer = null;
+      try {
+        const result = await Promise.race([
+          pending,
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve(null), 1200);
+          }),
+        ]);
+        if (result) coordsRef.current = result;
+        return result || null;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     };
 
     const resetToReady = () => {
@@ -247,16 +279,23 @@ export default function FaceScanOverlay({
       if (settledRef.current) return;
       settledRef.current = true;
       clearFaceDeadline();
-      queueResult(() => {
+      queueResult(async () => {
         const now = new Date();
         const date = todayStr(now);
         const mode = getDailyState(match.username, recordsRef.current, date).nextType;
-        const snapshot = captureSnapshot(videoRef.current, 640);
+        const resolvedCoords = await waitForCoordinates();
+        if (cancelled) return;
+        const currentGeofence = resolvedCoords || geofenceRef.current || null;
+        const snapshot = captureSnapshot(videoRef.current, 640, {
+          timestamp: now,
+          lat: currentGeofence?.lat ?? null,
+          lng: currentGeofence?.lng ?? null,
+          accuracy: currentGeofence?.accuracy ?? null,
+        });
         const recordId = `${now.getTime()}-${match.username}-${mode}`;
         const evidence = evidenceRef.current
           .map((frame) => ({ photo: frame.photo, box: frame.box, ts: frame.ts }))
           .slice(0, 3);
-        const currentGeofence = geofenceRef.current;
         const record = {
           id: recordId,
           eventUuid: recordId,
@@ -274,8 +313,8 @@ export default function FaceScanOverlay({
           lat: currentGeofence?.lat ?? null,
           lng: currentGeofence?.lng ?? null,
           accuracy: currentGeofence?.accuracy ?? null,
-          geofence: currentGeofence?.locationName || '',
-          locationId: currentGeofence?.locationId || '',
+          geofence: geofenceRef.current?.locationName || '',
+          locationId: geofenceRef.current?.locationId || '',
           pending: true,
         };
 

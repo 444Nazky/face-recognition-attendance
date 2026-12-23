@@ -5,6 +5,7 @@ import {
   validateFacePosition,
   validateImageQualityResult,
 } from './faceValidation.js';
+import { drawAttendanceStamp } from './photoStamp.js';
 
 export const MATCH_SCORE_THRESHOLD = 95;
 export const FACE_EMBEDDING_MODEL = 'experimental-browser-faceapi-128';
@@ -408,7 +409,7 @@ export function captureEvidenceFrame(videoEl, box, width = 640) {
   };
 }
 
-export function captureSnapshot(videoEl, width = 240) {
+export function captureSnapshot(videoEl, width = 240, stamp = null) {
   if (!videoEl || !videoEl.videoWidth) return '';
   const ratio = videoEl.videoHeight / videoEl.videoWidth;
   const canvas = document.createElement('canvas');
@@ -416,6 +417,7 @@ export function captureSnapshot(videoEl, width = 240) {
   canvas.height = Math.round(width * ratio);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+  if (stamp) drawAttendanceStamp(ctx, canvas.width, canvas.height, stamp);
   return canvas.toDataURL('image/jpeg', 0.7);
 }
 
