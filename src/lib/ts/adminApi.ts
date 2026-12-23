@@ -32,16 +32,6 @@ export type EnrollmentConfig = {
   notice: string;
 };
 
-export type AttendanceSchedule = {
-  enabled: boolean;
-  timezone: string;
-  workDays: number[];
-  checkInStart: string;
-  checkInEnd: string;
-  checkOutStart: string;
-  checkOutEnd: string;
-};
-
 export type EnrollmentCapture = {
   pose: string;
   qualityScore: number;
@@ -180,12 +170,6 @@ export const adminApi = {
     request<{ consentRecord: { id: number; employeeId: number; consentVersion: string; status: string; grantedAt: string } }>(`/employees/${employeeId}/consent`, { method: 'POST', body: { consentVersion, notes } }),
   withdrawConsent: (consentId: number) => request<{ consentRecord: { id: number; status: string } }>(`/consents/${consentId}/withdraw`, { method: 'POST' }),
   enrollmentConfig: () => request<EnrollmentConfig>('/enrollment/config'),
-  attendanceSchedule: () => request<{ attendanceSchedule: AttendanceSchedule }>('/attendance-schedule'),
-  updateAttendanceSchedule: (attendanceSchedule: AttendanceSchedule) =>
-    request<{ attendanceSchedule: AttendanceSchedule }>('/attendance-schedule', {
-      method: 'PUT',
-      body: { attendanceSchedule },
-    }),
   createEnrollmentSession: (payload: { employeeId: number; consentRecordId: number; modelId?: string }) =>
     request<{ session: EnrollmentSession }>('/enrollment/sessions', { method: 'POST', body: payload }),
   submitEnrollmentCapture: (sessionId: number, payload: { pose: string; qualityScore: number; passed: boolean; failureReason?: string; descriptor?: number[] }) =>
