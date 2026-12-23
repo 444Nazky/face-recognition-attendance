@@ -29,6 +29,48 @@ function todayLocalStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function annotationGeometry(annotation, fit) {
+  const box = annotation?.box;
+  if (!box) return null;
+  let x0 = box.x;
+  let y0 = box.y;
+  let x1 = box.x + box.width;
+  let y1 = box.y + box.height;
+  if (fit === 'cover') {
+    const iw = Number(annotation.imageWidth) || 16;
+    const ih = Number(annotation.imageHeight) || 9;
+    const aspect = iw / ih;
+    if (aspect > 1) {
+      const visW = 1 / aspect;
+      const off = (1 - visW) / 2;
+      x0 = (x0 - off) / visW;
+      x1 = (x1 - off) / visW;
+    } else if (aspect < 1) {
+      const visH = aspect;
+      const off = (1 - visH) / 2;
+      y0 = (y0 - off) / visH;
+      y1 = (y1 - off) / visH;
+    }
+  }
+  return { x0: x0 * 100, y0: y0 * 100, w: (x1 - x0) * 100, h: (y1 - y0) * 100, cx: (x0 + x1) * 50, cy: (y0 + y1) * 50, rx: (x1 - x0) * 50, ry: (y1 - y0) * 50 };
+}
+
+function AiAnnotationSvg({ annotation, fit }) {
+  const g = annotationGeometry(annotation, fit);
+  if (!g) return null;
+  const color = annotation.verdict === 'fraud_suspected' || annotation.color === 'red' ? '#dc2626' : '#d97706';
+  const common = { fill: 'none', stroke: color, strokeWidth: 4, vectorEffect: 'non-scaling-stroke' };
+  return (
+    <svg className={`ai-annotation-svg ai-annotation-${fit}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {annotation.shape === 'circle' ? (
+        <ellipse cx={g.cx} cy={g.cy} rx={Math.max(1, g.rx)} ry={Math.max(1, g.ry)} {...common} />
+      ) : (
+        <rect x={g.x0} y={g.y0} width={g.w} height={g.h} {...common} />
+      )}
+    </svg>
+  );
+}
+
 // Halaman penuh galeri bukti absensi; tiap kartu adalah satu record kehadiran.
 // Fraud check berjalan otomatis di latar belakang untuk foto yang belum punya
 // hasil analisis (PAD + kecocokan identitas + deteksi duplikasi foto).
@@ -373,6 +415,7 @@ export default function EvidencePage({ users, attendance }) {
                 <article key={a.id} className={`evidence-card evidence-card-page${check ? ` is-${check.verdict}` : ''}${aiCheck && aiCheck.verdict !== 'valid' ? ` has-ai-${aiCheck.verdict}` : ''}`} data-attendance-id={a.id}>
                   <button type="button" className={`evidence-thumb${aiCheck ? ` has-ai-mark has-ai-${aiCheck.verdict}` : ''}`} onClick={() => setPreview(a)} title={`Perbesar foto ${a.name}`} aria-label={`Perbesar foto ${a.name}`}>
                     <img src={a.photo} alt={`Bukti absensi ${a.name}`} loading="lazy" />
+                    {aiCheck?.annotation && <AiAnnotationSvg annotation={aiCheck.annotation} fit="cover" />}
                     {aiCheck && (
                       <span className={`evidence-ai-mark is-${aiCheck.verdict}`}>
                         <span>{aiCheck.verdict === 'valid' ? 'AI VALID' : AI_VERDICT_LABEL[aiCheck.verdict].toUpperCase()}</span>
@@ -425,6 +468,13 @@ export default function EvidencePage({ users, attendance }) {
             </div>
             <div className={`photo-lightbox-media${previewAiCheck ? ` has-ai-${previewAiCheck.verdict}` : ''}`}>
               <img src={preview.photo} alt={`Bukti absensi ${preview.name}`} />
+              {previewAiCheck?.annotation && <AiAnnotationSvg annotation={previewAiCheck.annotation} fit="contain" />}
+              {previewAiCheck?.annotation?.caption && (
+                <div className="photo-ai-caption">
+                  <strong>{previewAiCheck.annotation.label}</strong>
+                  <span>{previewAiCheck.annotation.caption}</span>
+                </div>
+              )}
               {previewAiCheck && (
                 <div className={`photo-ai-stamp is-${previewAiCheck.verdict}`}>
                   <strong>{previewAiCheck.verdict === 'valid' ? 'AI VALID' : `AI ${AI_VERDICT_LABEL[previewAiCheck.verdict].toUpperCase()}`}</strong>

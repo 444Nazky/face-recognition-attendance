@@ -1,6 +1,7 @@
 import db from '../db.js';
 import { analyzePhotoLocalAi, getLocalAiModelInfo } from '../validation/localAi.js';
 import { getVlmStatus, runVlmAnalysis } from '../validation/localAiVlm.js';
+import { buildLocalAiAnnotation } from '../validation/localAiMarking.js';
 import { wibParts } from '../validation/attendanceRules.js';
 
 const safeJson = (value, fallback) => { try { return JSON.parse(value); } catch { return fallback; } };
@@ -16,6 +17,7 @@ export function localAiCheckPublic(row) {
     spoofScore: row.spoof_score,
     reasons: safeJson(row.reasons_json, []),
     metrics: safeJson(row.metrics_json, {}),
+    annotation: safeJson(row.annotation_json, null),
     vlm: safeJson(row.vlm_json, null),
     evaluationMode: Boolean(row.evaluation_mode),
     latencyMs: row.latency_ms,
@@ -37,12 +39,20 @@ export async function checkAttendanceLocalAi({ attendanceId, checkedByAdminId = 
   if (row.date !== localAiTodayDate()) return null;
 
   const result = await analyzePhotoLocalAi(row.photo);
+  let annotation = null;
+  if (result.verdict !== 'valid') {
+    try {
+      annotation = await buildLocalAiAnnotation({ photo: row.photo, result });
+    } catch {
+      annotation = null;
+    }
+  }
   const ts = now();
   const latencyMs = Number.isFinite(result?.metrics?.latencyMs) ? result.metrics.latencyMs : null;
   db.prepare(
     `INSERT INTO attendance_local_ai_checks
-     (attendance_id, model_id, verdict, confidence, spoof_score, reasons_json, metrics_json, vlm_json, evaluation_mode, latency_ms, checked_at, checked_by_admin_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+     (attendance_id, model_id, verdict, confidence, spoof_score, reasons_json, metrics_json, vlm_json, annotation_json, evaluation_mode, latency_ms, checked_at, checked_by_admin_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
      ON CONFLICT(attendance_id) DO UPDATE SET
        model_id = excluded.model_id,
        verdict = excluded.verdict,
@@ -51,6 +61,7 @@ export async function checkAttendanceLocalAi({ attendanceId, checkedByAdminId = 
        reasons_json = excluded.reasons_json,
        metrics_json = excluded.metrics_json,
        vlm_json = excluded.vlm_json,
+       annotation_json = excluded.annotation_json,
        evaluation_mode = excluded.evaluation_mode,
        latency_ms = excluded.latency_ms,
        checked_at = excluded.checked_at,
@@ -64,6 +75,7 @@ export async function checkAttendanceLocalAi({ attendanceId, checkedByAdminId = 
     JSON.stringify(result.reasons || []),
     JSON.stringify(result.metrics || {}),
     JSON.stringify(result.vlm ?? null),
+    JSON.stringify(annotation),
     latencyMs,
     ts,
     checkedByAdminId

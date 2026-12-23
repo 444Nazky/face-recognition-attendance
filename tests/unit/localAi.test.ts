@@ -39,4 +39,23 @@ describe('Local AI Fraud Verification classification', () => {
     expect(outOfRange.verdict).toBe('valid');
     expect(outOfRange.spoofScore).toBe(0);
   });
+
+  it('membuat marking kotak dan keterangan untuk kategori mencurigakan/fraud', async () => {
+    const { buildLocalAiAnnotation } = await import('../../server/validation/localAiMarking.js');
+    const width = 16; const height = 16;
+    const data = new Uint8Array(width * height * 4).fill(128);
+    for (let i = 3; i < data.length; i += 4) data[i] = 255;
+    const result = {
+      verdict: 'fraud_suspected', confidence: 97, spoofScore: 97,
+      reasons: [{ code: 'local_ai_spoof_pattern', message: 'Terdeteksi pola foto layar.' }],
+    };
+    const mark = await buildLocalAiAnnotation({ image: { width, height, data }, result });
+    expect(mark.shape).toBe('box');
+    expect(mark.label).toBe('FRAUD SUSPECTED');
+    expect(mark.caption).toContain('pola foto layar');
+    expect(mark.box.width).toBeGreaterThan(0);
+    expect(mark.box.height).toBeGreaterThan(0);
+    expect(mark.imageWidth).toBe(width);
+    expect(await buildLocalAiAnnotation({ image: { width, height, data }, result: { verdict: 'valid' } })).toBeNull();
+  });
 });

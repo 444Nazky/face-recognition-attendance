@@ -245,6 +245,7 @@ db.exec(`
     reasons_json TEXT NOT NULL DEFAULT '[]',
     metrics_json TEXT NOT NULL DEFAULT '{}',
     vlm_json TEXT NOT NULL DEFAULT 'null',
+    annotation_json TEXT NOT NULL DEFAULT '{}',
     evaluation_mode INTEGER NOT NULL DEFAULT 1,
     latency_ms REAL,
     checked_at TEXT NOT NULL,
@@ -265,6 +266,8 @@ function addColumnIfMissing(table, name, ddl) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all();
   if (!cols.some((c) => c.name === name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`);
 }
+
+addColumnIfMissing('attendance_local_ai_checks', 'annotation_json', "TEXT NOT NULL DEFAULT '{}'");
 
 // Existing users table extension: preserve legacy users/face_descriptors.
 for (const [name, ddl] of [

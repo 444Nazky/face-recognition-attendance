@@ -73,8 +73,11 @@
 .photo-lightbox-media {
   position: relative;
   flex: none;
+  align-self: center;
   display: flex;
   justify-content: center;
+  width: fit-content;
+  max-width: 100%;
   overflow: hidden;
   border: 3px solid transparent;
   border-radius: 12px;
@@ -87,13 +90,45 @@
 
 .photo-lightbox-media img {
   display: block;
-  width: 100%;
-  max-width: 680px;
-  height: auto;
+  width: auto;
+  max-width: 100%;
   max-height: calc(92vh - 170px);
   margin: 0 auto;
   object-fit: contain;
   border-radius: 9px;
+}
+
+.photo-ai-caption {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(3, 8, 18, 0.82);
+  color: #fff;
+  line-height: 1.35;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.photo-ai-caption strong {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.photo-ai-caption span {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.photo-ai-stamp {
+  z-index: 3;
 }
 
 .photo-ai-stamp {
@@ -327,6 +362,7 @@
 
 .evidence-ai-mark {
   position: absolute;
+  z-index: 3;
   left: 6px;
   right: 6px;
   bottom: 6px;
@@ -354,6 +390,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ai-annotation-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.85));
 }
 
 .evidence-card-page.has-ai-fraud_suspected {

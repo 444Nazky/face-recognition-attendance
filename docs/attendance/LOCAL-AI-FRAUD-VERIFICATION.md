@@ -56,7 +56,7 @@ Latency server i7-8700 (container offline, 16 foto): **avg 18.5 ms, p50 15 ms, p
 ## Integrasi Dashboard
 
 - Halaman **Bukti Absensi** (`src/admin/pages/EvidencePage.jsx`) menampilkan badge/filter/keterangan Local AI **terpisah** dari badge fraud check existing (label existing tetap Valid/Curiga/Fraud).
-- **Penanda pada gambar**: thumbnail dan preview foto diberi bingkai warna + stempel di atas gambar (`AI VALID` hijau, `MANUAL REVIEW` oranye, `FRAUD SUSPECTED` merah) beserta confidence/skor kecurigaan.
+- **Penanda pada gambar**: Local AI juga menyimpan koordinat marking (`annotation_json`) untuk foto kategori Manual Review / Fraud Suspected: kotak/lingkaran di sekitar wajah (YuNet ONNX lokal, fallback kotak area tengah bila wajah tidak terdeteksi) + label dan keterangan alasan di atas gambar pada thumbnail/preview. Thumbnail dan preview juga diberi bingkai warna serta stempel (`AI VALID` hijau, `MANUAL REVIEW` oranye, `FRAUD SUSPECTED` merah) beserta confidence/skor kecurigaan.
 - **Alasan jelas**: kartu foto menampilkan kotak "Alasan masuk Fraud Suspected / Manual Review"; preview menampilkan panel alasan lengkap, skor kecurigaan, model, latency, dan catatan mode evaluasi.
 - Auto-scan dan tombol **Cek Ulang Local AI Hari Ini** hanya memproses foto absensi hari ini (WIB); foto pada rentang tanggal lama tidak ikut dipindai (hanya menampilkan hasil yang sudah tersimpan bila ada).
 - API: `GET /api/admin/attendance/local-ai-checks`, `POST /api/admin/attendance/local-ai-check`, `POST /api/admin/attendance/local-ai-vlm-check` (izin `attendance.read`).

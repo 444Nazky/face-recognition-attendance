@@ -110,6 +110,20 @@ export type FraudCheckEvidence = {
 
 export type LocalAiReason = { code: string; severity?: string; message: string };
 
+export type LocalAiAnnotation = {
+  shape: 'circle' | 'box';
+  box: { x: number; y: number; width: number; height: number };
+  label: string;
+  color?: string;
+  caption: string;
+  verdict?: string;
+  confidence?: number;
+  spoofScore?: number | null;
+  faceDetected?: boolean;
+  imageWidth?: number;
+  imageHeight?: number;
+};
+
 export type LocalAiCheck = {
   attendanceId: number;
   modelId: string;
@@ -118,6 +132,7 @@ export type LocalAiCheck = {
   spoofScore: number | null;
   reasons: LocalAiReason[];
   metrics: Record<string, unknown>;
+  annotation?: LocalAiAnnotation | null;
   vlm: Record<string, unknown> | null;
   evaluationMode: boolean;
   latencyMs: number | null;
