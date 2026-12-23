@@ -32,12 +32,12 @@ class PadPolicyTest {
     @Test fun lowObservationsAreSpoof() {
         assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.2f, 0.25f, 0.3f), 0, w))
         assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.1f, 0.15f, 0.2f, 0.9f), 0, w))
-        assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.39f, 0.39f), 0, w))
+        assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.34f, 0.34f), 0, w))
     }
 
-    @Test fun midObservationsAreInconclusive() {
+    @Test fun midObservationsAreMostlyRealOrInconclusive() {
         assertEquals(PadVerdict.INCONCLUSIVE, PadPolicy.decide(listOf(0.55f, 0.5f, 0.45f), 0, w))
-        assertEquals(PadVerdict.INCONCLUSIVE, PadPolicy.decide(listOf(0.65f, 0.62f, 0.6f), 0, w))
+        assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.65f, 0.62f, 0.6f), 0, w))
     }
 
     @Test fun insufficientObservations() {
@@ -62,16 +62,17 @@ class PadPolicyTest {
     }
 
     @Test fun boundaryValues() {
-        assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.71f, 0.71f), 0, w))
-        assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.39f, 0.39f, 0.39f), 0, w))
+        assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(0.56f, 0.56f), 0, w))
+        assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.34f, 0.34f, 0.34f), 0, w))
+        assertEquals(PadVerdict.INCONCLUSIVE, PadPolicy.decide(listOf(0.39f, 0.39f, 0.39f), 0, w))
         assertEquals(PadVerdict.REAL, PadPolicy.decide(listOf(1.0f, 1.0f), 0, w))
         assertEquals(PadVerdict.SPOOF, PadPolicy.decide(listOf(0.0f, 0.0f), 0, w))
     }
 
     @Test fun constantsMatchContract() {
         assertEquals(2000L, PadPolicy.WINDOW_MS)
-        assertEquals(0.70, PadPolicy.REAL_MEAN_MIN.toDouble(), 0.0)
-        assertEquals(0.40, PadPolicy.SPOOF_MEAN_MAX.toDouble(), 0.0)
+        assertEquals(0.55, PadPolicy.REAL_MEAN_MIN.toDouble(), 0.0)
+        assertEquals(0.35, PadPolicy.SPOOF_MEAN_MAX.toDouble(), 0.0)
         assertEquals(2, PadPolicy.MIN_OBSERVATIONS)
     }
 }

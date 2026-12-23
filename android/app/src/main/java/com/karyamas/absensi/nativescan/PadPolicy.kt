@@ -4,8 +4,10 @@ enum class PadVerdict { COLLECT, REAL, SPOOF, INCONCLUSIVE, ERROR }
 
 object PadPolicy {
     const val WINDOW_MS = 2000L
-    const val REAL_MEAN_MIN = 0.70
-    const val SPOOF_MEAN_MAX = 0.40
+    // Ambang keputusan akhir: wajah asli cukup rata-rata >=0.55 (dengan
+    // pembuangan outlier bawah + median), fake <=0.35 memakai rata-rata penuh.
+    const val REAL_MEAN_MIN = 0.55
+    const val SPOOF_MEAN_MAX = 0.35
     const val MIN_OBSERVATIONS = 2
 
     /**
@@ -24,14 +26,24 @@ object PadPolicy {
         }
 
         val sorted = valid.sorted()
-        val mean = sorted.sumOf { it.toDouble() } / sorted.size
-        val realMean = if (sorted.size >= 3) {
-            sorted.drop(1).sumOf { it.toDouble() } / (sorted.size - 1)
+        val count = sorted.size
+        val mean = sorted.sumOf { it.toDouble() } / count
+
+        // Skor real tahan outlier: buang observasi terendah saat >=3 observasi,
+        // lalu ambil yang lebih tinggi antara rata-rata terpangkas dan median.
+        val realScore = if (count < 3) {
+            if (sorted.first() >= 0.5) mean else 0.0
         } else {
-            mean
+            val trimmed = sorted.drop(1).sumOf { it.toDouble() } / (count - 1)
+            val median = if (count % 2 == 1) {
+                sorted[count / 2].toDouble()
+            } else {
+                (sorted[count / 2 - 1] + sorted[count / 2]).toDouble() / 2.0
+            }
+            maxOf(trimmed, median)
         }
 
-        if (realMean >= REAL_MEAN_MIN) return PadVerdict.REAL
+        if (realScore >= REAL_MEAN_MIN) return PadVerdict.REAL
         if (mean <= SPOOF_MEAN_MAX) return PadVerdict.SPOOF
         return PadVerdict.INCONCLUSIVE
     }

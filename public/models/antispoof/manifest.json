@@ -23,7 +23,7 @@
     "crop": "square around face box, centered, scale factors [1.3, 1.7, 1.9], edge-replicated outside frame",
     "resize": "aspect-preserving onto black 128x128 canvas",
     "tensor": "RGB planes / 255, CHW",
-    "aggregation": "geometric mean of real probabilities across scales; real >= 0.70 (lowest observation dropped when >=3 observations), fake <= 0.4 using full mean, else inconclusive"
+    "aggregation": "geometric mean of real probabilities across scales; temporal verdict: real score (drop lowest outlier + median, >= 0.55), fake mean <= 0.35 using full mean, else inconclusive"
   },
   "license": {
     "declared": "none",

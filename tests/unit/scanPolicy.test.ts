@@ -108,18 +108,26 @@ describe('PAD observation window', () => {
 
   it('does not force ambiguous scores into real or spoof', () => {
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.55, 0.5, 0.45] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.65, 0.62, 0.6] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.95, 0.2] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.8, 0.75, 0.7] })).toMatchObject({ action: 'decide', verdict: 'real' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.25, 0.3] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
-    // mean 0.5 di antara ambang spoof (<=0.4) dan real (>=0.70)
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.6, 0.5, 0.4] })).toMatchObject({ action: 'inconclusive' });
+  });
+
+  it('accepts genuinely real moderate observations without letting replay pass', () => {
+    // Wajah asli dengan skor sedang tetap dianggap real, bukan inconclusive.
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.65, 0.62, 0.6] })).toMatchObject({ action: 'decide', verdict: 'real' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.6, 0.5, 0.4] })).toMatchObject({ action: 'decide', verdict: 'real' });
+    // Replay layar dengan mayoritas skala fake tetap ditolak.
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.1, 0.15, 0.2, 0.9] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.34, 0.34, 0.34] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
   });
 
   it('tolerates one low outlier for real with >=3 observations, spoof still uses full mean', () => {
     // Satu kedipan/gerakan sesaat tidak menggagalkan wajah asli.
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.95, 0.2, 0.9] })).toMatchObject({ action: 'decide', verdict: 'real' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.95, 0.9, 0.2, 0.88] })).toMatchObject({ action: 'decide', verdict: 'real' });
+    // Kendali kualitas: satu skala/frame aneh tidak otomatis menggagalkan wajah asli.
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.6, 0.58, 0.55, 0.1] })).toMatchObject({ action: 'decide', verdict: 'real' });
     // Satu frame tinggi tidak menyelamatkan replay yang mayoritas fake.
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.1, 0.15, 0.2, 0.9] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
   });
