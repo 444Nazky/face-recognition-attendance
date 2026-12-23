@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.karyamas.absensi"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 73
-        versionName "0.1.72"
+        versionCode 49
+        versionName "0.1.48"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -47,7 +47,6 @@ dependencies {
     implementation "androidx.camera:camera-core:1.5.3"
     implementation "androidx.camera:camera-camera2:1.5.3"
     implementation "androidx.camera:camera-lifecycle:1.5.3"
-    implementation "androidx.camera:camera-view:1.5.3"
     implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
     implementation "net.zetetic:sqlcipher-android:4.22.0"
     implementation "androidx.work:work-runtime:2.11.2"

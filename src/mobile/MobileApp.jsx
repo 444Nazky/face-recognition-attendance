@@ -1,21 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceScanOverlay from './FaceScanOverlay.jsx';
-import { validateSyncedUsers } from '../lib/embeddingContract.js';
 import { api } from '../lib/api.js';
 import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
   getAttendance,
-  getDailyState,
   getEndpoint,
   getServerName,
   getSyncData,
-  getScanCooldownSec,
-  getScanLooping,
-  setScanCooldownSec,
-  setScanLooping,
   normalizeEndpoint,
   saveAttendance,
   setEndpoint as persistEndpoint,
@@ -27,60 +20,9 @@ import { saveLocations } from '../lib/office.js';
 import { setGeofenceEnabled, verifyGeofence } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
-import {
-  MATCH_SCORE_THRESHOLD,
-  averageDescriptors,
-  detectFace,
-  identifyBestMatch,
-  loadFaceModels,
-} from '../lib/face.js';
-import { notificationFor } from '../lib/scanPolicy.js';
-import {
-  NativeFaceScan,
-  buildAttendanceRecord,
-  isVerifiedMatch,
-  notificationForNativeResult,
-  selectNativeImages,
-  shouldUseNativeFaceScan,
-  validateAttendanceRequest,
-} from '../lib/ts/nativeFaceScan.ts';
-import { createAntiSpoofPad } from '../lib/antiSpoof.js';
+import { loadFaceModels } from '../lib/face.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function loadImageFromDataUrl(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Gagal memuat gambar'));
-    img.src = src;
-  });
-}
-
-// Verifikasi identitas sekali dari frame native (maks 2 gambar upright).
-async function recognizeNativeImages(images, users) {
-  await loadFaceModels();
-  const descriptors = [];
-  for (const dataUrl of selectNativeImages({ status: 'real', images })) {
-    try {
-      const img = await loadImageFromDataUrl(dataUrl);
-      const det = await detectFace(img, {
-        inputSize: 256,
-        withLandmarks: true,
-        withDescriptor: true,
-      });
-      if (det?.descriptor && det.descriptor.length === 128) {
-        descriptors.push(Array.from(det.descriptor));
-      }
-    } catch (err) {
-      console.warn('native face detect error', err);
-    }
-  }
-  const descriptor = averageDescriptors(descriptors);
-  if (!descriptor) return null;
-  const match = identifyBestMatch(descriptor, users || []);
-  return isVerifiedMatch(match, MATCH_SCORE_THRESHOLD) ? match : null;
-}
 
 function pad2(value) {
   return String(value).padStart(2, '0');
@@ -233,7 +175,7 @@ function SyncCard({ kind, title, card }) {
 }
 
 /* ---------------- Pengaturan / Server ---------------- */
-function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, onSync, onUpdate, scanCooldownSec, onScanCooldownChange, scanLooping, onScanLoopingChange }) {
+function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, onSync, onUpdate }) {
   const [name, setName] = useState(serverName);
   const [url, setUrl] = useState(endpoint);
   const [editing, setEditing] = useState(false);
@@ -341,57 +283,6 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
         </div>
 
         {draftNote && <p className="draft-note">{draftNote}</p>}
-      </div>
-
-      <div className="card server-card" style={{ marginTop: 12 }}>
-        <div className="server-card-head">
-          <div>
-            <h2 className="h2">Mode Looping</h2>
-            <p className="sub">Kamera tetap terbuka untuk orang berikutnya setelah satu hasil scan.</p>
-          </div>
-        </div>
-        <div className="m-switch-row">
-          <div>
-            <strong>Mode Looping</strong>
-            <span>{scanLooping ? 'Aktif' : 'Nonaktif'}</span>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={scanLooping}
-            aria-label="Mode looping"
-            className={`m-switch${scanLooping ? ' on' : ''}`}
-            onClick={() => onScanLoopingChange(!scanLooping)}
-          >
-            <i />
-          </button>
-        </div>
-      </div>
-
-      <div className="card server-card" style={{ marginTop: 12 }}>
-        <div className="server-card-head">
-          <div>
-            <h2 className="h2">Jeda Antar Scan</h2>
-            <p className="sub">Waktu tunggu setelah satu hasil scan sebelum pemindaian berikutnya.</p>
-          </div>
-        </div>
-        <div style={{ padding: '0 16px 18px' }}>
-          <input
-            type="range"
-            min="1"
-            max="10"
-            step="1"
-            value={scanCooldownSec}
-            onChange={(e) => onScanCooldownChange(Number(e.target.value))}
-            style={{ width: '100%' }}
-            aria-label="Jeda antar scan dalam detik"
-          />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="sub">1 detik</span>
-            <strong>{scanCooldownSec} detik</strong>
-            <span className="sub">10 detik</span>
-          </div>
-        </div>
       </div>
 
       {banner && (
@@ -576,62 +467,18 @@ export default function MobileApp() {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanMode, setScanMode] = useState('in');
   const [scanGuardReady, setScanGuardReady] = useState(true);
-  const [scanCooldownSec, setScanCooldownSecState] = useState(getScanCooldownSec);
-  const [scanLooping, setScanLoopingState] = useState(getScanLooping);
   const [geofence, setGeofence] = useState(null);
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
   const toastTimer = useRef(null);
-  const padProviderRef = useRef(null);
-  if (!padProviderRef.current) padProviderRef.current = createAntiSpoofPad();
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
 
-  // Muat model pengenalan wajah lebih awal dan lakukan satu pemanasan inferensi
-  // agar verifikasi frame native tidak menanggung kompilasi TFJS saat scan.
-  // Worker PAD web hanya diperlukan di web/dev, bukan di alur native Android.
+  // Muat model pengenalan wajah di awal agar scan pertama cepat.
   useEffect(() => {
-    let cancelled = false;
-    const native = shouldUseNativeFaceScan(Capacitor);
-    const stored = getAttendance();
-    const samplePhoto = stored
-      .map((r) => r?.photo)
-      .find((p) => typeof p === 'string' && p.startsWith('data:image/'));
-    loadFaceModels()
-      .then(() => {
-        if (cancelled) return;
-        const runWarmup = async () => {
-          try {
-            if (samplePhoto) {
-              const img = await loadImageFromDataUrl(samplePhoto);
-              await detectFace(img, { inputSize: 160, withLandmarks: true, withDescriptor: true });
-              return;
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = 160;
-            canvas.height = 160;
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              ctx.fillStyle = '#808080';
-              ctx.fillRect(0, 0, 160, 160);
-            }
-            await detectFace(canvas, { inputSize: 160, withLandmarks: true, withDescriptor: true });
-          } catch {
-            // Pemanasan bersifat best-effort.
-          }
-        };
-        setTimeout(() => {
-          if (cancelled) return;
-          runWarmup();
-        }, 600);
-      })
-      .catch(() => {});
-    if (!native) {
-      padProviderRef.current?.load?.().catch(() => {});
-    }
-    return () => { cancelled = true; };
+    loadFaceModels().catch(() => {});
   }, []);
 
   function toggleTheme() {
@@ -763,9 +610,7 @@ export default function MobileApp() {
     const downloadTask = (async () => {
       try {
         const res = await api.sync(endpoint);
-        const validated = validateSyncedUsers(res.users || [], res.embedding);
-        if (!validated.ok) throw new Error(validated.error);
-        const users = validated.users;
+        const users = res.users || [];
         const faces = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
         const sameData = JSON.stringify(users) === JSON.stringify(localUsers);
         if (Array.isArray(res.locations)) saveLocations(res.locations);
@@ -774,7 +619,7 @@ export default function MobileApp() {
         await minCheck;
 
         if (sameData) {
-          const data = setSyncData(res.serverTime, users, res.embedding);
+          const data = setSyncData(res.serverTime, users);
           setSyncDataState(data);
           run.download.items = [{ key: 'check', label: 'Memeriksa pembaruan server...', total: 1, done: 1 }];
           publish();
@@ -802,7 +647,7 @@ export default function MobileApp() {
           await sleep(900 / steps);
         }
 
-        const data = setSyncData(res.serverTime, users, res.embedding);
+        const data = setSyncData(res.serverTime, users);
         setSyncDataState(data);
 
         run.download.state = 'done';
@@ -853,151 +698,18 @@ export default function MobileApp() {
     setPage(key);
   }
 
-  async function runNativeScan(type, geofenceResult) {
-    let listenerHandle = null;
-    let closed = false;
-    const users = syncData.users || [];
-
-    // Setiap hasil capture native diproses di sini lalu dikirim balik ke
-    // Activity untuk ditampilkan sebagai popup di layar scan yang sama.
-    const handleNativeAttempt = async (result) => {
-      if (closed) return;
-      let decision;
-      if (result?.status === 'real') {
-        const images = selectNativeImages(result);
-        if (!images.length) {
-          const unknown = notificationFor('unknown');
-          decision = {
-            status: 'error',
-            kind: 'unknown',
-            title: unknown.title,
-            subtitle: unknown.subtitle,
-          };
-        } else {
-          let match = null;
-          try {
-            match = await recognizeNativeImages(images, users);
-          } catch (err) {
-            console.warn('native face verify error', err);
-            match = null;
-          }
-          if (!match) {
-            const unknown = notificationFor('unknown');
-            decision = {
-              status: 'error',
-              kind: 'unknown',
-              title: unknown.title,
-              subtitle: unknown.subtitle,
-            };
-          } else {
-            const now = new Date();
-            const date = todayStr(now);
-            const state = getDailyState(match.username, getAttendance(), date);
-            const scheduleError = validateAttendanceRequest(type, state);
-            if (scheduleError) {
-              decision = {
-                status: 'error',
-                kind: 'schedule',
-                title: scheduleError.title,
-                subtitle: scheduleError.subtitle,
-              };
-            } else {
-              const mode = state.nextType;
-              const record = buildAttendanceRecord({
-                now,
-                match,
-                mode,
-                date,
-                photo: images[0],
-                geofence: geofenceResult,
-              });
-              try {
-                await handleRecorded(record);
-              } catch {
-                // data lokal tetap disimpan oleh handleRecorded
-              }
-              decision = {
-                status: 'success',
-                title: 'Berhasil',
-                subtitle: '',
-                user: {
-                  name: match.name || '',
-                  nip: match.nip || '',
-                  department: match.department || '',
-                },
-              };
-            }
-          }
-        }
-      } else {
-        const notice = notificationForNativeResult(result);
-        if (!notice) return;
-        decision = {
-          status: 'error',
-          kind: notice.kind,
-          title: notice.title,
-          subtitle: notice.subtitle,
-        };
-      }
-      try {
-        await NativeFaceScan.submitDecision(decision);
-      } catch (err) {
-        console.warn('submit native decision error', err);
-      }
-    };
-
-    try {
-      listenerHandle = await NativeFaceScan.addListener('scanResult', (result) => {
-        void handleNativeAttempt(result);
-      });
-    } catch (err) {
-      console.warn('listener NativeFaceScan tidak tersedia:', err?.message || err);
-    }
-
-    let result;
-    try {
-      result = await NativeFaceScan.scan({
-        looping: scanLooping,
-        cooldownSec: scanCooldownSec,
-      });
-    } catch (err) {
-      // Plugin native tidak tersedia: jatuh kembali ke pemindai web.
-      console.warn('NativeFaceScan tidak tersedia, fallback ke web:', err?.message || err);
-      closed = true;
-      try { await listenerHandle?.remove?.(); } catch { /* ignore */ }
-      setScanOpen(true);
-      return;
-    }
-
-    closed = true;
-    try { await listenerHandle?.remove?.(); } catch { /* ignore */ }
-
-    if (!result || result.status === 'cancelled' || result.status === 'closed') return;
-    const notice = notificationForNativeResult(result);
-    if (notice) {
-      notify(
-        `${notice.title}${notice.subtitle ? ` ${notice.subtitle}` : ''}`,
-        notice.kind === 'spoof' ? 'warning' : 'error',
-      );
-    }
-  }
-
   // Scan hanya dibuka bila perangkat berada di dalam radius titik kantor aktif.
   async function handleOpenScan(type) {
-    const mode = type === 'out' ? 'out' : 'in';
-    setScanMode(mode);
+    // Kamera langsung dibuka; pemeriksaan waktu & lokasi berjalan bersamaan.
+    setScanMode(type === 'out' ? 'out' : 'in');
     setGeofence(null);
     setScanGuardReady(false);
-    const useNative = shouldUseNativeFaceScan(Capacitor);
-    if (!useNative) setScanOpen(true);
+    setScanOpen(true);
     try {
       await assertAutomaticTime();
       const result = await verifyGeofence();
       setGeofence(result);
       setScanGuardReady(true);
-      if (useNative) {
-        await runNativeScan(mode, result);
-      }
     } catch (err) {
       setScanGuardReady(true);
       setScanOpen(false);
@@ -1029,9 +741,11 @@ export default function MobileApp() {
   // Tidak ada pengiriman otomatis: absensi hanya disimpan lokal dan baru
   // diunggah saat tombol Sinkronisasi di halaman Setting ditekan.
   async function handleRecorded(record) {
-    const next = [...getAttendance(), record];
-    saveAttendance(next);
-    setRecords(next);
+    setRecords((prev) => {
+      const next = [...prev, record];
+      saveAttendance(next);
+      return next;
+    });
     return { synced: false };
   }
 
@@ -1045,9 +759,6 @@ export default function MobileApp() {
         requestedType={scanMode}
         geofence={geofence}
         guardReady={scanGuardReady}
-        cooldownSec={scanCooldownSec}
-        looping={scanLooping}
-        padProvider={padProviderRef.current}
       />
     );
   }
@@ -1080,10 +791,6 @@ export default function MobileApp() {
             syncing={syncing}
             onSync={handleSync}
             onUpdate={handleUpdate}
-            scanCooldownSec={scanCooldownSec}
-            onScanCooldownChange={(value) => setScanCooldownSecState(setScanCooldownSec(value))}
-            scanLooping={scanLooping}
-            onScanLoopingChange={(value) => setScanLoopingState(setScanLooping(value))}
           />
         )}
 

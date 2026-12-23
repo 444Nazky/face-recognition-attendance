@@ -1,13 +1,11 @@
 import { loadFaceModels, detectFace, checkFrameQuality, checkHeadPose } from '../face.js';
 import { clampQualityScore, type EnrollmentPose, validateDescriptor } from './enrollmentState';
-import { EMBEDDING_CONTRACT } from '../embeddingContract.js';
 
 export type DetectionBox = { x: number; y: number; width: number; height: number };
 
 export type EnrollmentFrameAnalysis = {
   descriptor: number[];
   box: DetectionBox;
-  points: { x: number; y: number }[];
   yaw: number;
   poseOk: boolean;
   poseGuide: string;
@@ -35,8 +33,8 @@ export interface EnrollmentPipelineFactoryOptions {
  * can be replaced without rewriting enrollment UI/workflow.
  */
 export function createBrowserFaceApiPipeline(options: EnrollmentPipelineFactoryOptions = {}): EnrollmentPipelineAdapter {
-  const modelId = options.modelId || EMBEDDING_CONTRACT.modelId;
-  const dimension = options.dimension || EMBEDDING_CONTRACT.dimension;
+  const modelId = options.modelId || 'experimental-browser-faceapi-128';
+  const dimension = options.dimension || 128;
   return {
     modelId,
     dimension,
@@ -49,7 +47,6 @@ export function createBrowserFaceApiPipeline(options: EnrollmentPipelineFactoryO
       if (!det || !det.descriptor || !det.detection?.box) return null;
       const rawBox = det.detection.box;
       const box: DetectionBox = { x: rawBox.x, y: rawBox.y, width: rawBox.width, height: rawBox.height };
-      const points = (det.landmarks?.positions || []).map((p: { x: number; y: number }) => ({ x: p.x, y: p.y }));
       const descriptor = Array.from(det.descriptor as ArrayLike<number>, (n) => Number(n));
       const descriptorError = validateDescriptor(descriptor, dimension);
       if (descriptorError) return null;
@@ -58,7 +55,6 @@ export function createBrowserFaceApiPipeline(options: EnrollmentPipelineFactoryO
       return {
         descriptor,
         box,
-        points,
         yaw: poseCheck.yaw,
         poseOk: poseCheck.ok,
         poseGuide: poseCheck.guide || '',

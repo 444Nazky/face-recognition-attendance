@@ -27,8 +27,6 @@ export type Employee = {
 export type EnrollmentConfig = {
   enabled: boolean;
   model: { id: string; role?: string; displayName?: string; dimension?: number; licenseStatus?: string; productionEnabled?: boolean; missing?: boolean };
-  embeddingContract?: { modelId: string; dimension: number; preprocessing: string; alignment: string };
-  contractCompatible?: boolean;
   poses: ['front', 'left', 'right'];
   rawPhotosStored: boolean;
   notice: string;

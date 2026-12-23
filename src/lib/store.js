@@ -1,13 +1,10 @@
 import { Capacitor } from '@capacitor/core';
-import { normalizeCooldownSec } from './scanPolicy.js';
 
 const KEYS = {
   endpoint: 'absensi.endpoint',
   serverName: 'absensi.serverName',
   sync: 'absensi.sync',
   attendance: 'absensi.attendance',
-  scanCooldown: 'absensi.scanCooldownSec',
-  scanLooping: 'absensi.scanLooping',
 };
 
 const DEFAULT_SERVER_NAME = 'Intranet Kantor (LAN)';
@@ -70,47 +67,19 @@ export function setServerName(name) {
 }
 
 export function getSyncData() {
-  return read(KEYS.sync, {
-    syncedAt: null,
-    serverTime: null,
-    clockOffsetMs: 0,
-    embedding: null,
-    users: [],
-  });
+  return read(KEYS.sync, { syncedAt: null, serverTime: null, clockOffsetMs: 0, users: [] });
 }
 
-export function setSyncData(serverTime, users, embedding = null) {
+export function setSyncData(serverTime, users) {
   const offset = serverTime ? new Date(serverTime).getTime() - Date.now() : 0;
   const data = {
     syncedAt: new Date().toISOString(),
     serverTime,
     clockOffsetMs: Number.isFinite(offset) ? offset : 0,
-    embedding: embedding || null,
     users: Array.isArray(users) ? users : [],
   };
   write(KEYS.sync, data);
   return data;
-}
-
-export function getScanCooldownSec() {
-  return normalizeCooldownSec(read(KEYS.scanCooldown, 3));
-}
-
-export function setScanCooldownSec(value) {
-  const n = normalizeCooldownSec(value);
-  write(KEYS.scanCooldown, n);
-  return n;
-}
-
-export function getScanLooping() {
-  const stored = read(KEYS.scanLooping, true);
-  return stored !== false;
-}
-
-export function setScanLooping(value) {
-  const enabled = Boolean(value);
-  write(KEYS.scanLooping, enabled);
-  return enabled;
 }
 
 export function getAttendance() {

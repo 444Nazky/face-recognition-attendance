@@ -1,14 +1,12 @@
 import * as faceapi from '@vladmandic/face-api';
 
-// Skor = cosine similarity * 100. Ambang 95 masih menyisakan margin dari
-// kemiripan antar-template pengguna berbeda (maks ~94 pada data terdaftar)
-// tetapi tidak terlalu ketat untuk variasi pose/pencahayaan wajah asli.
-export const MATCH_SCORE_THRESHOLD = 95;
+export const MATCH_SCORE_THRESHOLD = 98;
 export const GOOD_FRAMES_REQUIRED = 3;
-export const ENROLL_MATCH_THRESHOLD = 95;
+// Ambang kecocokan uji live pendaftaran wajah dibuat lebih ketat.
+export const ENROLL_MATCH_THRESHOLD = 98;
 // Pendaftaran wajah memakai perekaman beruntun (burst capture) frontal,
-// minimal 150 sampel gambar seperti panel Image Samples Teachable Machine.
-export const ENROLL_TARGET_SAMPLES = 150;
+// minimal 100 sampel gambar seperti panel Image Samples Teachable Machine.
+export const ENROLL_TARGET_SAMPLES = 100;
 export const ENROLL_CLUSTER_COUNT = 3;
 const SHARPNESS_MIN = 10;
 const BRIGHTNESS_MIN = 15;
@@ -41,15 +39,10 @@ export async function detectFace(videoOrCanvas, opts = {}) {
         scoreThreshold: opts.scoreThreshold || 0.5,
       })
     : detectorOptions();
-  const baseTask = faceapi.detectSingleFace(videoOrCanvas, options);
-  // During PAD observation only the face box is needed for the anti-spoof
-  // crop; skipping landmarks/recognition keeps the scan light and fast.
-  if (opts.withLandmarks === false) return baseTask;
-  const landmarksTask = baseTask.withFaceLandmarks();
-  // During PAD observation landmarks are needed for pose, but the recognition
-  // network runs after PAD decides real.
-  if (opts.withDescriptor === false) return landmarksTask;
-  return landmarksTask.withFaceDescriptor();
+  return faceapi
+    .detectSingleFace(videoOrCanvas, options)
+    .withFaceLandmarks()
+    .withFaceDescriptor();
 }
 
 export function euclideanDistance(a, b) {
@@ -192,7 +185,7 @@ export function averageDescriptors(list) {
   return out;
 }
 
-// Latih embedding dari minimal 150 sampel: buang 10% outlier terjauh dari rata-rata,
+// Latih embedding dari minimal 100 sampel: buang 10% outlier terjauh dari rata-rata,
 // lalu kelompokkan menjadi beberapa centroid (k-means deterministik) agar deskriptor
 // tersimpan ringkas namun tetap mewakili variasi pose/pencahayaan.
 export function trainFaceDescriptors(samples, k = ENROLL_CLUSTER_COUNT) {

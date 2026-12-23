@@ -216,7 +216,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
                     recordingRef.current = false;
                     setRecording(false);
                     goPhase('collected');
-                    setStatus('150 sampel berhasil dikumpulkan. Simpan wajah atau uji live terlebih dahulu.');
+                    setStatus('100 sampel berhasil dikumpulkan. Simpan wajah atau uji live terlebih dahulu.');
                   }
                 }
               }
@@ -548,7 +548,7 @@ export default function FaceEnrollCapture({ onReady, onClose, profile = {} }) {
           {complete && (
             <p className="enroll-done-label">
               <Icon name="check" size={13} />
-              150 sampel berhasil dikumpulkan
+              100 sampel berhasil dikumpulkan
             </p>
           )}
           <div className="enroll-actions">
