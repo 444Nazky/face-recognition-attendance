@@ -50,6 +50,8 @@ export async function validateAttendanceSubmission({
   now = new Date(),
   maxEventAgeMs = 72 * 3600 * 1000,
   enforceAntiSpoof = false,
+  enforceLocation = false,
+  enforceClock = false,
   validateEvidence = validateEvidenceFrames,
 }) {
   const validations = {};
@@ -86,7 +88,12 @@ export async function validateAttendanceSubmission({
     validations.videoReplay = padRes.checks.videoReplay || { ok: false, reason: 'Video replay tidak dapat diverifikasi.' };
   }
 
-  const timeRes = resolveServerTime({ clientTimestamp: body.timestamp, now, maxEventAgeMs });
+  const timeRes = resolveServerTime({
+    clientTimestamp: body.timestamp,
+    now,
+    maxEventAgeMs: enforceClock ? maxEventAgeMs : Number.MAX_SAFE_INTEGER,
+    maxFutureSkewMs: enforceClock ? undefined : Number.MAX_SAFE_INTEGER,
+  });
   validations.serverDateTime = timeRes.ok
     ? { ok: true, reason: '', serverTime: timeRes.serverTime.toISOString(), eventTime: timeRes.eventTime.toISOString() }
     : { ok: false, reason: timeRes.reason };
@@ -94,13 +101,30 @@ export async function validateAttendanceSubmission({
   const recordDate = wibParts(eventTime).date;
   const recordTs = eventTime.toISOString();
 
-  const locRes = validateLocation({
-    lat: body.lat,
-    lng: body.lng,
-    accuracy: body.accuracy,
-    locations,
-    geofenceEnabled,
-  });
+  let locRes;
+  if (!enforceLocation) {
+    const latNum = Number(body.lat);
+    const lngNum = Number(body.lng);
+    const accNum = Number(body.accuracy);
+    locRes = {
+      ok: true,
+      reason: '',
+      skipped: true,
+      lat: Number.isFinite(latNum) && body.lat !== null && body.lat !== '' ? latNum : null,
+      lng: Number.isFinite(lngNum) && body.lng !== null && body.lng !== '' ? lngNum : null,
+      accuracy: Number.isFinite(accNum) && accNum > 0 ? Math.round(accNum) : null,
+      locationId: String(body.locationId || ''),
+      locationName: String(body.geofence || ''),
+    };
+  } else {
+    locRes = validateLocation({
+      lat: body.lat,
+      lng: body.lng,
+      accuracy: body.accuracy,
+      locations,
+      geofenceEnabled,
+    });
+  }
   validations.locationValidation = locRes;
 
   const dupRes = validateDuplicateAttendance({
@@ -131,7 +155,7 @@ export async function validateAttendanceSubmission({
       eventUuid,
       locationId: locRes.ok ? locRes.locationId || '' : '',
       locationName: locRes.ok ? locRes.locationName || '' : '',
-      geofence: locRes.ok ? locRes.locationName || String(body.geofence || '') : String(body.geofence || ''),
+      geofence: String(body.geofence || locRes.locationName || ''),
       lat: locRes.ok ? locRes.lat : null,
       lng: locRes.ok ? locRes.lng : null,
       accuracy: locRes.ok ? locRes.accuracy : null,

@@ -17,10 +17,14 @@ import {
   todayStr,
 } from '../lib/store.js';
 import { saveLocations } from '../lib/office.js';
-import { setGeofenceEnabled, verifyGeofence } from '../lib/geo.js';
+import { setGeofenceEnabled } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
 import { warmupFaceModels } from '../lib/face.js';
+
+// Development: GPS/geofencing, fake GPS, dan validasi waktu otomatis
+// diaktifkan lagi setelah tahap dasar scan & sinkronisasi stabil.
+const ENABLE_DEVICE_GUARDS = false;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -721,16 +725,17 @@ export default function MobileApp() {
     setPage(key);
   }
 
-  // Scan hanya dibuka bila perangkat berada di dalam radius titik kantor aktif.
+  // Buka kamera scan; guard perangkat (GPS/waktu/fake GPS) ditunda dulu
+  // selama tahap development agar scan cepat.
   async function handleOpenScan(type) {
-    // Kamera langsung dibuka; pemeriksaan waktu & lokasi berjalan bersamaan.
     setScanMode(type === 'out' ? 'out' : 'in');
     setGeofence(null);
-    setScanGuardReady(false);
+    setScanGuardReady(true);
     setScanOpen(true);
+    if (!ENABLE_DEVICE_GUARDS) return;
+    setScanGuardReady(false);
     try {
-      const [_, geofenceResult] = await Promise.all([assertAutomaticTime(), verifyGeofence()]);
-      setGeofence(geofenceResult);
+      await Promise.all([assertAutomaticTime()]);
       setScanGuardReady(true);
     } catch (err) {
       setScanGuardReady(true);
@@ -741,7 +746,7 @@ export default function MobileApp() {
 
   // Jika waktu otomatis dimatikan saat kamera terbuka, scan langsung ditutup.
   useEffect(() => {
-    if (!scanOpen) return undefined;
+    if (!scanOpen || !ENABLE_DEVICE_GUARDS) return undefined;
     let alive = true;
     const check = async () => {
       try {

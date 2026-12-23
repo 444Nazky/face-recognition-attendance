@@ -13,7 +13,12 @@ export function wibParts(date = new Date()) {
   };
 }
 
-export function resolveServerTime({ clientTimestamp, now = new Date(), maxEventAgeMs = 72 * 3600 * 1000 }) {
+export function resolveServerTime({
+  clientTimestamp,
+  now = new Date(),
+  maxEventAgeMs = 72 * 3600 * 1000,
+  maxFutureSkewMs = MAX_CLIENT_FUTURE_SKEW_MS,
+}) {
   const server = now instanceof Date ? now : new Date(now);
   if (Number.isNaN(server.getTime())) throw new Error('Waktu server tidak valid.');
   let clientEventAt = null;
@@ -23,7 +28,7 @@ export function resolveServerTime({ clientTimestamp, now = new Date(), maxEventA
     if (Number.isNaN(parsed.getTime())) {
       return { ok: false, reason: 'Format timestamp absensi tidak valid.' };
     }
-    if (parsed.getTime() - server.getTime() > MAX_CLIENT_FUTURE_SKEW_MS) {
+    if (parsed.getTime() - server.getTime() > maxFutureSkewMs) {
       return { ok: false, reason: 'Waktu perangkat melebihi waktu server.' };
     }
     if (server.getTime() - parsed.getTime() > maxEventAgeMs) {

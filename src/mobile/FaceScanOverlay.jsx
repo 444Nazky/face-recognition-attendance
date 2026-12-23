@@ -82,8 +82,8 @@ export default function FaceScanOverlay({
   // Progres ring dihitung dari waktu loading (pixel by pixel) sejak overlay
   // dibuka, sehingga ring sudah mulai bergerak sebelum absen selesai.
   const [ringProgress, setRingProgress] = useState(0);
-  const ringTargetRef = useRef(0);
-  const ringStartRef = useRef(Date.now());
+  const ringStartRef = useRef(0);
+  const ringActiveRef = useRef(false);
   const ringDoneRef = useRef(false);
 
   const stageRef = useRef(null);
@@ -116,6 +116,7 @@ export default function FaceScanOverlay({
   useEffect(() => {
     const id = setInterval(() => {
       setRingProgress((prev) => {
+        if (!ringActiveRef.current) return prev === 0 ? prev : 0;
         const elapsed = Date.now() - ringStartRef.current;
         const target = ringDoneRef.current
           ? 100
@@ -205,8 +206,8 @@ export default function FaceScanOverlay({
       settledRef.current = false;
       evidenceRef.current = [];
       lastEvidenceAtRef.current = 0;
-      ringTargetRef.current = 0;
-      ringStartRef.current = Date.now();
+      ringActiveRef.current = false;
+      ringStartRef.current = 0;
       setRingProgress(0);
       clearFaceDeadline();
       setProgress(0);
@@ -354,6 +355,11 @@ export default function FaceScanOverlay({
         if (scan.ok) {
           const det = scan.det;
           const nowMs = Date.now();
+          // Loading 360 baru mulai setelah wajah terdeteksi valid.
+          if (!ringActiveRef.current) {
+            ringActiveRef.current = true;
+            ringStartRef.current = nowMs;
+          }
           lastFaceAtRef.current = nowMs;
           if (!faceSeenAtRef.current) faceSeenAtRef.current = nowMs;
           scheduleUnknownDeadline();
@@ -450,6 +456,9 @@ export default function FaceScanOverlay({
           scanStartRef.current = 0;
           evidenceRef.current = [];
           lastEvidenceAtRef.current = 0;
+          ringActiveRef.current = false;
+          ringStartRef.current = 0;
+          setRingProgress(0);
           setHintText(scan.reason || '');
           setProgress(0);
           setPhase('ready');
@@ -507,7 +516,6 @@ export default function FaceScanOverlay({
   const failed = phase === 'error';
   const ringDone = phase === 'success' || failed;
   ringDoneRef.current = ringDone;
-  ringTargetRef.current = ringDone ? 100 : progress;
   const ringColor = phase === 'success'
     ? '#10B981'
     : failed
