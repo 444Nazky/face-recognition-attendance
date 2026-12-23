@@ -5,6 +5,7 @@ import { logAudit } from './audit.js';
 import { loginAdmin, logoutAdmin, requireAdmin, requireCsrf, requirePermission, sessionInfo, publicAdmin } from './auth.js';
 import { getOfflineTtlHours, setSetting, ensureLatestPackage, buildNewPackage, getSetting, touchPackageAfterMutation } from './packageService.js';
 import { checkAttendanceFraud, fraudCheckPublic } from './fraudService.js';
+import { checkAttendanceLocalAi, localAiCheckPublic, getLocalAiStatus, runAttendanceLocalAiVlm } from './localAiService.js';
 
 const router = express.Router();
 const now = () => new Date().toISOString();
@@ -223,6 +224,29 @@ router.put('/employees/:id', requirePermission('employees.write'), (req, res) =>
 // Pendaftaran wajah langsung dari dashboard: simpan descriptor hasil capture
 // kamera tanpa alur consent/sesi/review. Tidak ada consent yang dibuat-buat;
 // kolom consent_record_id dibiarkan NULL bila belum ada consent tercatat.
+router.delete('/employees/:id', requirePermission('employees.write'), (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    if (!row) return res.status(404).json({ error: 'Karyawan tidak ditemukan' });
+    db.exec('BEGIN');
+    try {
+      db.prepare('DELETE FROM attendance_fraud_checks WHERE attendance_id IN (SELECT id FROM attendance WHERE user_id = ? OR username = ?)').run(id, row.username);
+      db.prepare('DELETE FROM attendance_local_ai_checks WHERE attendance_id IN (SELECT id FROM attendance WHERE user_id = ? OR username = ?)').run(id, row.username);
+      db.prepare('DELETE FROM attendance WHERE user_id = ? OR username = ?').run(id, row.username);
+      db.prepare('DELETE FROM enrollment_captures WHERE session_id IN (SELECT id FROM enrollment_sessions WHERE employee_id = ?)').run(id);
+      db.prepare('DELETE FROM enrollment_sessions WHERE employee_id = ?').run(id);
+      db.prepare('DELETE FROM biometric_templates WHERE employee_id = ?').run(id);
+      db.prepare('DELETE FROM consent_records WHERE employee_id = ?').run(id);
+      db.prepare('DELETE FROM users WHERE id = ?').run(id);
+      db.exec('COMMIT');
+    } catch (err) { db.exec('ROLLBACK'); throw err; }
+    logAudit({ actorType: 'admin', actorId: req.admin.id, action: 'employee.delete', targetType: 'employee', targetId: id, details: { name: row.name, employeeId: row.employee_id, username: row.username }, req });
+    touchPackageAfterMutation(`admin:${req.admin.id}`);
+    res.json({ ok: true, id });
+  } catch (err) { sendError(res, err); }
+});
+
 router.post('/employees/:id/face', requirePermission('enrollment.write'), (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -634,6 +658,83 @@ router.post('/attendance/fraud-check', requirePermission('attendance.read'), asy
       req,
     });
     res.json({ checks });
+  } catch (err) { sendError(res, err); }
+});
+
+// --- Local AI Fraud Verification (mode evaluasi, tabel terpisah) ---
+router.get('/attendance/local-ai-checks', requirePermission('attendance.read'), (req, res) => {
+  const max = Math.min(Number(req.query.limit || 1000) || 1000, 2000);
+  const rows = db.prepare(`SELECT * FROM attendance_local_ai_checks ORDER BY checked_at DESC LIMIT ${max}`).all();
+  const status = getLocalAiStatus();
+  res.json({
+    checks: rows.map(localAiCheckPublic),
+    evaluationMode: true,
+    scope: status.scope,
+    today: status.today,
+    model: status.model,
+    vlm: status.vlm,
+  });
+});
+
+router.post('/attendance/local-ai-check', requirePermission('attendance.read'), async (req, res) => {
+  try {
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (!items.length) throw Object.assign(new Error('Daftar foto yang akan diperiksa Local AI wajib diisi'), { status: 422 });
+    if (items.length > 100) throw Object.assign(new Error('Maksimal 100 foto per pemeriksaan Local AI'), { status: 422 });
+    const today = getLocalAiStatus().today;
+    const checks = [];
+    let skipped = 0;
+    for (const item of items) {
+      const id = Number(item?.id);
+      if (!Number.isInteger(id) || id <= 0) continue;
+      const row = db.prepare('SELECT date FROM attendance WHERE id = ?').get(id);
+      if (!row) continue;
+      if (row.date !== today) { skipped += 1; continue; }
+      const result = await checkAttendanceLocalAi({ attendanceId: id, checkedByAdminId: req.admin.id });
+      if (result) checks.push(result);
+    }
+    if (!checks.length && skipped > 0) {
+      throw Object.assign(new Error(`Local AI hanya memeriksa absensi hari ini (${today}).`), { status: 422 });
+    }
+    const counts = checks.reduce((acc, c) => ({ ...acc, [c.verdict]: (acc[c.verdict] || 0) + 1 }), {});
+    logAudit({
+      actorType: 'admin',
+      actorId: req.admin.id,
+      action: 'attendance.local_ai_check',
+      targetType: 'attendance',
+      targetId: String(checks.length),
+      details: { checked: checks.length, skipped, today, scope: 'today_only', evaluationMode: true, ...counts },
+      req,
+    });
+    res.json({ checks, skipped, today, scope: 'today_only', evaluationMode: true });
+  } catch (err) { sendError(res, err); }
+});
+
+router.post('/attendance/local-ai-vlm-check', requirePermission('attendance.read'), async (req, res) => {
+  try {
+    const id = Number(req.body?.id);
+    if (!Number.isInteger(id) || id <= 0) throw Object.assign(new Error('ID absensi tidak valid'), { status: 422 });
+    const status = getLocalAiStatus();
+    if (!status.vlm.available) {
+      throw Object.assign(new Error(`Pemeriksa VLM lokal tidak tersedia: ${status.vlm.reason || 'model belum terpasang'}`), { status: 422 });
+    }
+    const attendance = db.prepare('SELECT date FROM attendance WHERE id = ?').get(id);
+    if (!attendance) throw Object.assign(new Error('Foto bukti absensi tidak ditemukan'), { status: 404 });
+    if (attendance.date !== status.today) {
+      throw Object.assign(new Error(`Local AI hanya memeriksa absensi hari ini (${status.today}).`), { status: 422 });
+    }
+    const check = await runAttendanceLocalAiVlm({ attendanceId: id, checkedByAdminId: req.admin.id });
+    if (!check) throw Object.assign(new Error('Foto bukti absensi tidak ditemukan'), { status: 404 });
+    logAudit({
+      actorType: 'admin',
+      actorId: req.admin.id,
+      action: 'attendance.local_ai_vlm_check',
+      targetType: 'attendance',
+      targetId: String(id),
+      details: { verdict: check.vlm?.verdict || 'unknown', evaluationMode: true },
+      req,
+    });
+    res.json({ check, evaluationMode: true });
   } catch (err) { sendError(res, err); }
 });
 

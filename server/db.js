@@ -236,6 +236,20 @@ db.exec(`
     checked_at TEXT NOT NULL,
     checked_by_admin_id INTEGER
   );
+  CREATE TABLE IF NOT EXISTS attendance_local_ai_checks (
+    attendance_id INTEGER PRIMARY KEY,
+    model_id TEXT NOT NULL DEFAULT '',
+    verdict TEXT NOT NULL CHECK (verdict IN ('valid','fraud_suspected','manual_review')),
+    confidence REAL NOT NULL DEFAULT 0,
+    spoof_score REAL,
+    reasons_json TEXT NOT NULL DEFAULT '[]',
+    metrics_json TEXT NOT NULL DEFAULT '{}',
+    vlm_json TEXT NOT NULL DEFAULT 'null',
+    evaluation_mode INTEGER NOT NULL DEFAULT 1,
+    latency_ms REAL,
+    checked_at TEXT NOT NULL,
+    checked_by_admin_id INTEGER
+  );
   CREATE TABLE IF NOT EXISTS biometric_models (
     id TEXT PRIMARY KEY,
     role TEXT NOT NULL CHECK (role IN ('detection','embedding','pad')),

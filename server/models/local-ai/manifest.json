@@ -1,0 +1,39 @@
+{
+  "modelId": "local-ai-mobilenetv3-small-v1",
+  "file": "mobilenetv3_small_attendance.onnx",
+  "architecture": "MobileNetV3-Small (ImageNet pretrained, fine-tuned binary live vs screen/print spoof, ONNX opset 17, CPU/ONNX Runtime)",
+  "input": {
+    "size": 224,
+    "layout": "NCHW",
+    "color": "RGB",
+    "range": [0, 1],
+    "normalize": { "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225] },
+    "preprocess": "letterbox keep aspect ratio to 224x224 with black padding, bilinear 2x2 (matches training)"
+  },
+  "thresholds": { "validMax": 0.5, "fraudMin": 0.9 },
+  "verdicts": {
+    "valid": "spoof score <= 0.50",
+    "manual_review": "0.50 < spoof score < 0.90",
+    "fraud_suspected": "spoof score >= 0.90"
+  },
+  "training": {
+    "dataset": "internal attendance evidence snapshot (262 live + 13 known replay/print spoof)",
+    "augmentation": "live jitter/flip/rotate/jpeg + synthetic screen recapture (bezel, moire, glare, blur) and printed photo simulation",
+    "epochs": 12,
+    "seed": 20261223,
+    "preprocessMatch": "training uses vectorized bilinear matching server/validation/localAi.js renderLocalAiTensor"
+  },
+  "evaluation": {
+    "protocol": "holdout model trained without 5 hard spoof IDs (334,335,342,357,358) and 47 held-out live photos; evaluated on those 52 unseen photos",
+    "holdout_auroc": 0.9957,
+    "holdout_live_47": { "valid": 44, "manual_review": 3, "fraud_suspected": 0 },
+    "holdout_spoof_5": { "valid": 0, "manual_review": 3, "fraud_suspected": 2 },
+    "note": "final deployed ONNX is retrained on all 275 known-labeled photos after hyperparameter/checkpoint selection; holdout numbers are the honest generalization estimate. Manual review is intentional for uncertain spoof scores to avoid false positives."
+  },
+  "latency": { "measuredCpuMsPerPhoto": 17, "note": "Node onnxruntime-node, 2 intra-op threads on development host; benchmark again on office i7-8700 before rollout" },
+  "license": {
+    "architectureWeights": "torchvision MobileNet_V3_Small_Weights (BSD-3-Clause)",
+    "trainingData": "internal office attendance evidence photos",
+    "status": "EXPERIMENTAL_INTERNAL_EVALUATION_ONLY"
+  }
+}
