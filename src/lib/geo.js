@@ -102,8 +102,21 @@ export async function verifyGeofence() {
     throw new Error('Fake GPS terdeteksi. Matikan aplikasi lokasi palsu lalu coba lagi.');
   }
   const geofenceEnabled = isGeofenceEnabled();
+  // Mode development: geofencing dimatikan admin -> tidak menunggu fix GPS.
+  if (!geofenceEnabled) {
+    return {
+      lat: null,
+      lng: null,
+      accuracy: null,
+      locationId: '',
+      locationName: '',
+      distance: null,
+      radius: null,
+      geofenceDisabled: true,
+    };
+  }
   const location = getActiveLocation();
-  if (geofenceEnabled && !location) {
+  if (!location) {
     throw new Error('Lokasi kantor belum diatur. Minta admin mengisi titik geofence di dashboard Lokasi.');
   }
   const position = await getCurrentPosition();
@@ -116,16 +129,6 @@ export async function verifyGeofence() {
     lng: coord.lng,
     accuracy: accuracy.accuracy,
   };
-  if (!geofenceEnabled) {
-    return {
-      ...base,
-      locationId: '',
-      locationName: '',
-      distance: null,
-      radius: null,
-      geofenceDisabled: true,
-    };
-  }
   const distance = distanceMeters(
     coord.lat,
     coord.lng,

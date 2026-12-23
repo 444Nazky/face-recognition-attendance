@@ -92,22 +92,21 @@ describe('validasi server absensi', () => {
     expect(resolveServerTime({ clientTimestamp: 'not-a-date', now })).toMatchObject({ ok: false });
   });
 
-  it('Duplicate Attendance mencegah absensi ganda tetapi mengizinkan looping masuk-pulang-masuk', () => {
+  it('Duplicate Attendance mengizinkan looping development tetapi tetap menolak eventId duplikat', () => {
     const existing = [{ id: 1, event_uuid: 'evt-1', username: 'budi', date: '2026-12-23', type: 'in' }];
     expect(
       validateDuplicateAttendance({ existing, username: 'budi', date: '2026-12-23', type: 'in', eventUuid: 'evt-2' }),
-    ).toMatchObject({ ok: false });
+    ).toMatchObject({ ok: true });
     expect(
       validateDuplicateAttendance({ existing, username: 'budi', date: '2026-12-23', type: 'out', eventUuid: 'evt-3' }),
     ).toMatchObject({ ok: true });
     expect(
-      validateDuplicateAttendance({ existing, username: 'sari', date: '2026-12-23', type: 'in', eventUuid: 'evt-1' }),
+      validateDuplicateAttendance({ existing, username: 'budi', date: '2026-12-23', type: 'in', eventUuid: 'evt-1' }),
     ).toMatchObject({ ok: false });
     const afterOut = [
       ...existing,
       { id: 2, event_uuid: 'evt-2', username: 'budi', date: '2026-12-23', type: 'out' },
     ];
-    // Looping development: setelah pulang boleh absen masuk lagi.
     expect(
       validateDuplicateAttendance({ existing: afterOut, username: 'budi', date: '2026-12-23', type: 'in', eventUuid: 'evt-4' }),
     ).toMatchObject({ ok: true });

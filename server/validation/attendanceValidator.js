@@ -49,6 +49,7 @@ export async function validateAttendanceSubmission({
   geofenceEnabled = true,
   now = new Date(),
   maxEventAgeMs = 72 * 3600 * 1000,
+  enforceAntiSpoof = false,
   validateEvidence = validateEvidenceFrames,
 }) {
   const validations = {};
@@ -64,17 +65,26 @@ export async function validateAttendanceSubmission({
   });
   validations.faceRecognition = faceRes;
 
-  let padRes;
-  try {
-    padRes = await validateEvidence(body.evidence);
-  } catch (err) {
-    padRes = padFail(`Gagal memvalidasi bukti wajah: ${err?.message || err}`);
+  if (!enforceAntiSpoof) {
+    // Mode development: mobile belum memakai anti-spoof; validasi PAD dihitung
+    // sebagai advisory saja agar absensi asli tidak tertolak.
+    validations.liveness = { ok: true, reason: '', advisory: true, skipped: true };
+    validations.photoSpoofing = { ok: true, reason: '', advisory: true, skipped: true };
+    validations.screenSpoofing = { ok: true, reason: '', advisory: true, skipped: true };
+    validations.videoReplay = { ok: true, reason: '', advisory: true, skipped: true };
+  } else {
+    let padRes;
+    try {
+      padRes = await validateEvidence(body.evidence);
+    } catch (err) {
+      padRes = padFail(`Gagal memvalidasi bukti wajah: ${err?.message || err}`);
+    }
+    if (!padRes || !padRes.checks) padRes = padFail('Bukti liveness wajah tidak tersedia.');
+    validations.liveness = padRes.checks.liveness || { ok: false, reason: 'Liveness tidak dapat diverifikasi.' };
+    validations.photoSpoofing = padRes.checks.photoSpoofing || { ok: false, reason: 'Photo spoofing tidak dapat diverifikasi.' };
+    validations.screenSpoofing = padRes.checks.screenSpoofing || { ok: false, reason: 'Screen spoofing tidak dapat diverifikasi.' };
+    validations.videoReplay = padRes.checks.videoReplay || { ok: false, reason: 'Video replay tidak dapat diverifikasi.' };
   }
-  if (!padRes || !padRes.checks) padRes = padFail('Bukti liveness wajah tidak tersedia.');
-  validations.liveness = padRes.checks.liveness || { ok: false, reason: 'Liveness tidak dapat diverifikasi.' };
-  validations.photoSpoofing = padRes.checks.photoSpoofing || { ok: false, reason: 'Photo spoofing tidak dapat diverifikasi.' };
-  validations.screenSpoofing = padRes.checks.screenSpoofing || { ok: false, reason: 'Screen spoofing tidak dapat diverifikasi.' };
-  validations.videoReplay = padRes.checks.videoReplay || { ok: false, reason: 'Video replay tidak dapat diverifikasi.' };
 
   const timeRes = resolveServerTime({ clientTimestamp: body.timestamp, now, maxEventAgeMs });
   validations.serverDateTime = timeRes.ok
@@ -125,7 +135,7 @@ export async function validateAttendanceSubmission({
       lat: locRes.ok ? locRes.lat : null,
       lng: locRes.ok ? locRes.lng : null,
       accuracy: locRes.ok ? locRes.accuracy : null,
-      padMetrics: padRes.metrics || null,
+      padMetrics: null,
     },
   };
 }

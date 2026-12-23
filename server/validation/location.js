@@ -20,6 +20,19 @@ export function validateLocation({
   geofenceEnabled = true,
   maxAccuracyMeters = MAX_GPS_ACCURACY_M,
 }) {
+  if (!geofenceEnabled) {
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+    const acc = Number(accuracy);
+    return {
+      ok: true,
+      reason: '',
+      geofenceSkipped: true,
+      lat: Number.isFinite(latitude) && Math.abs(latitude) <= 90 ? latitude : null,
+      lng: Number.isFinite(longitude) && Math.abs(longitude) <= 180 ? longitude : null,
+      accuracy: Number.isFinite(acc) && acc > 0 ? Math.round(acc) : null,
+    };
+  }
   const latitude = Number(lat);
   const longitude = Number(lng);
   const acc = Number(accuracy);
@@ -34,9 +47,6 @@ export function validateLocation({
       ok: false,
       reason: `Akurasi GPS terlalu rendah (${Math.round(acc)} m, maksimal ${maxAccuracyMeters} m).`,
     };
-  }
-  if (!geofenceEnabled) {
-    return { ok: true, reason: '', lat: latitude, lng: longitude, accuracy: Math.round(acc), geofenceSkipped: true };
   }
   const active = (locations || []).find((loc) => loc.active === 1 || loc.active === true);
   if (!active) {

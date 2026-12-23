@@ -43,26 +43,10 @@ export function validateEmployeeStatus(user) {
 }
 
 export function validateDuplicateAttendance({ existing = [], username, date, type, eventUuid }) {
-  const normalizedUser = String(username || '').trim().toLowerCase();
   const rows = Array.isArray(existing) ? existing : [];
   if (eventUuid && rows.some((row) => row.event_uuid && row.event_uuid === eventUuid)) {
     return { ok: false, reason: 'Absensi dengan ID yang sama sudah tercatat (duplikat).' };
   }
-  const daily = rows.filter(
-    (row) =>
-      String(row.username || '').trim().toLowerCase() === normalizedUser && row.date === date,
-  );
-  if (daily.length) {
-    // Tahap development: izinkan looping masuk -> pulang -> masuk -> pulang.
-    // Yang dicegah hanya absen berurutan dengan tipe sama.
-    const sorted = [...daily].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
-    const last = sorted[sorted.length - 1];
-    if (last.type === type) {
-      return {
-        ok: false,
-        reason: type === 'in' ? 'Absensi masuk harus didahului absen pulang.' : 'Absensi pulang harus didahului absen masuk.',
-      };
-    }
-  }
+  // Tahap development: absensi masuk/pulang boleh berulang (looping).
   return { ok: true, reason: '' };
 }
