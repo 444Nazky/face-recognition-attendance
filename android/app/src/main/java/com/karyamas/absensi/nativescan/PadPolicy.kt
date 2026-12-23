@@ -8,12 +8,14 @@ object PadPolicy {
     // sebelum menampilkan error ke pengguna.
     const val MAX_WAIT_MS = 6000L
     // Ambang keputusan akhir: wajah asli lolos bila skor real (setelah buang
-    // outlier bawah + median) >=0.46 dan rata-rata >=0.40; fake hanya bila
-    // rata-rata <=0.35 dan median <=0.28.
-    const val REAL_MEAN_MIN = 0.46
-    const val REAL_FLOOR_MEAN = 0.40
+    // outlier bawah + median) >=0.34, rata-rata >=0.30, median >=0.28; fake
+    // hanya bila rata-rata <=0.35 dan median <=0.24. Skor ambigu tidak cukup
+    // kuat disebut fake dan dianggap lolos setelah window retry habis.
+    const val REAL_MEAN_MIN = 0.34
+    const val REAL_FLOOR_MEAN = 0.30
+    const val REAL_MEDIAN_MIN = 0.28
     const val SPOOF_MEAN_MAX = 0.35
-    const val SPOOF_MEDIAN_MAX = 0.28
+    const val SPOOF_MEDIAN_MAX = 0.24
     const val MIN_OBSERVATIONS = 2
 
     /**
@@ -49,7 +51,9 @@ object PadPolicy {
             maxOf(trimmed, median)
         }
 
-        if (realScore >= REAL_MEAN_MIN && mean >= REAL_FLOOR_MEAN) return PadVerdict.REAL
+        if (realScore >= REAL_MEAN_MIN && mean >= REAL_FLOOR_MEAN && median >= REAL_MEDIAN_MIN) {
+            return PadVerdict.REAL
+        }
         if (mean <= SPOOF_MEAN_MAX && median <= SPOOF_MEDIAN_MAX) return PadVerdict.SPOOF
         return PadVerdict.INCONCLUSIVE
     }

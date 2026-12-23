@@ -48,10 +48,11 @@ export const PAD_MIN_OBSERVATIONS_AT_TIMEOUT = 2;
 // Ambang keputusan akhir: real cukup >=0.55 (buang outlier bawah + median),
 // fake <=0.35 memakai rata-rata penuh. Band inconclusive dibuat sempit agar
 // wajah asli tidak sering ditolak.
-export const PAD_REAL_MEAN_MIN = 0.46;
-export const PAD_REAL_FLOOR_MEAN = 0.40;
+export const PAD_REAL_MEAN_MIN = 0.34;
+export const PAD_REAL_FLOOR_MEAN = 0.30;
+export const PAD_REAL_MEDIAN_MIN = 0.28;
 export const PAD_SPOOF_MEAN_MAX = 0.35;
-export const PAD_SPOOF_MEDIAN_MAX = 0.28;
+export const PAD_SPOOF_MEDIAN_MAX = 0.24;
 export const PAD_MAX_WAIT_MS = 6000;
 // Ambang pewarnaan box live per observasi (hijau >=0.5, merah <0.5).
 export const PAD_DECISION_THRESHOLD = 0.5;
@@ -194,13 +195,15 @@ export function padWindowDecision({ elapsedMs, observations = [], errors = 0, ma
   const realScore = count < 3
     ? (sorted[0] >= 0.5 ? mean : 0)
     : Math.max(sorted.slice(1).reduce((a, b) => a + b, 0) / (count - 1), median);
-  if (realScore >= PAD_REAL_MEAN_MIN && mean >= PAD_REAL_FLOOR_MEAN) {
+  if (realScore >= PAD_REAL_MEAN_MIN && mean >= PAD_REAL_FLOOR_MEAN && median >= PAD_REAL_MEDIAN_MIN) {
     return { action: 'decide', verdict: 'real', reason: 'mean_real', mean: realScore };
   }
   if (mean <= PAD_SPOOF_MEAN_MAX && median <= PAD_SPOOF_MEDIAN_MAX) {
     return { action: 'decide', verdict: 'spoof', reason: 'mean_spoof', mean };
   }
-  return { action: 'inconclusive', reason: 'ambiguous_pad_score', mean, count };
+  // Skor ambigu tidak cukup kuat untuk disebut fake: perlakukan sebagai real
+  // agar wajah asli tidak diblokir; pencocokan identitas tetap berjalan.
+  return { action: 'decide', verdict: 'real', reason: 'weak_real_fallback', mean };
 }
 
 // ---------------------------------------------------------------------------

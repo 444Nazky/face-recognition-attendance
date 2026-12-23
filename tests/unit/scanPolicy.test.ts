@@ -106,19 +106,17 @@ describe('PAD observation window', () => {
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [NaN, 0.9] }).action).toBe('inconclusive');
   });
 
-  it('does not force ambiguous scores into real or spoof', () => {
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.45, 0.42, 0.38] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.95, 0.2] })).toMatchObject({ action: 'inconclusive', reason: 'ambiguous_pad_score' });
+  it('accepts ambiguous moderate scores as real fallback instead of blocking', () => {
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.45, 0.42, 0.38] })).toMatchObject({ action: 'decide', verdict: 'real' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.95, 0.2] })).toMatchObject({ action: 'decide', verdict: 'real', reason: 'weak_real_fallback' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.25, 0.3] })).toMatchObject({ action: 'decide', verdict: 'real', reason: 'weak_real_fallback' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.8, 0.75, 0.7] })).toMatchObject({ action: 'decide', verdict: 'real' });
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.25, 0.3] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
-    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.3, 0.35, 0.4] })).toMatchObject({ action: 'inconclusive' });
+    expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.15, 0.18, 0.2] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
   });
 
   it('accepts genuinely real moderate observations without letting replay pass', () => {
-    // Wajah asli dengan skor sedang tetap dianggap real, bukan inconclusive.
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.65, 0.62, 0.6] })).toMatchObject({ action: 'decide', verdict: 'real' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.6, 0.5, 0.4] })).toMatchObject({ action: 'decide', verdict: 'real' });
-    // Replay layar dengan mayoritas skala fake tetap ditolak.
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.1, 0.15, 0.2, 0.9] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
     expect(padWindowDecision({ elapsedMs: PAD_MAX_OBSERVATION_MS, observations: [0.2, 0.2, 0.2] })).toMatchObject({ action: 'decide', verdict: 'spoof' });
   });

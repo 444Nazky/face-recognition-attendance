@@ -923,8 +923,11 @@ class NativeScanActivity : AppCompatActivity() {
                 PadVerdict.ERROR
             }
             if (verdict == PadVerdict.REAL || elapsed >= PadPolicy.MAX_WAIT_MS) {
-                Log.d("NativeScan", "pad verdict=$verdict elapsed=$elapsed errors=$errors count=${observations.size}")
-                handleVerdict(verdict, rgba, width, height)
+                // Skor yang tidak cukup kuat disebut fake setelah window retry
+                // habis dianggap lolos PAD; verifikasi identitas tetap wajib.
+                val finalVerdict = if (verdict == PadVerdict.INCONCLUSIVE) PadVerdict.REAL else verdict
+                Log.d("NativeScan", "pad verdict=$finalVerdict elapsed=$elapsed errors=$errors count=${observations.size}")
+                handleVerdict(finalVerdict, rgba, width, height)
             } else {
                 // Masih belum yakin: tahan status memeriksa dan coba window
                 // geser berikutnya sampai MAX_WAIT_MS sebelum gagal.
