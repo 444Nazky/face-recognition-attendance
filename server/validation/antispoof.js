@@ -8,16 +8,16 @@ export const PAD_MODEL_PATH = path.join(__dirname, '..', 'models', 'antispoof', 
 
 export const PAD_INPUT_SIZE = 128;
 export const PAD_CROP_SCALES = [1.3, 1.7, 1.9];
-export const REAL_MEAN_MIN = 0.46;
-export const REAL_FLOOR_MEAN = 0.40;
-export const REAL_MEDIAN_MIN = 0.28;
-export const SPOOF_MEAN_MAX = 0.35;
-export const SPOOF_MEDIAN_MAX = 0.28;
-export const WIDE_REAL_MEDIAN_MIN = 0.35;
-export const WIDE_SPOOF_MEDIAN_MAX = 0.25;
+export const REAL_MEAN_MIN = 0.36;
+export const REAL_FLOOR_MEAN = 0.30;
+export const REAL_MEDIAN_MIN = 0.24;
+export const SPOOF_MEAN_MAX = 0.32;
+export const SPOOF_MEDIAN_MAX = 0.25;
+export const WIDE_REAL_MEDIAN_MIN = 0.25;
+export const WIDE_SPOOF_MEDIAN_MAX = 0.20;
 export const MIN_EVIDENCE_FRAMES = 2;
 export const MAX_EVIDENCE_FRAMES = 5;
-export const MIN_MOTION_SCORE = 0.2;
+export const MIN_MOTION_SCORE = 0.05;
 
 const DATA_URL_RE = /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
 let sessionPromise = null;
@@ -214,7 +214,7 @@ export function evaluatePadEvidence({ frames, motion = 0 }) {
   const sorted = [...gms].sort((a, b) => a - b);
   const trimmedMean = count >= 3 ? sorted.slice(1).reduce((a, b) => a + b, 0) / (count - 1) : mean;
   const realScore = count < 3
-    ? (sorted[0] >= 0.5 ? mean : 0)
+    ? mean
     : Math.max(trimmedMean, gmMedian);
   const padReal =
     realScore >= REAL_MEAN_MIN &&

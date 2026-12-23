@@ -169,6 +169,9 @@ function SyncCard({ kind, title, card }) {
         <span className={card.error ? 'is-error' : ''}>
           {card.error ? 'gagal' : 'sukses'} {successDone}/{successTotal}
         </span>
+        {card.error && card.errorDetail && (
+          <div className="sync-card-error-detail" role="alert">{card.errorDetail}</div>
+        )}
       </div>
     </div>
   );
@@ -606,15 +609,25 @@ export default function MobileApp() {
             saveAttendance(next);
             return next;
           });
-        } catch {
-          // tetap pending, coba lagi pada sinkronisasi berikutnya
+        } catch (err) {
+          // Tetap tampilkan alasan penolakan server agar tidak terkesan sukses.
+          const failedDetails = err?.validations
+            ? Object.entries(err.validations)
+                .filter(([, value]) => value && value.ok === false)
+                .map(([key, value]) => `${key}: ${value.reason || 'gagal'}`)
+            : [];
           run.upload.error = true;
+          run.upload.errorDetail = failedDetails.length ? failedDetails.join('; ') : (err?.message || 'Upload gagal');
+          run.upload.checkedAt = new Date().toISOString();
         }
         publish();
       }
       run.upload.state = 'done';
       run.upload.checkedAt = new Date().toISOString();
       publish();
+      if (run.upload.error) {
+        notify(`Upload absensi gagal: ${run.upload.errorDetail || 'Server menolak data'}`, 'error');
+      }
     })();
 
     const downloadTask = (async () => {

@@ -7,6 +7,8 @@ async function request(url, options = {}, timeoutMs = 12000) {
     if (!res.ok) {
       const err = new Error(data.error || `Permintaan gagal (HTTP ${res.status})`);
       err.status = res.status;
+      err.validations = data.validations || null;
+      err.data = data;
       throw err;
     }
     return data;
@@ -28,7 +30,7 @@ export const api = {
   health: (endpoint) => request(`${endpoint}/health`, {}, 5000),
   sync: (endpoint) => request(`${endpoint}/sync`),
   postAttendance: (endpoint, payload) =>
-    request(`${endpoint}/attendance`, { method: 'POST', ...json(payload) }),
+    request(`${endpoint}/attendance`, { method: 'POST', ...json(payload) }, 30000),
   listUsers: () => request('/api/users'),
   createUser: (payload) => request('/api/users', { method: 'POST', ...json(payload) }),
   updateUser: (id, payload) => request(`/api/users/${id}`, { method: 'PUT', ...json(payload) }),

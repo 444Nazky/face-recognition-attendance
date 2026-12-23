@@ -1,9 +1,23 @@
 export const MAX_CLIENT_FUTURE_SKEW_MS = 5 * 60 * 1000;
+export const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
-export function resolveServerTime({ clientTimestamp, now = new Date() }) {
+export function wibParts(date = new Date()) {
+  const d = new Date(date.getTime() + WIB_OFFSET_MS);
+  const year = d.getUTCFullYear();
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return {
+    date: `${year}-${month}-${day}`,
+    day: d.getUTCDay(),
+    minutes: d.getUTCHours() * 60 + d.getUTCMinutes(),
+  };
+}
+
+export function resolveServerTime({ clientTimestamp, now = new Date(), maxEventAgeMs = 72 * 3600 * 1000 }) {
   const server = now instanceof Date ? now : new Date(now);
   if (Number.isNaN(server.getTime())) throw new Error('Waktu server tidak valid.');
   let clientEventAt = null;
+  let eventTime = server;
   if (clientTimestamp != null && clientTimestamp !== '') {
     const parsed = new Date(clientTimestamp);
     if (Number.isNaN(parsed.getTime())) {
@@ -12,9 +26,13 @@ export function resolveServerTime({ clientTimestamp, now = new Date() }) {
     if (parsed.getTime() - server.getTime() > MAX_CLIENT_FUTURE_SKEW_MS) {
       return { ok: false, reason: 'Waktu perangkat melebihi waktu server.' };
     }
+    if (server.getTime() - parsed.getTime() > maxEventAgeMs) {
+      return { ok: false, reason: 'Data absensi melewati batas usia sinkronisasi offline.' };
+    }
     clientEventAt = parsed;
+    eventTime = parsed;
   }
-  return { ok: true, reason: '', serverTime: server, clientEventAt };
+  return { ok: true, reason: '', serverTime: server, eventTime, clientEventAt };
 }
 
 export function validateEmployeeStatus(user) {

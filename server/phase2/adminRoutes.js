@@ -404,7 +404,8 @@ router.post('/enrollment/sessions/:id/review', requirePermission('enrollment.app
          VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?)`
       ).run(session.employee_id, nextVersion, session.model_id, session.dimension, JSON.stringify(embedding), avgQuality, session.created_by_admin_id, req.admin.id, session.consent_record_id, ts, ts);
       templateId = info.lastInsertRowid;
-      db.prepare("UPDATE users SET enrollment_status = 'approved', current_template_version = ?, updated_at = ? WHERE id = ?").run(nextVersion, ts, session.employee_id);
+      db.prepare("UPDATE users SET enrollment_status = 'approved', current_template_version = ?, face_descriptors = ?, updated_at = ? WHERE id = ?")
+        .run(nextVersion, JSON.stringify(embedding), ts, session.employee_id);
       db.prepare('UPDATE enrollment_sessions SET status = ?, review_notes = ?, reviewed_by_admin_id = ?, reviewed_at = ?, updated_at = ? WHERE id = ?')
         .run('approved', notes, req.admin.id, ts, ts, id);
       db.prepare('UPDATE enrollment_captures SET descriptor = NULL WHERE session_id = ?').run(id);
@@ -450,7 +451,11 @@ router.post('/templates/:id/revoke', requirePermission('templates.revoke'), (req
     try {
       db.prepare("UPDATE biometric_templates SET status = 'revoked', revoked_at = ?, revoke_reason = ? WHERE id = ?").run(ts, String(req.body?.reason || 'revoked by admin'), id);
       const active = db.prepare("SELECT * FROM biometric_templates WHERE employee_id = ? AND status = 'approved' ORDER BY template_version DESC LIMIT 1").get(tpl.employee_id);
-      if (!active) db.prepare("UPDATE users SET enrollment_status = 'not_enrolled', current_template_version = 0, updated_at = ? WHERE id = ?").run(ts, tpl.employee_id);
+      if (!active) {
+        db.prepare("UPDATE users SET enrollment_status = 'not_enrolled', current_template_version = 0, face_descriptors = '[]', updated_at = ? WHERE id = ?").run(ts, tpl.employee_id);
+      } else {
+        db.prepare('UPDATE users SET face_descriptors = ?, updated_at = ? WHERE id = ?').run(active.embedding || '[]', ts, tpl.employee_id);
+      }
       db.exec('COMMIT');
     } catch (err) { db.exec('ROLLBACK'); throw err; }
     logAudit({ actorType: 'admin', actorId: req.admin.id, action: 'template.revoke', targetType: 'biometric_template', targetId: id, details: { employeeId: tpl.employee_id, reason: req.body?.reason || '' }, req });

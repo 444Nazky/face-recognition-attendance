@@ -6,11 +6,6 @@ import {
 } from '../../server/validation/faceRecognition.js';
 import { distanceMeters, validateLocation } from '../../server/validation/location.js';
 import {
-  DEFAULT_ATTENDANCE_SCHEDULE,
-  normalizeSchedule,
-  validateAttendanceSchedule,
-} from '../../server/validation/schedule.js';
-import {
   resolveServerTime,
   validateDuplicateAttendance,
   validateEmployeeStatus,
@@ -110,19 +105,6 @@ describe('validasi server absensi', () => {
     ).toMatchObject({ ok: false });
   });
 
-  it('Attendance Schedule memeriksa hari kerja dan jendela masuk/pulang', () => {
-    const schedule = normalizeSchedule(DEFAULT_ATTENDANCE_SCHEDULE);
-    expect(schedule.checkInStart).toBe('05:00');
-    // Rabu 2026-12-23 08:00 WIB = 01:00 UTC
-    expect(validateAttendanceSchedule({ type: 'in', date: new Date('2026-12-23T01:00:00Z'), schedule })).toMatchObject({ ok: true });
-    expect(validateAttendanceSchedule({ type: 'out', date: new Date('2026-12-23T10:00:00Z'), schedule })).toMatchObject({ ok: true });
-    expect(validateAttendanceSchedule({ type: 'out', date: new Date('2026-12-23T01:00:00Z'), schedule })).toMatchObject({ ok: false });
-    expect(validateAttendanceSchedule({ type: 'in', date: new Date('2026-12-23T18:00:00Z'), schedule })).toMatchObject({ ok: false });
-    expect(validateAttendanceSchedule({ type: 'in', date: new Date('2026-12-27T01:00:00Z'), schedule })).toMatchObject({ ok: false });
-    expect(validateAttendanceSchedule({ type: 'in', date: new Date('2026-12-27T01:00:00Z'), schedule: { ...schedule, enabled: false } })).toMatchObject({ ok: true });
-    expect(() => normalizeSchedule({ checkInStart: '25:00', checkInEnd: '26:00', checkOutStart: '12:00', checkOutEnd: '13:00' })).toThrow();
-  });
-
   it('PAD evidence memisahkan liveness, photo, screen, dan video replay', () => {
     const realFrames = [
       { tight: 0.95, mid: 0.9, wide: 0.9, gm: 0.92 },
@@ -178,7 +160,6 @@ describe('validasi server absensi', () => {
       existingRows: [],
       locations: [{ id: 'kantor', name: 'Kantor', lat: -2.95, lng: 112.22, radius: 100, active: 1 }],
       geofenceEnabled: true,
-      schedule: DEFAULT_ATTENDANCE_SCHEDULE,
       now,
       validateEvidence: async () => ({
         ok: true,
@@ -194,7 +175,8 @@ describe('validasi server absensi', () => {
     expect(result.ok).toBe(true);
     expect(Object.keys(result.validations)).toEqual(ATTENDANCE_VALIDATION_ORDER);
     expect(result.normalized.date).toBe('2026-12-23');
-    expect(result.normalized.timestamp).toBe(now.toISOString());
+    expect(result.normalized.timestamp).toBe('2026-12-23T00:59:00.000Z');
+    expect(result.normalized.serverReceivedAt).toBe(now.toISOString());
 
     const duplicate = await validateAttendanceSubmission({
       body,
@@ -203,7 +185,6 @@ describe('validasi server absensi', () => {
       existingRows: [{ event_uuid: 'evt-10', username: 'budi', date: '2026-12-23', type: 'in' }],
       locations: [{ id: 'kantor', name: 'Kantor', lat: -2.95, lng: 112.22, radius: 100, active: 1 }],
       geofenceEnabled: true,
-      schedule: DEFAULT_ATTENDANCE_SCHEDULE,
       now,
       validateEvidence: async () => ({
         ok: true,

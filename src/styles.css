@@ -3324,6 +3324,13 @@ body:has(.m-shell) {
 .sync-card-summary .is-error {
   color: #f87171;
 }
+.sync-card-error-detail {
+  margin-top: 6px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #fca5a5;
+  word-break: break-word;
+}
 
 /* ===== Pengaturan server: form edit, banner, dan kartu endpoint ===== */
 .server-card-head {

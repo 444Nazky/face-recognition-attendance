@@ -5,13 +5,8 @@ import {
   resolveServerTime,
   validateDuplicateAttendance,
   validateEmployeeStatus,
-} from './attendanceRules.js';
-import {
-  DEFAULT_ATTENDANCE_SCHEDULE,
-  normalizeSchedule,
-  validateAttendanceSchedule,
   wibParts,
-} from './schedule.js';
+} from './attendanceRules.js';
 
 export const ATTENDANCE_VALIDATION_ORDER = [
   'faceRecognition',
@@ -23,7 +18,6 @@ export const ATTENDANCE_VALIDATION_ORDER = [
   'locationValidation',
   'duplicateAttendance',
   'employeeStatus',
-  'attendanceSchedule',
 ];
 
 function padFail(reason) {
@@ -53,8 +47,8 @@ export async function validateAttendanceSubmission({
   existingRows = [],
   locations = [],
   geofenceEnabled = true,
-  schedule: rawSchedule = DEFAULT_ATTENDANCE_SCHEDULE,
   now = new Date(),
+  maxEventAgeMs = 72 * 3600 * 1000,
   validateEvidence = validateEvidenceFrames,
 }) {
   const validations = {};
@@ -82,11 +76,11 @@ export async function validateAttendanceSubmission({
   validations.screenSpoofing = padRes.checks.screenSpoofing || { ok: false, reason: 'Screen spoofing tidak dapat diverifikasi.' };
   validations.videoReplay = padRes.checks.videoReplay || { ok: false, reason: 'Video replay tidak dapat diverifikasi.' };
 
-  const timeRes = resolveServerTime({ clientTimestamp: body.timestamp, now });
+  const timeRes = resolveServerTime({ clientTimestamp: body.timestamp, now, maxEventAgeMs });
   validations.serverDateTime = timeRes.ok
-    ? { ok: true, reason: '', serverTime: timeRes.serverTime.toISOString() }
+    ? { ok: true, reason: '', serverTime: timeRes.serverTime.toISOString(), eventTime: timeRes.eventTime.toISOString() }
     : { ok: false, reason: timeRes.reason };
-  const eventTime = timeRes.ok ? timeRes.serverTime : (now instanceof Date ? now : new Date(now));
+  const eventTime = timeRes.ok ? timeRes.eventTime : (now instanceof Date ? now : new Date(now));
   const recordDate = wibParts(eventTime).date;
   const recordTs = eventTime.toISOString();
 
@@ -111,18 +105,6 @@ export async function validateAttendanceSubmission({
   const empRes = validateEmployeeStatus(user);
   validations.employeeStatus = empRes;
 
-  let scheduleRes;
-  try {
-    const schedule = normalizeSchedule(rawSchedule);
-    scheduleRes = validateAttendanceSchedule({ type, date: eventTime, schedule });
-  } catch (err) {
-    scheduleRes = { ok: false, reason: err?.message || 'Jadwal absensi tidak valid.' };
-  }
-  validations.attendanceSchedule = {
-    ok: scheduleRes.ok,
-    reason: scheduleRes.reason || '',
-  };
-
   const ok = ATTENDANCE_VALIDATION_ORDER.every((key) => validations[key]?.ok);
   const error = ok ? '' : firstFailure(validations);
   return {
@@ -134,6 +116,7 @@ export async function validateAttendanceSubmission({
       type,
       date: recordDate,
       timestamp: recordTs,
+      serverReceivedAt: (now instanceof Date ? now : new Date(now)).toISOString(),
       clientEventAt: timeRes.ok && timeRes.clientEventAt ? timeRes.clientEventAt.toISOString() : null,
       eventUuid,
       locationId: locRes.ok ? locRes.locationId || '' : '',

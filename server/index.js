@@ -11,7 +11,6 @@ import adminRouter from './phase2/adminRoutes.js';
 import deviceRouter from './phase2/deviceRoutes.js';
 import { requireAdmin } from './phase2/auth.js';
 import { validateAttendanceSubmission } from './validation/attendanceValidator.js';
-import { DEFAULT_ATTENDANCE_SCHEDULE, normalizeSchedule } from './validation/schedule.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, '..');
@@ -94,8 +93,25 @@ function hashPassword(password, salt) {
   return crypto.createHash('sha256').update(`${salt}${password}`).digest('hex');
 }
 
+function resolveFaceDescriptors(row) {
+  const stored = safeJson(row?.face_descriptors, []);
+  if (Array.isArray(stored) && stored.length > 0) return stored;
+  if (row?.employee_id) {
+    try {
+      const tpl = db
+        .prepare("SELECT embedding FROM biometric_templates WHERE employee_id = ? AND status = 'approved' ORDER BY template_version DESC LIMIT 1")
+        .get(row.employee_id);
+      const embedding = tpl ? safeJson(tpl.embedding, []) : [];
+      if (Array.isArray(embedding) && embedding.length > 0) return embedding;
+    } catch {
+      // Tabel template belum tersedia pada DB lama.
+    }
+  }
+  return Array.isArray(stored) ? stored : [];
+}
+
 function publicUser(row) {
-  const faceDescriptors = safeJson(row.face_descriptors, []);
+  const faceDescriptors = resolveFaceDescriptors(row);
   return {
     id: row.id,
     name: row.name,
@@ -118,7 +134,7 @@ function syncUser(row) {
     ...publicUser(row),
     passwordHash: row.password_hash,
     passwordSalt: row.password_salt,
-    faceDescriptors: safeJson(row.face_descriptors, []),
+    faceDescriptors: resolveFaceDescriptors(row),
   };
 }
 
@@ -166,14 +182,6 @@ function geofenceEnabled() {
   return getSetting('geofenceEnabled', 'true') !== 'false';
 }
 
-function attendanceSchedule() {
-  try {
-    return normalizeSchedule(safeJson(getSetting('attendance_schedule', JSON.stringify(DEFAULT_ATTENDANCE_SCHEDULE)), DEFAULT_ATTENDANCE_SCHEDULE));
-  } catch {
-    return { ...DEFAULT_ATTENDANCE_SCHEDULE };
-  }
-}
-
 function publicLocation(row) {
   return {
     id: row.id,
@@ -196,7 +204,6 @@ app.get('/api/sync', (_req, res) => {
     locations: locations.map(publicLocation),
     settings: {
       geofenceEnabled: geofenceEnabled(),
-      attendanceSchedule: attendanceSchedule(),
     },
   });
 });
@@ -469,13 +476,44 @@ app.post('/api/attendance', async (req, res) => {
     const user = db.prepare('SELECT * FROM users WHERE username = ?').get(normalizedUsername);
     const users = db.prepare('SELECT * FROM users').all().map((row) => ({
       ...row,
-      faceDescriptors: safeJson(row.face_descriptors, []),
+      faceDescriptors: resolveFaceDescriptors(row),
     }));
     const existingRows = db
       .prepare('SELECT event_uuid, username, date, type FROM attendance WHERE username = ? OR (event_uuid IS NOT NULL AND event_uuid = ?)')
       .all(normalizedUsername, String(body.eventUuid || ''));
     const locations = db.prepare('SELECT * FROM locations ORDER BY active DESC, name ASC').all();
     const now = new Date();
+    const offlineTtlHours = Number(getSetting('offline_ttl_hours', '72'));
+    const maxEventAgeMs = (Number.isFinite(offlineTtlHours) && offlineTtlHours > 0 ? offlineTtlHours : 72) * 3600 * 1000;
+
+    const rawEventUuid = String(body.eventUuid || '').trim();
+    if (rawEventUuid) {
+      const existingEvent = db.prepare('SELECT * FROM attendance WHERE event_uuid = ?').get(rawEventUuid);
+      if (existingEvent) {
+        if (String(existingEvent.username || '').toLowerCase() !== normalizedUsername || existingEvent.type !== type) {
+          return res.status(422).json({ error: 'eventUuid sudah digunakan untuk absensi lain.' });
+        }
+        return res.status(200).json({
+          duplicate: true,
+          attendance: {
+            id: existingEvent.id,
+            userId: existingEvent.user_id,
+            username: existingEvent.username,
+            name: existingEvent.name,
+            type: existingEvent.type,
+            date: existingEvent.date,
+            timestamp: existingEvent.timestamp,
+            matchScore: existingEvent.match_score,
+            device: existingEvent.device || '',
+            photo: existingEvent.photo || '',
+            lat: existingEvent.lat,
+            lng: existingEvent.lng,
+            accuracy: existingEvent.accuracy,
+            geofence: existingEvent.geofence || '',
+          },
+        });
+      }
+    }
 
     const result = await validateAttendanceSubmission({
       body,
@@ -484,10 +522,16 @@ app.post('/api/attendance', async (req, res) => {
       existingRows,
       locations,
       geofenceEnabled: geofenceEnabled(),
-      schedule: attendanceSchedule(),
       now,
+      maxEventAgeMs,
     });
     if (!result.ok) {
+      const failed = Object.fromEntries(
+        Object.entries(result.validations || {})
+          .filter(([, value]) => value && value.ok === false)
+          .map(([key, value]) => [key, value.reason || 'gagal']),
+      );
+      console.warn(`[attendance] rejected ${normalizedUsername} ${type}: ${result.error}`, JSON.stringify(failed));
       return res.status(422).json({
         error: result.error || 'Validasi absensi gagal',
         validations: result.validations,

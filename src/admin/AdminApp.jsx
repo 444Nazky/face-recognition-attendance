@@ -96,6 +96,20 @@ export default function AdminApp() {
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
+  // Muat ulang data saat membuka tab Kehadiran agar absensi hasil sinkron mobile langsung tampil.
+  useEffect(() => {
+    if (tab === 'attendance' && session) loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  useEffect(() => {
+    if (!session || tab !== 'attendance') return undefined;
+    const id = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') loadAll();
+    }, 10000);
+    return () => clearInterval(id);
+  }, [session, tab, loadAll]);
+
   const visibleNav = useMemo(() => NAV.filter((item) => !item.perm || hasPerm(session, item.perm)), [session]);
   useEffect(() => {
     if (visibleNav.length && !visibleNav.some((n) => n.key === tab)) setTab(visibleNav[0].key);
