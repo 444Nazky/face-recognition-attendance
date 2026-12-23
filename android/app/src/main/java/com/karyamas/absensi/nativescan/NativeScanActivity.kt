@@ -89,6 +89,7 @@ class NativeScanActivity : AppCompatActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var previewOutline: View
     private lateinit var resultPhotoView: ImageView
+    private lateinit var frameLoadingView: FrameLoadingView
     private lateinit var idCardView: LinearLayout
     private lateinit var cardAvatar: TextView
     private lateinit var cardName: TextView
@@ -329,6 +330,23 @@ class NativeScanActivity : AppCompatActivity() {
             }
         }
         circleWrap.addView(resultPhotoView)
+
+        frameLoadingView = FrameLoadingView(this).apply {
+            visibility = View.GONE
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            clipToOutline = true
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ).apply {
+                setMargins(previewMargin, previewMargin, previewMargin, previewMargin)
+            }
+        }
+        circleWrap.addView(frameLoadingView)
 
         previewOutline = View(this).apply {
             background = GradientDrawable().apply {
@@ -996,6 +1014,10 @@ class NativeScanActivity : AppCompatActivity() {
             showResultPhoto(null)
             stopScreenShake()
             setFrameBorder(colorDefaultBorder, 1)
+            if (::frameLoadingView.isInitialized) {
+                frameLoadingView.setActive(true)
+                frameLoadingView.visibility = View.VISIBLE
+            }
             val tone = if (actualStatus == "spoof") colorWarning else colorScanning
             if (::statusText.isInitialized) {
                 statusText.text = if (actualStatus == "real") {
@@ -1007,7 +1029,7 @@ class NativeScanActivity : AppCompatActivity() {
             }
             if (::overlayView.isInitialized) {
                 overlayView.setProgressColor(tone)
-                overlayView.setIndeterminate(true)
+                overlayView.setProgress(100f)
             }
             NativeFaceScanPlugin.emitScanResult(payload)
             scheduleDecisionTimeout()
@@ -1052,7 +1074,10 @@ class NativeScanActivity : AppCompatActivity() {
         if (!::statusText.isInitialized || !::subtitleText.isInitialized || !::overlayView.isInitialized) {
             return
         }
-        overlayView.setIndeterminate(false)
+        if (::frameLoadingView.isInitialized) {
+            frameLoadingView.setActive(false)
+            frameLoadingView.visibility = View.GONE
+        }
         showResultPhoto(currentPhotoDataUrl)
         val success = decision.optString("status") == "success"
         val title = decision.optString("title").trim()
@@ -1204,13 +1229,16 @@ class NativeScanActivity : AppCompatActivity() {
         setFrameBorder(colorDefaultBorder, 1)
         hideIdCardInternal()
         if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
+        if (::frameLoadingView.isInitialized) {
+            frameLoadingView.setActive(false)
+            frameLoadingView.visibility = View.GONE
+        }
         showResultPhoto(null)
         if (::statusText.isInitialized) {
             statusText.text = STATUS_POSITION
             statusText.setTextColor(colorText)
         }
         if (::overlayView.isInitialized) {
-            overlayView.setIndeterminate(false)
             overlayView.resetProgress()
             overlayView.setProgressColor(colorScanning)
         }
@@ -1461,6 +1489,7 @@ class NativeScanActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::frameLoadingView.isInitialized) frameLoadingView.setActive(false)
         if (::resultPhotoView.isInitialized) showResultPhoto(null)
         restoreBrightness()
         cleanup()
