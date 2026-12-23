@@ -79,6 +79,9 @@ export default function FaceScanOverlay({
   const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
   const [verifiedUser, setVerifiedUser] = useState(null);
+  // Progres ring diubah per langkah diskrit (pixel by pixel), tanpa transisi glide.
+  const [ringProgress, setRingProgress] = useState(0);
+  const ringTargetRef = useRef(0);
 
   const stageRef = useRef(null);
   const videoRef = useRef(null);
@@ -104,6 +107,19 @@ export default function FaceScanOverlay({
   usersRef.current = users;
   recordsRef.current = records;
   guardRef.current = guardReady;
+  const geofenceRef = useRef(geofence);
+  geofenceRef.current = geofence;
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setRingProgress((prev) => {
+        const target = ringTargetRef.current;
+        if (prev === target) return prev;
+        return prev < target ? Math.min(target, prev + 1) : Math.max(target, prev - 1);
+      });
+    }, 16);
+    return () => clearInterval(id);
+  }, []);
 
   // Layar dibuat terang penuh selama halaman scan terbuka, lalu dikembalikan.
   // Latar putih berfungsi sebagai pemantul cahaya tambahan ke wajah.
@@ -171,6 +187,8 @@ export default function FaceScanOverlay({
       settledRef.current = false;
       evidenceRef.current = [];
       lastEvidenceAtRef.current = 0;
+      ringTargetRef.current = 0;
+      setRingProgress(0);
       clearFaceDeadline();
       setProgress(0);
       setHintText('');
@@ -197,6 +215,7 @@ export default function FaceScanOverlay({
       const evidence = evidenceRef.current
         .map((frame) => ({ photo: frame.photo, box: frame.box, ts: frame.ts }))
         .slice(0, 3);
+      const currentGeofence = geofenceRef.current;
       const record = {
         id: recordId,
         eventUuid: recordId,
@@ -211,11 +230,11 @@ export default function FaceScanOverlay({
         descriptor: Array.isArray(descriptor) ? descriptor.map(Number) : [],
         embeddingModel: FACE_EMBEDDING_MODEL,
         evidence,
-        lat: geofence?.lat ?? null,
-        lng: geofence?.lng ?? null,
-        accuracy: geofence?.accuracy ?? null,
-        geofence: geofence?.locationName || '',
-        locationId: geofence?.locationId || '',
+        lat: currentGeofence?.lat ?? null,
+        lng: currentGeofence?.lng ?? null,
+        accuracy: currentGeofence?.accuracy ?? null,
+        geofence: currentGeofence?.locationName || '',
+        locationId: currentGeofence?.locationId || '',
         pending: true,
       };
 
@@ -296,11 +315,6 @@ export default function FaceScanOverlay({
 
     const tick = async () => {
       if (!runRef.current || cancelled) return;
-      // Tunggu pemeriksaan waktu & geofence selesai, kamera tetap tampil.
-      if (!guardRef.current) {
-        timerRef.current = setTimeout(tick, 120);
-        return;
-      }
       if (Date.now() < skipUntilRef.current) {
         timerRef.current = setTimeout(tick, SCAN_TICK_MS);
         return;
@@ -388,6 +402,8 @@ export default function FaceScanOverlay({
               );
             } else if (evidenceRef.current.length < 2) {
               setHintText('Memeriksa keaslian wajah...');
+            } else if (!guardRef.current) {
+              setHintText('Memeriksa lokasi & waktu...');
             } else {
               triggerSuccess(match, descriptor);
             }
@@ -458,6 +474,7 @@ export default function FaceScanOverlay({
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : phase === 'scanning' ? 'scanning' : 'idle';
   const failed = phase === 'error';
   const ringDone = phase === 'success' || failed;
+  ringTargetRef.current = ringDone ? 100 : progress;
   const ringColor = phase === 'success'
     ? '#10B981'
     : failed
@@ -503,8 +520,8 @@ export default function FaceScanOverlay({
               pathLength="100"
               strokeLinecap="round"
               stroke={ringColor}
-              strokeDasharray={ringDone ? 'none' : '100'}
-              strokeDashoffset={ringDone ? 0 : 100 - progress}
+              strokeDasharray="100"
+              strokeDashoffset={100 - ringProgress}
             />
           </svg>
           <div

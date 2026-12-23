@@ -21,6 +21,7 @@ const BRIGHTNESS_MIN = 15;
 const BRIGHTNESS_MAX = 245;
 
 let modelsPromise = null;
+let warmupPromise = null;
 
 export function loadFaceModels() {
   if (!modelsPromise) {
@@ -34,6 +35,29 @@ export function loadFaceModels() {
     });
   }
   return modelsPromise;
+}
+
+// Pemanasan model agar scan pertama tidak menunggu kompilasi graf TF.js.
+export async function warmupFaceModels() {
+  await loadFaceModels();
+  if (warmupPromise) return warmupPromise;
+  warmupPromise = (async () => {
+    try {
+      if (typeof document === 'undefined') return;
+      const canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 160;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, 160, 160);
+      const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
+      await faceapi.detectAllFaces(canvas, options).withFaceLandmarks().withFaceDescriptors();
+    } catch {
+      // Best effort; scan tetap berjalan tanpa warmup.
+    }
+  })();
+  return warmupPromise;
 }
 
 function detectorOptions() {

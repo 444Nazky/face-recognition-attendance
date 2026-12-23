@@ -1,4 +1,5 @@
 export function loadFaceModels(): Promise<void>;
+export function warmupFaceModels(): Promise<void>;
 export function detectFace(video: HTMLVideoElement, opts?: { inputSize?: number; scoreThreshold?: number }): Promise<any | null>;
 export function detectScanFace(video: HTMLVideoElement, opts?: { inputSize?: number; scoreThreshold?: number }): Promise<{ ok: boolean; stage?: string; reason?: string; det?: any; detectionCount?: number; box?: { x: number; y: number; width: number; height: number } | null }>;
 export function captureEvidenceFrame(video: HTMLVideoElement, box: { x: number; y: number; width: number; height: number }, width?: number): { photo: string; box: { x: number; y: number; width: number; height: number } } | null;

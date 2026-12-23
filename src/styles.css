@@ -314,7 +314,7 @@ button {
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.3);
   border-top-color: #fff;
-  animation: spin 0.7s linear infinite;
+  animation: spin 0.8s steps(12) infinite;
   display: inline-block;
   flex: none;
 }
@@ -2858,7 +2858,7 @@ body:has(.m-shell) {
   stroke-width: 1.6;
 }
 .scan-progress-value {
-  transition: stroke-dashoffset 300ms ease-out, stroke 300ms ease-out;
+  transition: none;
 }
 @keyframes faceShake {
   0%,
