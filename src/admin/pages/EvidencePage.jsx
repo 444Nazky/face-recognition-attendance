@@ -1,16 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import { adminApi } from '../../lib/ts/adminApi.ts';
-import { extractFaceEvidence } from '../../lib/fraudCheck.js';
 import './attendance-photo.css';
 
-const VERDICT_LABEL = { valid: 'Valid', suspect: 'Curiga', fraud: 'Fraud' };
-const VERDICT_FILTERS = [
-  ['all', 'Semua'],
-  ['valid', 'Valid'],
-  ['suspect', 'Curiga'],
-  ['fraud', 'Fraud'],
-];
 const AI_VERDICT_LABEL = { valid: 'Valid', fraud_suspected: 'Fraud Suspected', manual_review: 'Manual Review' };
 const AI_VERDICT_FILTERS = [
   ['all', 'Semua AI'],
@@ -76,22 +68,14 @@ function AiAnnotationSvg({ annotation, fit }) {
 }
 
 // Halaman penuh galeri bukti absensi; tiap kartu adalah satu record kehadiran.
-// Fraud check berjalan otomatis di latar belakang untuk foto yang belum punya
-// hasil analisis (PAD + kecocokan identitas + deteksi duplikasi foto).
+// Verdict yang ditampilkan sepenuhnya berasal dari Local AI (tabel terpisah);
+// hasil fraud check machine lama tetap tersimpan di backend untuk audit.
 export default function EvidencePage({ users, attendance }) {
   const [from, setFrom] = useState(todayLocalStr());
   const [to, setTo] = useState(todayLocalStr());
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState(null);
-  const [checks, setChecks] = useState({});
-  const [checksLoaded, setChecksLoaded] = useState(false);
-  const [filter, setFilter] = useState('all');
   const [aiFilter, setAiFilter] = useState('all');
-  const [scanning, setScanning] = useState(false);
-  const [progress, setProgress] = useState(null);
-  const [scanError, setScanError] = useState('');
-  const attemptedRef = useRef(new Set());
-  const scanningRef = useRef(false);
   const [aiChecks, setAiChecks] = useState({});
   const [aiChecksLoaded, setAiChecksLoaded] = useState(false);
   const [aiScanning, setAiScanning] = useState(false);
@@ -119,20 +103,6 @@ export default function EvidencePage({ users, attendance }) {
     }
     return `${attendance.length}:${maxId}`;
   }, [attendance]);
-
-  useEffect(() => {
-    let active = true;
-    adminApi.fraudChecks()
-      .then((res) => {
-        if (!active) return;
-        const map = {};
-        for (const c of res.checks || []) map[c.attendanceId] = c;
-        setChecks((prev) => ({ ...prev, ...map }));
-      })
-      .catch(() => { /* hasil lama tidak tersedia; semua foto akan dianalisis ulang */ })
-      .finally(() => { if (active) setChecksLoaded(true); });
-    return () => { active = false; };
-  }, [attendanceSignal]);
 
   useEffect(() => {
     let active = true;
@@ -173,21 +143,10 @@ export default function EvidencePage({ users, attendance }) {
     });
   }, [rangeRecords, userByName, query]);
 
-  const counts = useMemo(() => {
-    const result = { valid: 0, suspect: 0, fraud: 0 };
-    for (const r of evidence) {
-      const check = checks[r.id];
-      if (check) result[check.verdict] += 1;
-    }
-    return result;
-  }, [evidence, checks]);
-
   const filteredEvidence = useMemo(() => {
-    let list = evidence;
-    if (filter !== 'all') list = list.filter((r) => checks[r.id]?.verdict === filter);
-    if (aiFilter !== 'all') list = list.filter((r) => aiChecks[r.id]?.verdict === aiFilter);
-    return list;
-  }, [evidence, checks, filter, aiChecks, aiFilter]);
+    if (aiFilter === 'all') return evidence;
+    return evidence.filter((r) => aiChecks[r.id]?.verdict === aiFilter);
+  }, [evidence, aiChecks, aiFilter]);
 
   const aiCounts = useMemo(() => {
     const result = { valid: 0, fraud_suspected: 0, manual_review: 0 };
@@ -204,51 +163,6 @@ export default function EvidencePage({ users, attendance }) {
     () => attendance.filter((r) => r.photo && r.date === aiToday),
     [attendance, aiToday]
   );
-
-  const runAutoCheck = useCallback(async (targets) => {
-    if (scanningRef.current || !targets.length) return;
-    scanningRef.current = true;
-    setScanning(true);
-    setScanError('');
-    try {
-      const items = [];
-      for (let i = 0; i < targets.length; i += 1) {
-        const rec = targets[i];
-        attemptedRef.current.add(rec.id);
-        setProgress({ done: i, total: targets.length });
-        try {
-          const faceEvidence = await extractFaceEvidence(rec.photo);
-          items.push({ id: rec.id, ...faceEvidence });
-        } catch {
-          items.push({ id: rec.id, faceCount: null, box: null, descriptor: null });
-        }
-        setProgress({ done: i + 1, total: targets.length });
-      }
-      for (let start = 0; start < items.length; start += 25) {
-        const chunk = items.slice(start, start + 25);
-        const res = await adminApi.runFraudCheck(chunk);
-        setChecks((prev) => {
-          const next = { ...prev };
-          for (const c of res.checks || []) next[c.attendanceId] = c;
-          return next;
-        });
-      }
-    } catch (err) {
-      setScanError(err.message || 'Pemeriksaan fraud otomatis gagal.');
-    } finally {
-      scanningRef.current = false;
-      setScanning(false);
-      setProgress(null);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!checksLoaded || scanning) return;
-    const targets = rangeRecords.filter(
-      (r) => r.photo && !checks[r.id] && !attemptedRef.current.has(r.id)
-    );
-    if (targets.length) runAutoCheck(targets);
-  }, [checksLoaded, scanning, rangeRecords, checks, runAutoCheck]);
 
   const runLocalAiCheck = useCallback(async (targets) => {
     if (aiScanningRef.current || !targets.length) return;
@@ -288,12 +202,6 @@ export default function EvidencePage({ users, attendance }) {
     if (targets.length) runLocalAiCheck(targets);
   }, [aiChecksLoaded, aiScanning, todayAiRecords, aiChecks, runLocalAiCheck]);
 
-  function recheckFraud() {
-    if (scanningRef.current) return;
-    const targets = rangeRecords.filter((r) => Boolean(r.photo));
-    if (targets.length) runAutoCheck(targets);
-  }
-
   function recheckLocalAi() {
     if (aiScanningRef.current) return;
     const targets = todayAiRecords;
@@ -324,7 +232,6 @@ export default function EvidencePage({ users, attendance }) {
     if (value && value < from) setFrom(value);
   }
 
-  const previewCheck = preview ? checks[preview.id] : null;
   const previewAiCheck = preview ? aiChecks[preview.id] : null;
 
   return (
@@ -353,36 +260,15 @@ export default function EvidencePage({ users, attendance }) {
             <p>{evidence.length} foto bukti · {from === to ? from : `${from} – ${to}`}</p>
           </div>
           <div className="evidence-head-actions">
-            {scanning && progress && (
-              <span className="panel-sub evidence-auto-status"><span className="spinner dark" /> Menganalisis otomatis {progress.done}/{progress.total} foto...</span>
-            )}
             {aiScanning && aiProgress && (
               <span className="panel-sub evidence-auto-status"><span className="spinner dark" /> Local AI hari ini {aiProgress.done}/{aiProgress.total}</span>
             )}
-            <button type="button" className="btn sm ghost" onClick={recheckFraud} disabled={scanning || !rangeRecords.some((r) => r.photo)}>
-              <Icon name="refresh" size={14} /> Cek Ulang Fraud
-            </button>
             <button type="button" className="btn sm ghost" onClick={recheckLocalAi} disabled={aiScanning || todayAiRecords.length === 0} title={`Local AI hanya memeriksa foto absensi tanggal ${aiToday}`}>
               <Icon name="refresh" size={14} /> Cek Ulang Local AI Hari Ini
             </button>
           </div>
         </div>
 
-        <div className="evidence-toolbar">
-          {VERDICT_FILTERS.map(([key, label]) => {
-            const count = key === 'all' ? evidence.length : counts[key];
-            return (
-              <button
-                key={key}
-                type="button"
-                className={`evidence-chip evidence-chip-${key}${filter === key ? ' is-active' : ''}`}
-                onClick={() => setFilter(key)}
-              >
-                {label} <span>{count}</span>
-              </button>
-            );
-          })}
-        </div>
         <div className="evidence-toolbar evidence-ai-toolbar">
           <span className="evidence-ai-label">Local AI (Evaluasi)</span>
           {AI_VERDICT_FILTERS.map(([key, label]) => {
@@ -400,7 +286,6 @@ export default function EvidencePage({ users, attendance }) {
           })}
           <span className="evidence-ai-note">Hanya memindai absensi hari ini ({aiToday}, {todayAiRecords.length} foto) · selalu aktif otomatis di server & lokal/offline · mode evaluasi, tidak mengubah status absensi</span>
         </div>
-        {scanError && <p className="form-error" style={{ padding: '0 18px' }}>{scanError}</p>}
         {aiScanError && <p className="form-error" style={{ padding: '0 18px' }}>{aiScanError}</p>}
 
         {filteredEvidence.length === 0 ? (
@@ -413,10 +298,9 @@ export default function EvidencePage({ users, attendance }) {
           <div className="evidence-grid evidence-grid-page">
             {filteredEvidence.map((a) => {
               const u = userByName.get(a.username);
-              const check = checks[a.id];
               const aiCheck = aiChecks[a.id];
               return (
-                <article key={a.id} className={`evidence-card evidence-card-page${check ? ` is-${check.verdict}` : ''}${aiCheck && aiCheck.verdict !== 'valid' ? ` has-ai-${aiCheck.verdict}` : ''}`} data-attendance-id={a.id}>
+                <article key={a.id} className={`evidence-card evidence-card-page${aiCheck && aiCheck.verdict !== 'valid' ? ` has-ai-${aiCheck.verdict}` : ''}`} data-attendance-id={a.id}>
                   <button type="button" className={`evidence-thumb${aiCheck ? ` has-ai-mark has-ai-${aiCheck.verdict}` : ''}`} onClick={() => setPreview(a)} title={`Perbesar foto ${a.name}`} aria-label={`Perbesar foto ${a.name}`}>
                     <img src={a.photo} alt={`Bukti absensi ${a.name}`} loading="lazy" />
                     {aiCheck?.annotation && <AiAnnotationSvg annotation={aiCheck.annotation} fit="cover" />}
@@ -426,7 +310,6 @@ export default function EvidencePage({ users, attendance }) {
                         <span>{aiCheck.confidence}%</span>
                       </span>
                     )}
-                    {check && <span className={`evidence-badge evidence-badge-${check.verdict}`}>{VERDICT_LABEL[check.verdict]}</span>}
                   </button>
                   <div className="evidence-meta">
                     <strong>{a.name}</strong>
@@ -436,13 +319,9 @@ export default function EvidencePage({ users, attendance }) {
                     <div className="evidence-tags">
                       <span className={`badge ${a.type === 'in' ? 'ok' : 'wfa'}`}>{a.type === 'in' ? 'Masuk' : 'Pulang'}</span>
                       {a.matchScore != null && <span className="badge">Skor {a.matchScore}%</span>}
-                      {check && <span className={`badge evidence-verdict-badge is-${check.verdict}`}>{VERDICT_LABEL[check.verdict]} · {check.score}%</span>}
                       {aiCheck && <span className={`badge evidence-ai-verdict is-${aiCheck.verdict}`}>Local AI {AI_VERDICT_LABEL[aiCheck.verdict]} · {aiCheck.confidence}%</span>}
                       <span className="badge">#{a.id}</span>
                     </div>
-                    {check?.reasons?.length > 0 && (
-                      <span className="evidence-reason">{check.reasons.map((r) => r.message).join(' ')}</span>
-                    )}
                     {aiCheck?.reasons?.length > 0 && aiCheck.verdict !== 'valid' && (
                       <div className={`evidence-ai-reason-box is-${aiCheck.verdict}`}>
                         <strong>{aiCheck.verdict === 'fraud_suspected' ? 'Alasan masuk Fraud Suspected' : 'Alasan masuk Manual Review'}</strong>
@@ -535,22 +414,6 @@ export default function EvidencePage({ users, attendance }) {
                   <span className="fraud-metrics">Pemeriksa Local AI hanya untuk absensi hari ini ({aiToday}).</span>
                 )}
                 {vlmError && <p className="form-error">{vlmError}</p>}
-              </div>
-            )}
-            {previewCheck && (
-              <div className={`fraud-summary is-${previewCheck.verdict}`}>
-                <strong>{VERDICT_LABEL[previewCheck.verdict]} · skor keaslian {previewCheck.score}%</strong>
-                {previewCheck.reasons.length > 0 ? (
-                  <ul>
-                    {previewCheck.reasons.map((r) => <li key={r.code}>{r.message}</li>)}
-                  </ul>
-                ) : (
-                  <p>Semua pemeriksaan lolos: wajah cocok dengan data master, anti-spoof lolos, dan tidak ada duplikasi foto.</p>
-                )}
-                <span className="fraud-metrics">
-                  Wajah: {previewCheck.faceCount ?? '-'} · Kecocokan identitas: {previewCheck.identityScore != null ? `${previewCheck.identityScore}%` : '-'} · PAD crop lebar: {previewCheck.padScore != null ? `${Math.round(previewCheck.padScore * 100)}%` : '-'}
-                  {previewCheck.duplicateOf.length ? ` · Duplikat/mirip #${previewCheck.duplicateOf.join(', #')}` : ''}
-                </span>
               </div>
             )}
           </div>
