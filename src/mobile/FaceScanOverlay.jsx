@@ -290,6 +290,8 @@ export default function FaceScanOverlay({
           name: match.name || '',
           nip: match.nip || '',
           department: match.department || '',
+          kemandoran: match.kemandoran || '',
+          position: match.position || '',
         });
         setToastInfo({
           key: record.id,
@@ -625,6 +627,14 @@ export default function FaceScanOverlay({
               <div className="scan-id-box">
                 <span className="scan-id-box-label">Departemen</span>
                 <strong className="scan-id-box-value">{verifiedUser.department || '-'}</strong>
+              </div>
+              <div className="scan-id-box">
+                <span className="scan-id-box-label">Kemandoran</span>
+                <strong className="scan-id-box-value">{verifiedUser.kemandoran || '-'}</strong>
+              </div>
+              <div className="scan-id-box">
+                <span className="scan-id-box-label">Jabatan</span>
+                <strong className="scan-id-box-value">{verifiedUser.position || '-'}</strong>
               </div>
             </div>
           </div>

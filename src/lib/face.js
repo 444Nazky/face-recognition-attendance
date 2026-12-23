@@ -192,9 +192,11 @@ export function identifyBestMatch(descriptor, users) {
       top = {
         ...match,
         username: candidate.username,
+        employeeId: candidate.employeeId || candidate.employee_id || candidate.nip || '',
         name: candidate.name,
         nip: candidate.nip || '',
         department: candidate.department || '',
+        kemandoran: candidate.kemandoran || '',
         position: candidate.position || '',
       };
     }
