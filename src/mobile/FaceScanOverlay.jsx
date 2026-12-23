@@ -79,9 +79,12 @@ export default function FaceScanOverlay({
   const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
   const [verifiedUser, setVerifiedUser] = useState(null);
-  // Progres ring diubah per langkah diskrit (pixel by pixel), tanpa transisi glide.
+  // Progres ring dihitung dari waktu loading (pixel by pixel) sejak overlay
+  // dibuka, sehingga ring sudah mulai bergerak sebelum absen selesai.
   const [ringProgress, setRingProgress] = useState(0);
   const ringTargetRef = useRef(0);
+  const ringStartRef = useRef(Date.now());
+  const ringDoneRef = useRef(false);
 
   const stageRef = useRef(null);
   const videoRef = useRef(null);
@@ -113,11 +116,15 @@ export default function FaceScanOverlay({
   useEffect(() => {
     const id = setInterval(() => {
       setRingProgress((prev) => {
-        const target = ringTargetRef.current;
+        const elapsed = Date.now() - ringStartRef.current;
+        const target = ringDoneRef.current
+          ? 100
+          : Math.min(99, Math.floor((elapsed / 2000) * 99));
         if (prev === target) return prev;
-        return prev < target ? Math.min(target, prev + 1) : Math.max(target, prev - 1);
+        const step = ringDoneRef.current ? 4 : 1;
+        return prev < target ? Math.min(target, prev + step) : Math.max(target, prev - step);
       });
-    }, 8);
+    }, 16);
     return () => clearInterval(id);
   }, []);
 
@@ -199,6 +206,7 @@ export default function FaceScanOverlay({
       evidenceRef.current = [];
       lastEvidenceAtRef.current = 0;
       ringTargetRef.current = 0;
+      ringStartRef.current = Date.now();
       setRingProgress(0);
       clearFaceDeadline();
       setProgress(0);
@@ -498,12 +506,13 @@ export default function FaceScanOverlay({
   const tone = phase === 'success' ? 'success' : phase === 'error' ? 'error' : phase === 'scanning' ? 'scanning' : 'idle';
   const failed = phase === 'error';
   const ringDone = phase === 'success' || failed;
+  ringDoneRef.current = ringDone;
   ringTargetRef.current = ringDone ? 100 : progress;
   const ringColor = phase === 'success'
     ? '#10B981'
     : failed
       ? '#EF4444'
-      : progress > 0
+      : ringProgress > 0
         ? '#2563EB'
         : '#9CA3AF';
   const statusText = fatalError

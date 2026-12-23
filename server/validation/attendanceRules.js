@@ -48,17 +48,21 @@ export function validateDuplicateAttendance({ existing = [], username, date, typ
   if (eventUuid && rows.some((row) => row.event_uuid && row.event_uuid === eventUuid)) {
     return { ok: false, reason: 'Absensi dengan ID yang sama sudah tercatat (duplikat).' };
   }
-  const duplicate = rows.find(
+  const daily = rows.filter(
     (row) =>
-      String(row.username || '').trim().toLowerCase() === normalizedUser &&
-      row.date === date &&
-      row.type === type,
+      String(row.username || '').trim().toLowerCase() === normalizedUser && row.date === date,
   );
-  if (duplicate) {
-    return {
-      ok: false,
-      reason: type === 'in' ? 'Absensi masuk hari ini sudah tercatat.' : 'Absensi pulang hari ini sudah tercatat.',
-    };
+  if (daily.length) {
+    // Tahap development: izinkan looping masuk -> pulang -> masuk -> pulang.
+    // Yang dicegah hanya absen berurutan dengan tipe sama.
+    const sorted = [...daily].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
+    const last = sorted[sorted.length - 1];
+    if (last.type === type) {
+      return {
+        ok: false,
+        reason: type === 'in' ? 'Absensi masuk harus didahului absen pulang.' : 'Absensi pulang harus didahului absen masuk.',
+      };
+    }
   }
   return { ok: true, reason: '' };
 }

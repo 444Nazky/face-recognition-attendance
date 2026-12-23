@@ -479,7 +479,7 @@ app.post('/api/attendance', async (req, res) => {
       faceDescriptors: resolveFaceDescriptors(row),
     }));
     const existingRows = db
-      .prepare('SELECT event_uuid, username, date, type FROM attendance WHERE username = ? OR (event_uuid IS NOT NULL AND event_uuid = ?)')
+      .prepare('SELECT id, event_uuid, username, date, type FROM attendance WHERE username = ? OR (event_uuid IS NOT NULL AND event_uuid = ?) ORDER BY id ASC')
       .all(normalizedUsername, String(body.eventUuid || ''));
     const locations = db.prepare('SELECT * FROM locations ORDER BY active DESC, name ASC').all();
     const now = new Date();

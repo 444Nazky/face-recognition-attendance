@@ -92,8 +92,8 @@ describe('validasi server absensi', () => {
     expect(resolveServerTime({ clientTimestamp: 'not-a-date', now })).toMatchObject({ ok: false });
   });
 
-  it('Duplicate Attendance mencegah absensi ganda', () => {
-    const existing = [{ event_uuid: 'evt-1', username: 'budi', date: '2026-12-23', type: 'in' }];
+  it('Duplicate Attendance mencegah absensi ganda tetapi mengizinkan looping masuk-pulang-masuk', () => {
+    const existing = [{ id: 1, event_uuid: 'evt-1', username: 'budi', date: '2026-12-23', type: 'in' }];
     expect(
       validateDuplicateAttendance({ existing, username: 'budi', date: '2026-12-23', type: 'in', eventUuid: 'evt-2' }),
     ).toMatchObject({ ok: false });
@@ -103,6 +103,14 @@ describe('validasi server absensi', () => {
     expect(
       validateDuplicateAttendance({ existing, username: 'sari', date: '2026-12-23', type: 'in', eventUuid: 'evt-1' }),
     ).toMatchObject({ ok: false });
+    const afterOut = [
+      ...existing,
+      { id: 2, event_uuid: 'evt-2', username: 'budi', date: '2026-12-23', type: 'out' },
+    ];
+    // Looping development: setelah pulang boleh absen masuk lagi.
+    expect(
+      validateDuplicateAttendance({ existing: afterOut, username: 'budi', date: '2026-12-23', type: 'in', eventUuid: 'evt-4' }),
+    ).toMatchObject({ ok: true });
   });
 
   it('PAD evidence memisahkan liveness, photo, screen, dan video replay', () => {
