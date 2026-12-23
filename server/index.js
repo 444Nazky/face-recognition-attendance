@@ -101,13 +101,24 @@ function resolveFaceDescriptors(row) {
   // approved yang dipublikasikan ke mobile. Data face_descriptors lama yang
   // tidak punya template approved (mis. user berstatus Belum terdaftar di
   // dashboard) tidak boleh terbawa ke mobile.
-  if (!row?.employee_id) return [];
+  if (!row?.employee_id && row?.id == null) return [];
   try {
-    const tpl = db
-      .prepare(
-        "SELECT embedding FROM biometric_templates WHERE employee_id = ? AND status = 'approved' ORDER BY template_version DESC LIMIT 1",
-      )
-      .get(row.employee_id);
+    // biometric_templates.employee_id merujuk ke users.id (dipakai dashboard),
+    // jadi cocokkan lewat id dulu lalu employee_id sebagai fallback.
+    let tpl = row.id != null
+      ? db
+          .prepare(
+            "SELECT embedding FROM biometric_templates WHERE employee_id = ? AND status = 'approved' ORDER BY template_version DESC LIMIT 1",
+          )
+          .get(row.id)
+      : null;
+    if (!tpl && row.employee_id) {
+      tpl = db
+        .prepare(
+          "SELECT embedding FROM biometric_templates WHERE employee_id = ? AND status = 'approved' ORDER BY template_version DESC LIMIT 1",
+        )
+        .get(row.employee_id);
+    }
     const embedding = tpl ? safeJson(tpl.embedding, []) : [];
     return Array.isArray(embedding) ? embedding : [];
   } catch {
