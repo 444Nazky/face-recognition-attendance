@@ -19,8 +19,9 @@ describe('validasi wajah mobile', () => {
 
   it('memastikan wajah sepenuhnya berada di dalam bingkai lingkaran', () => {
     expect(isFaceFullyInsideScanFrame({ x: 170, y: 220, width: 140, height: 200 }, 480, 640)).toBe(true);
+    // Wajah dekat kamera (besar, memenuhi bingkai) tetap bisa scan selama di tengah.
+    expect(isFaceFullyInsideScanFrame({ x: 40, y: 120, width: 400, height: 400 }, 480, 640)).toBe(true);
     expect(isFaceFullyInsideScanFrame({ x: 0, y: 220, width: 140, height: 200 }, 480, 640)).toBe(false);
-    expect(isFaceFullyInsideScanFrame({ x: 40, y: 120, width: 400, height: 400 }, 480, 640)).toBe(false);
     expect(isFaceFullyInsideScanFrame(null, 480, 640)).toBe(false);
   });
 

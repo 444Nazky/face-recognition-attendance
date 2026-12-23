@@ -27,9 +27,20 @@ export function isFaceFullyInsideScanFrame(box, frameWidth, frameHeight, ratio =
   const h = Number(box.height);
   if (![width, height, x, y, w, h, ratio].every((value) => Number.isFinite(value))) return false;
   if (width <= 0 || height <= 0 || w <= 0 || h <= 0 || ratio <= 0) return false;
+  const minDim = Math.min(width, height);
   const cx = width / 2;
   const cy = height / 2;
-  const radius = Math.min(width, height) * ratio;
+  const boxCx = x + w / 2;
+  const boxCy = y + h / 2;
+  const offset = Math.hypot(boxCx - cx, boxCy - cy);
+  const faceSize = Math.max(w, h);
+  // Wajah terlalu kecil/jauh atau pusat wajah keluar dari area tengah bingkai.
+  if (faceSize < minDim * 0.14) return false;
+  if (offset > minDim * 0.22) return false;
+  // Wajah dekat kamera boleh memenuhi/melampaui tepi bingkai selama
+  // pusat wajah tetap di area tengah (tidak memaksa seluruh sudut kotak masuk).
+  if (faceSize >= minDim * 0.55) return true;
+  const radius = minDim * ratio;
   return [
     [x, y],
     [x + w, y],

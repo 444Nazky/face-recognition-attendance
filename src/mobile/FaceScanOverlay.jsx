@@ -27,8 +27,8 @@ const FEEDBACK_MS = 2500;
 const SCAN_TICK_MS = 16;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
-// Wajah tidak dikenal harus dilaporkan maksimal 4 detik.
-const UNKNOWN_FACE_TIMEOUT_MS = 3500;
+// Wajah tidak dikenal harus dilaporkan maksimal 2 detik.
+const UNKNOWN_FACE_TIMEOUT_MS = 2000;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 48;
 const RING_STROKE = 1.6;
@@ -343,15 +343,6 @@ export default function FaceScanOverlay({
           setPhase('scanning');
           if (!scanStartRef.current) scanStartRef.current = nowMs;
 
-          // Kumpulkan bukti beberapa frame untuk validasi liveness/spoof server.
-          if (evidenceRef.current.length < 3 && nowMs - lastEvidenceAtRef.current >= 120) {
-            const frame = captureEvidenceFrame(video, box, 640);
-            if (frame?.photo) {
-              evidenceRef.current.push({ ...frame, ts: nowMs });
-              lastEvidenceAtRef.current = nowMs;
-            }
-          }
-
           const rawDescriptor = Array.from(det.descriptor);
           const previousAvg =
             samplesRef.current.length >= 2 ? averageDescriptors(samplesRef.current) : null;
@@ -388,9 +379,16 @@ export default function FaceScanOverlay({
           setProgress(Math.min(99, Math.round((sampleRatio * 0.5 + stableRatio * 0.5) * 100)));
 
           const scanElapsed = Date.now() - (faceSeenAtRef.current || Date.now());
-          if (!isMatch && scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
-            triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
-          } else if (fullWindow && isMatch && stableRef.current >= SCAN_STABLE_FRAMES) {
+          const readyMatch = fullWindow && isMatch && stableRef.current >= SCAN_STABLE_FRAMES;
+          if (readyMatch) {
+            // Kumpulkan bukti frame hanya setelah identitas cocok agar scan cepat.
+            if (evidenceRef.current.length < 2 && nowMs - lastEvidenceAtRef.current >= 80) {
+              const frame = captureEvidenceFrame(video, box, 640);
+              if (frame?.photo) {
+                evidenceRef.current.push({ ...frame, ts: nowMs });
+                lastEvidenceAtRef.current = nowMs;
+              }
+            }
             // Validasi per wajah: tipe absen harus sesuai status hari ini.
             const state = getDailyState(match.username, recordsRef.current, todayStr());
             if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
@@ -400,6 +398,14 @@ export default function FaceScanOverlay({
                 state.outRec ? 'Anda sudah absen pulang' : 'Anda belum absen masuk hari ini',
                 state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
               );
+            } else if (scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
+              if (!guardRef.current) {
+                triggerError('Pemeriksaan lokasi belum selesai', 'Coba lagi.');
+              } else if (evidenceRef.current.length >= 2) {
+                triggerSuccess(match, descriptor);
+              } else {
+                triggerError('Pemindaian terlalu lama', 'Tahan posisi wajah lalu coba lagi.');
+              }
             } else if (evidenceRef.current.length < 2) {
               setHintText('Memeriksa keaslian wajah...');
             } else if (!guardRef.current) {
@@ -407,6 +413,8 @@ export default function FaceScanOverlay({
             } else {
               triggerSuccess(match, descriptor);
             }
+          } else if (scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
+            triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
           }
         } else {
           if ((scan.detectionCount || 0) > 0) {
@@ -429,6 +437,10 @@ export default function FaceScanOverlay({
         }
       } catch (err) {
         console.warn('face detect error', err);
+        if (runRef.current && !cancelled && !settledRef.current) {
+          setHintText('Pemindaian gagal — coba lagi');
+          setPhase('ready');
+        }
       } finally {
         busyRef.current = false;
       }
