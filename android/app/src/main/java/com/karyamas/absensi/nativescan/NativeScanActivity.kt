@@ -1129,6 +1129,9 @@ class NativeScanActivity : AppCompatActivity() {
         val subtitle = decision.optString("subtitle").trim()
         val kind = decision.optString("kind")
         if (success) {
+            // Halaman scan tetap terbuka setelah absen berhasil agar kartu
+            // informasi karyawan terlihat dan pemindaian bisa berlanjut.
+            looping = true
             stopScreenShake()
             overlayView.setProgressColor(colorSuccess)
             overlayView.setProgress(100f)
