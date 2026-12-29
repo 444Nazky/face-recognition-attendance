@@ -9,8 +9,9 @@ object PadPolicy {
     const val MAX_WAIT_MS = 6000L
     // Ambang keputusan akhir: wajah asli lolos bila skor real (setelah buang
     // outlier bawah + median) >=0.46, rata-rata >=0.40, median >=0.28, dan
-    // crop lebar (skala 1.9) tidak didominasi fake (median >=0.35). Fake bila
+    // crop lebar (skala 3.5) tidak didominasi fake (median >=0.35). Fake bila
     // rata-rata <=0.35 & median <=0.28 atau crop lebar median <=0.25.
+    // Model v2 (retrained Ubuntu) memisahkan live >=0.976 dan spoof <=0.001.
     const val REAL_MEAN_MIN = 0.46
     const val REAL_FLOOR_MEAN = 0.40
     const val REAL_MEDIAN_MIN = 0.28

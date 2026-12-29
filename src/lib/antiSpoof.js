@@ -7,18 +7,22 @@
 //   label = argmax(softmax(logits)); label 0 = REAL, label 1 = FAKE.
 // Preprocessing mirrors the custom FaceAPI demo (webcam.js): square face crop
 // around the detection box, resize onto a 128x128 canvas, RGB planes in 0..1
-// CHW. Three crop scales [1.3, 1.7, 1.9] are combined with geometric mean so a
-// screen replay that looks real in a tight face crop (1.3) but fake when the
-// larger crop includes the screen/frame (1.7-1.9) is rejected, while real faces
+// CHW. Three crop scales [2.9, 3.2, 3.5] are combined with geometric mean so a
+// screen replay that looks real in a tight face crop (2.9) but fake when the
+// larger crop includes the screen/frame (3.2-3.5) is rejected, while real faces
 // score high across all scales. Area outside the camera frame is
 // edge-replicated (not black) because large black borders on close-up faces
 // make the model misclassify a real face as fake.
+//
+// Model v2 = MiniFASNetV2SE hasil fine-tune ulang di Ubuntu (CPU) pada 297
+// foto bukti absensi internal (273 live + 24 spoof) + augmentasi replay/print
+// sintetis, memakai checklist wide-crop 3.2 (lihat benchmarks/tools/antispoof_finetune.py).
 
 export const ANTISPOOF_MODEL_PATH = '/models/antispoof/AntiSpoofing_bin_1.5_128.onnx';
 export const ANTISPOOF_ORT_SCRIPT_PATH = '/ort/ort.min.js';
 export const ANTISPOOF_ORT_WASM_BASE = '/ort/';
 export const ANTISPOOF_INPUT_SIZE = 128;
-export const ANTISPOOF_CROP_SCALES = [1.3, 1.7, 1.9];
+export const ANTISPOOF_CROP_SCALES = [2.9, 3.2, 3.5];
 export const ANTISPOOF_MIN_FACE_SIZE = 48;
 export const ANTISPOOF_LICENSE_STATUS = 'EXPERIMENTAL_INTERNAL_VALIDATION_ONLY';
 

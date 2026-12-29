@@ -16,7 +16,7 @@ import kotlin.math.min
 /**
  * Passive anti-spoofing (MiniFASNet 128) memakai ONNX Runtime Android agar
  * hasil inferensi identik dengan ONNX Runtime Web di mode dev/web.
- * Preprocessing: crop persegi di sekitar kotak wajah skala [1.3, 1.7, 1.9],
+ * Preprocessing: crop persegi di sekitar kotak wajah skala [2.9, 3.2, 3.5],
  * tepi di luar frame direplikasi, resize bilinear 128x128 RGB /255 CHW,
  * lalu softmax real dan geometric mean antar skala.
  */
@@ -193,6 +193,6 @@ class PadDetector(context: Context) : Closeable {
     private companion object {
         const val MODEL_ASSET = "public/models/antispoof/AntiSpoofing_bin_1.5_128.onnx"
         const val INPUT_SIZE = 128
-        val CROP_SCALES = floatArrayOf(1.3f, 1.7f, 1.9f)
+        val CROP_SCALES = floatArrayOf(2.9f, 3.2f, 3.5f)
     }
 }
