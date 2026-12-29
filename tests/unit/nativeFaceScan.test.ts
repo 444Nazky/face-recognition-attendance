@@ -9,6 +9,7 @@ import {
   NativeFaceScan,
   buildAttendanceRecord,
   isVerifiedMatch,
+  nativeSuccessToastTitle,
   notificationForNativeResult,
   selectNativeImages,
   shouldUseNativeFaceScan,
@@ -164,5 +165,11 @@ describe('native face scan helpers', () => {
     expect(isVerifiedMatch({ score: 94.9 }, 95)).toBe(false);
     expect(isVerifiedMatch({ score: 95 }, 95)).toBe(true);
     expect(isVerifiedMatch({ score: Number.NaN }, 95)).toBe(false);
+  });
+
+  it('formats success toast title like polosan notification', () => {
+    expect(nativeSuccessToastTitle('naski', 'in')).toBe('naski - Absen Masuk');
+    expect(nativeSuccessToastTitle('naski', 'out')).toBe('naski - Absen Pulang');
+    expect(nativeSuccessToastTitle('  ', 'out')).toBe('Karyawan - Absen Pulang');
   });
 });

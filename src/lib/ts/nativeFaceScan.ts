@@ -18,6 +18,8 @@ export interface NativeScanDecisionUser {
   name?: string;
   nip?: string;
   department?: string;
+  kemandoran?: string;
+  position?: string;
 }
 
 export interface NativeScanDecision {
@@ -25,6 +27,8 @@ export interface NativeScanDecision {
   kind?: string;
   title?: string;
   subtitle?: string;
+  toastTitle?: string;
+  toastSubtitle?: string;
   user?: NativeScanDecisionUser;
 }
 
@@ -82,6 +86,12 @@ export function validateAttendanceRequest(
     name,
   });
   return decision.ok ? null : { title: decision.title ?? '', subtitle: decision.subtitle ?? '' };
+}
+
+/** Judul toast sukses yang sama dengan notifikasi scan versi polosan. */
+export function nativeSuccessToastTitle(name?: string, mode?: string): string {
+  const who = String(name || '').trim() || 'Karyawan';
+  return `${who} - Absen ${mode === 'out' ? 'Pulang' : 'Masuk'}`;
 }
 
 export interface NativeScanNotice {

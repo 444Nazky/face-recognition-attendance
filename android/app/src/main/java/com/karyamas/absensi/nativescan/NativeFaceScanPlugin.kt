@@ -67,6 +67,10 @@ class NativeFaceScanPlugin : Plugin() {
         decision.put("kind", call.getString("kind") ?: "")
         decision.put("title", call.getString("title") ?: "")
         decision.put("subtitle", call.getString("subtitle") ?: "")
+        for (key in listOf("toastTitle", "toastSubtitle")) {
+            val value = call.getString(key)
+            if (!value.isNullOrEmpty()) decision.put(key, value)
+        }
         val user = call.getObject("user")
         if (user != null) decision.put("user", user)
         val accepted = dispatchDecision(decision)

@@ -39,6 +39,7 @@ import {
 import {
   NativeFaceScan,
   isVerifiedMatch,
+  nativeSuccessToastTitle,
   notificationForNativeResult,
   selectNativeImages,
   shouldUseNativeFaceScan,
@@ -1267,6 +1268,8 @@ export default function MobileApp() {
             status: 'success',
             title: 'Berhasil',
             subtitle: '',
+            toastTitle: nativeSuccessToastTitle(match.name, mode),
+            toastSubtitle: 'Berhasil',
             user: {
               name: match.name || '',
               nip: match.nip || '',

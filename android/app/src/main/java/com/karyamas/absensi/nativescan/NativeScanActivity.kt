@@ -43,6 +43,10 @@ import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -98,6 +102,9 @@ class NativeScanActivity : AppCompatActivity() {
     private lateinit var cardName: TextView
     private lateinit var cardNip: TextView
     private lateinit var cardDept: TextView
+    private lateinit var cardKemandoran: TextView
+    private lateinit var cardJabatan: TextView
+    private lateinit var scanToast: ScanToastView
     private var shakeTarget: View? = null
     private var shakeRunnable: Runnable? = null
 
@@ -238,8 +245,7 @@ class NativeScanActivity : AppCompatActivity() {
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val root = FrameLayout(this).apply {
             setBackgroundColor(Color.WHITE)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -252,6 +258,13 @@ class NativeScanActivity : AppCompatActivity() {
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
         }
 
         val compact = resources.displayMetrics.heightPixels < dp(700)
@@ -417,8 +430,21 @@ class NativeScanActivity : AppCompatActivity() {
         body.addView(statusText)
         body.addView(subtitleText)
         shakeTarget = body
-        root.addView(topBar)
-        root.addView(body)
+        content.addView(topBar)
+        content.addView(body)
+        root.addView(content)
+        scanToast = ScanToastView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            ).apply {
+                leftMargin = dp(16)
+                rightMargin = dp(16)
+                bottomMargin = dp(20)
+            }
+        }
+        root.addView(scanToast)
         setContentView(root)
     }
 
@@ -530,6 +556,31 @@ class NativeScanActivity : AppCompatActivity() {
             },
         )
         card.addView(grid)
+
+        val grid2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(6)
+            }
+        }
+        cardKemandoran = TextView(this)
+        cardJabatan = TextView(this)
+        val kemandoranBox = buildIdCardBox("Kemandoran", cardKemandoran, mono = false)
+        val jabatanBox = buildIdCardBox("Jabatan", cardJabatan, mono = false)
+        grid2.addView(
+            kemandoranBox,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        grid2.addView(
+            jabatanBox,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(6)
+            },
+        )
+        card.addView(grid2)
         return card
     }
 
@@ -1059,6 +1110,8 @@ class NativeScanActivity : AppCompatActivity() {
             if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
             showResultPhoto(null)
             stopScreenShake()
+            if (::scanToast.isInitialized) scanToast.hideToast()
+            if (::statusText.isInitialized) statusText.visibility = View.VISIBLE
             if (::frameLoadingView.isInitialized) {
                 frameLoadingView.setActive(true)
                 frameLoadingView.visibility = View.VISIBLE
@@ -1135,22 +1188,46 @@ class NativeScanActivity : AppCompatActivity() {
             stopScreenShake()
             overlayView.setProgressColor(colorSuccess)
             overlayView.setProgress(100f)
-            statusText.text = title.ifBlank { "Berhasil" }
-            statusText.setTextColor(colorSuccess)
+            // Sama seperti versi polosan: teks status diganti toast bawah.
+            statusText.visibility = View.GONE
             subtitleText.visibility = View.GONE
-            showIdCard(decision.optJSONObject("user"))
+            val user = decision.optJSONObject("user")
+            showIdCard(user)
+            val toastTitle = decision.optString("toastTitle").trim().ifBlank {
+                val who = user?.optString("name")?.trim().orEmpty()
+                if (who.isNotBlank()) "$who - Absen" else title.ifBlank { "Berhasil" }
+            }
+            val toastSubtitle = decision.optString("toastSubtitle").trim().ifBlank {
+                title.ifBlank { "Berhasil" }
+            }
+            showScanToast(true, toastTitle, toastSubtitle)
         } else {
             val spoof = kind == "spoof"
             val tone = if (spoof) colorWarning else colorError
             overlayView.setProgressColor(if (spoof) colorSpoofFrame else colorError)
             overlayView.setProgress(100f)
             hideIdCardInternal()
+            statusText.visibility = View.VISIBLE
             statusText.text = title.ifBlank { "Pemindaian gagal" }
             statusText.setTextColor(tone)
             subtitleText.text = subtitle
             subtitleText.setTextColor(tone)
             subtitleText.visibility = if (subtitle.isNotEmpty()) View.VISIBLE else View.GONE
             startScreenShake()
+            showScanToast(false, title.ifBlank { "Pemindaian gagal" }, subtitle)
+        }
+    }
+
+    private fun showScanToast(success: Boolean, title: String, subtitle: String) {
+        if (!::scanToast.isInitialized) return
+        val formatted = SimpleDateFormat("HH:mm:ss", Locale.ENGLISH).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+        }.format(Date())
+        val time = "$formatted WIB"
+        if (success) {
+            scanToast.showSuccess(title, subtitle, time, cooldownMs)
+        } else {
+            scanToast.showError(title, subtitle, time, cooldownMs)
         }
     }
 
@@ -1198,6 +1275,12 @@ class NativeScanActivity : AppCompatActivity() {
         if (::cardName.isInitialized) cardName.text = name
         if (::cardNip.isInitialized) cardNip.text = user.optString("nip").trim().ifBlank { "-" }
         if (::cardDept.isInitialized) cardDept.text = user.optString("department").trim().ifBlank { "-" }
+        if (::cardKemandoran.isInitialized) {
+            cardKemandoran.text = user.optString("kemandoran").trim().ifBlank { "-" }
+        }
+        if (::cardJabatan.isInitialized) {
+            cardJabatan.text = user.optString("position").trim().ifBlank { "-" }
+        }
         idCardView.visibility = View.VISIBLE
     }
 
@@ -1259,6 +1342,7 @@ class NativeScanActivity : AppCompatActivity() {
     private fun resetForNextAttempt() {
         stopScreenShake()
         hideIdCardInternal()
+        if (::scanToast.isInitialized) scanToast.hideToast()
         if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
         if (::frameLoadingView.isInitialized) {
             frameLoadingView.setActive(false)
@@ -1266,6 +1350,7 @@ class NativeScanActivity : AppCompatActivity() {
         }
         showResultPhoto(null)
         if (::statusText.isInitialized) {
+            statusText.visibility = View.VISIBLE
             statusText.text = STATUS_POSITION
             statusText.setTextColor(colorText)
         }
@@ -1541,6 +1626,7 @@ class NativeScanActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         if (::frameLoadingView.isInitialized) frameLoadingView.setActive(false)
+        if (::scanToast.isInitialized) scanToast.hideToast()
         if (::resultPhotoView.isInitialized) showResultPhoto(null)
         restoreBrightness()
         cleanup()
