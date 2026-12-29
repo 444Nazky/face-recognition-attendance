@@ -11,6 +11,7 @@ import {
   isVerifiedMatch,
   nativeSuccessToastTitle,
   notificationForNativeResult,
+  selectNativeDescriptor,
   selectNativeImages,
   shouldUseNativeFaceScan,
   validateAttendanceRequest,
@@ -171,5 +172,15 @@ describe('native face scan helpers', () => {
     expect(nativeSuccessToastTitle('naski', 'in')).toBe('naski - Absen Masuk');
     expect(nativeSuccessToastTitle('naski', 'out')).toBe('naski - Absen Pulang');
     expect(nativeSuccessToastTitle('  ', 'out')).toBe('Karyawan - Absen Pulang');
+  });
+
+  it('validates native descriptor 128-d', () => {
+    const ok = Array.from({ length: 128 }, (_, i) => i / 128);
+    expect(selectNativeDescriptor({ status: 'real', descriptor: ok })).toEqual(ok);
+    expect(selectNativeDescriptor({ status: 'real', descriptor: ok.slice(0, 127) })).toBeNull();
+    expect(selectNativeDescriptor({ status: 'spoof', descriptor: ok })).toBeNull();
+    const bad = ok.slice();
+    bad[10] = Number.NaN;
+    expect(selectNativeDescriptor({ status: 'real', descriptor: bad })).toBeNull();
   });
 });

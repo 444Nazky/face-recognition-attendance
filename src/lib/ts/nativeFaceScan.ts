@@ -17,6 +17,7 @@ export interface NativeFaceScanResult {
   box?: NativeFaceBox | null;
   imageWidth?: number;
   imageHeight?: number;
+  descriptor?: number[] | null;
 }
 
 export interface NativeFaceScanOptions {
@@ -131,6 +132,17 @@ export function notificationForNativeResult(
   }
   const notice = notificationFor('processing');
   return { kind: 'processing', title: message || notice.title, subtitle: notice.subtitle };
+}
+
+/** Ambil descriptor 128-d dari verifikasi native bila valid (semua finite). */
+export function selectNativeDescriptor(
+  result?: Pick<NativeFaceScanResult, 'status' | 'descriptor'> | null,
+): number[] | null {
+  if (!result || result.status !== 'real' || !Array.isArray(result.descriptor)) return null;
+  if (result.descriptor.length !== 128) return null;
+  const values = result.descriptor.map((value) => Number(value));
+  if (!values.every((value) => Number.isFinite(value))) return null;
+  return values;
 }
 
 /** Ambil maksimal 2 gambar JPEG data URL hanya dari hasil berstatus real. */

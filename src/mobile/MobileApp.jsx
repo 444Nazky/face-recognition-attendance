@@ -41,6 +41,7 @@ import {
   isVerifiedMatch,
   nativeSuccessToastTitle,
   notificationForNativeResult,
+  selectNativeDescriptor,
   selectNativeImages,
   shouldUseNativeFaceScan,
 } from '../lib/ts/nativeFaceScan.ts';
@@ -947,9 +948,12 @@ export default function MobileApp() {
     applyTheme(theme);
   }, [theme]);
 
-  // Muat + panaskan model pengenalan wajah di awal agar scan pertama cepat.
+  // Web/dev memuat+memanskan model TFJS di awal. Di APK native verifikasi
+  // memakai ONNX Runtime native sehingga model TFJS tidak perlu dimuat.
   useEffect(() => {
-    warmupFaceModels().catch(() => {});
+    if (!shouldUseNativeFaceScan(Capacitor)) {
+      warmupFaceModels().catch(() => {});
+    }
   }, []);
 
   // Pantau fake GPS dan waktu manual terus-menerus, termasuk saat kembali dari Pengaturan.
@@ -1288,8 +1292,17 @@ export default function MobileApp() {
       let decision;
       if (result?.status === 'real') {
         const images = selectNativeImages(result);
+        const nativeDescriptor = selectNativeDescriptor(result);
         let prepared = null;
-        if (images.length) {
+        if (nativeDescriptor) {
+          // Verifikasi native (ONNX/ORT) sudah menghitung descriptor 128-d:
+          // tidak perlu inferensi TFJS di WebView (cepat & stabil < 2 detik).
+          const match = identifyBestMatch(nativeDescriptor, users || []);
+          if (isVerifiedMatch(match, MATCH_SCORE_THRESHOLD)) {
+            prepared = { match, descriptor: nativeDescriptor, img: null };
+          }
+        } else if (images.length) {
+          // Fallback kompatibilitas bila model native tidak tersedia.
           try {
             prepared = await recognizeNativeImages(images, users, result?.box || null);
           } catch (err) {

@@ -983,6 +983,326 @@ pub fn prepare_yunet_tensor_into(
 thread_local! {
     static ROTATE_SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new());
     static YUNET_SCRATCH: RefCell<Vec<f32>> = RefCell::new(Vec::with_capacity(3 * 640 * 640));
+    static FACE_SCRATCH: RefCell<Vec<f32>> = RefCell::new(Vec::with_capacity(3 * 150 * 150));
+}
+
+fn sample_rgb_bilinear(
+    rgba: &[u8],
+    width: usize,
+    crop_x: usize,
+    crop_y: usize,
+    crop_w: usize,
+    crop_h: usize,
+    sx: f32,
+    sy: f32,
+) -> [f32; 3] {
+    let max_x = (crop_w - 1) as f32;
+    let max_y = (crop_h - 1) as f32;
+    let cx = sx.clamp(0.0f32, max_x);
+    let cy = sy.clamp(0.0f32, max_y);
+    let x0 = cx as usize;
+    let y0 = cy as usize;
+    let x1 = if x0 + 1 < crop_w { x0 + 1 } else { x0 };
+    let y1 = if y0 + 1 < crop_h { y0 + 1 } else { y0 };
+    let fx = cx - x0 as f32;
+    let fy = cy - y0 as f32;
+    let fx1 = 1.0f32 - fx;
+    let fy1 = 1.0f32 - fy;
+    let p00 = ((crop_y + y0) * width + crop_x + x0) * 4;
+    let p01 = ((crop_y + y0) * width + crop_x + x1) * 4;
+    let p10 = ((crop_y + y1) * width + crop_x + x0) * 4;
+    let p11 = ((crop_y + y1) * width + crop_x + x1) * 4;
+    let w00 = fx1 * fy1;
+    let w01 = fx * fy1;
+    let w10 = fx1 * fy;
+    let w11 = fx * fy;
+    let mut out = [0f32; 3];
+    for c in 0..3 {
+        out[c] = (rgba[p00 + c] as f32) * w00
+            + (rgba[p01 + c] as f32) * w01
+            + (rgba[p10 + c] as f32) * w10
+            + (rgba[p11 + c] as f32) * w11;
+    }
+    out
+}
+
+/// Prepares a square face-crop tensor exactly like face-api's
+/// `extractFaces -> imageToSquare(canvas, size, true)` path:
+/// crop the box (clipped to the frame), scale preserving aspect ratio and
+/// center the shorter side with black padding, bilinear sampling.
+/// Output is float32 NCHW RGB. When [normalize] is true applies
+/// `(rgb - mean_rgb) / 255`; otherwise raw RGB 0..255 (landmark model).
+#[allow(clippy::too_many_arguments)]
+pub fn prepare_square_face_tensor_into(
+    rgba: &[u8],
+    width: usize,
+    height: usize,
+    box_x: i32,
+    box_y: i32,
+    box_w: i32,
+    box_h: i32,
+    out_size: usize,
+    normalize: bool,
+    out: &mut [f32],
+) -> Result<(), String> {
+    const MEAN_RGB: [f32; 3] = [122.782, 117.001, 104.298];
+    if width == 0 || height == 0 || out_size == 0 || box_w <= 0 || box_h <= 0 {
+        return Err("invalid_face_crop".to_string());
+    }
+    let source_bytes = width
+        .checked_mul(height)
+        .and_then(|value| value.checked_mul(4))
+        .ok_or_else(|| "invalid_rgba_input".to_string())?;
+    if rgba.len() < source_bytes {
+        return Err("invalid_rgba_input".to_string());
+    }
+    let plane = out_size
+        .checked_mul(out_size)
+        .ok_or_else(|| "invalid_face_crop".to_string())?;
+    let total = plane
+        .checked_mul(3)
+        .ok_or_else(|| "invalid_face_crop".to_string())?;
+    if out.len() < total {
+        return Err("invalid_face_buffer".to_string());
+    }
+
+    let x0 = (box_x as i64).max(0).min(width as i64) as usize;
+    let y0 = (box_y as i64).max(0).min(height as i64) as usize;
+    let x1 = ((box_x as i64) + (box_w as i64)).max(0).min(width as i64) as usize;
+    let y1 = ((box_y as i64) + (box_h as i64)).max(0).min(height as i64) as usize;
+    if x1 <= x0 || y1 <= y0 {
+        return Err("crop_outside_frame".to_string());
+    }
+    let crop_w = x1 - x0;
+    let crop_h = y1 - y0;
+
+    let size_f = out_size as f32;
+    let scale = size_f / crop_w.max(crop_h) as f32;
+    let drawn_w = crop_w as f32 * scale;
+    let drawn_h = crop_h as f32 * scale;
+    let offset = (drawn_w - drawn_h).abs() / 2.0f32;
+    let dx = if drawn_w < drawn_h { offset } else { 0.0f32 };
+    let dy = if drawn_h < drawn_w { offset } else { 0.0f32 };
+
+    for oy in 0..out_size {
+        let cy = oy as f32 + 0.5f32;
+        let inside_y = cy >= dy && cy < dy + drawn_h;
+        for ox in 0..out_size {
+            let cx = ox as f32 + 0.5f32;
+            let inside_x = cx >= dx && cx < dx + drawn_w;
+            let rgb = if inside_x && inside_y {
+                let u = (cx - dx) / drawn_w;
+                let v = (cy - dy) / drawn_h;
+                let sx = u * crop_w as f32 - 0.5f32;
+                let sy = v * crop_h as f32 - 0.5f32;
+                sample_rgb_bilinear(rgba, width, x0, y0, crop_w, crop_h, sx, sy)
+            } else {
+                [0.0f32; 3]
+            };
+            let dst = oy * out_size + ox;
+            for c in 0..3 {
+                out[c * plane + dst] = if normalize {
+                    (rgb[c] - MEAN_RGB[c]) / 255.0f32
+                } else {
+                    rgb[c]
+                };
+            }
+        }
+    }
+    Ok(())
+}
+
+fn prepare_face_tensor_to_ptr(
+    rgba: &[u8],
+    width: i32,
+    height: i32,
+    box_x: i32,
+    box_y: i32,
+    box_w: i32,
+    box_h: i32,
+    out_size: usize,
+    normalize: bool,
+    dst_ptr: *mut u8,
+    dst_capacity: usize,
+) -> Result<(), String> {
+    if width <= 0 || height <= 0 {
+        return Err("invalid_rgba_input".to_string());
+    }
+    let source_bytes = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|value| value.checked_mul(4))
+        .ok_or_else(|| "invalid_rgba_input".to_string())?;
+    if rgba.len() < source_bytes {
+        return Err("invalid_rgba_input".to_string());
+    }
+    let elements = out_size
+        .checked_mul(out_size)
+        .and_then(|value| value.checked_mul(3))
+        .ok_or_else(|| "invalid_face_buffer".to_string())?;
+    let needed_bytes = elements
+        .checked_mul(4)
+        .ok_or_else(|| "invalid_face_buffer".to_string())?;
+    if dst_capacity < needed_bytes || dst_ptr.is_null() {
+        return Err("invalid_face_buffer".to_string());
+    }
+    FACE_SCRATCH.with(|cell| {
+        let mut scratch = cell
+            .try_borrow_mut()
+            .map_err(|_| "face_scratch_busy".to_string())?;
+        scratch.resize(elements, 0.0);
+        prepare_square_face_tensor_into(
+            rgba,
+            width as usize,
+            height as usize,
+            box_x,
+            box_y,
+            box_w,
+            box_h,
+            out_size,
+            normalize,
+            scratch.as_mut_slice(),
+        )?;
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                scratch.as_ptr() as *const u8,
+                dst_ptr,
+                needed_bytes,
+            );
+        }
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_karyamas_absensi_nativescan_NativePad_nativePrepareLandmarkInput<'local>(
+    mut env: JNIEnv<'local>,
+    _obj: JObject<'local>,
+    rgba: JByteArray<'local>,
+    width: jint,
+    height: jint,
+    box_x: jint,
+    box_y: jint,
+    box_w: jint,
+    box_h: jint,
+    dst: JByteBuffer<'local>,
+) -> jboolean {
+    let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
+        if width <= 0 || height <= 0 || box_w <= 0 || box_h <= 0 {
+            return Err("invalid_face_crop".to_string());
+        }
+        let source_bytes = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|value| value.checked_mul(4))
+            .ok_or_else(|| "invalid_rgba_input".to_string())?;
+        let src_len = env
+            .get_array_length(&rgba)
+            .map_err(|e| format!("landmark_rgba_read_failed: {e}"))?;
+        if (src_len as usize) < source_bytes {
+            return Err("invalid_rgba_input".to_string());
+        }
+        let dst_ptr = env
+            .get_direct_buffer_address(&dst)
+            .map_err(|_| "invalid_face_buffer: not a direct ByteBuffer".to_string())?;
+        let dst_capacity = env
+            .get_direct_buffer_capacity(&dst)
+            .map_err(|_| "invalid_face_buffer: unknown capacity".to_string())?;
+        let elements = unsafe {
+            env.get_array_elements(&rgba, jni::objects::ReleaseMode::NoCopyBack)
+        }
+        .map_err(|e| format!("landmark_rgba_read_failed: {e}"))?;
+        let input =
+            unsafe { std::slice::from_raw_parts(elements.as_ptr() as *const u8, elements.len()) };
+        prepare_face_tensor_to_ptr(
+            input,
+            width,
+            height,
+            box_x,
+            box_y,
+            box_w,
+            box_h,
+            112,
+            false,
+            dst_ptr,
+            dst_capacity,
+        )
+    }));
+    match outcome {
+        Ok(Ok(())) => JNI_TRUE,
+        Ok(Err(message)) => {
+            let _ = env.throw_new(exception_class_for(&message), &message);
+            JNI_FALSE
+        }
+        Err(_) => {
+            let _ = env.throw_new("java/lang/RuntimeException", "landmark_native_panic");
+            JNI_FALSE
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_karyamas_absensi_nativescan_NativePad_nativePrepareRecognitionInput<'local>(
+    mut env: JNIEnv<'local>,
+    _obj: JObject<'local>,
+    rgba: JByteArray<'local>,
+    width: jint,
+    height: jint,
+    box_x: jint,
+    box_y: jint,
+    box_w: jint,
+    box_h: jint,
+    dst: JByteBuffer<'local>,
+) -> jboolean {
+    let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
+        if width <= 0 || height <= 0 || box_w <= 0 || box_h <= 0 {
+            return Err("invalid_face_crop".to_string());
+        }
+        let source_bytes = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|value| value.checked_mul(4))
+            .ok_or_else(|| "invalid_rgba_input".to_string())?;
+        let src_len = env
+            .get_array_length(&rgba)
+            .map_err(|e| format!("recognition_rgba_read_failed: {e}"))?;
+        if (src_len as usize) < source_bytes {
+            return Err("invalid_rgba_input".to_string());
+        }
+        let dst_ptr = env
+            .get_direct_buffer_address(&dst)
+            .map_err(|_| "invalid_face_buffer: not a direct ByteBuffer".to_string())?;
+        let dst_capacity = env
+            .get_direct_buffer_capacity(&dst)
+            .map_err(|_| "invalid_face_buffer: unknown capacity".to_string())?;
+        let elements = unsafe {
+            env.get_array_elements(&rgba, jni::objects::ReleaseMode::NoCopyBack)
+        }
+        .map_err(|e| format!("recognition_rgba_read_failed: {e}"))?;
+        let input =
+            unsafe { std::slice::from_raw_parts(elements.as_ptr() as *const u8, elements.len()) };
+        prepare_face_tensor_to_ptr(
+            input,
+            width,
+            height,
+            box_x,
+            box_y,
+            box_w,
+            box_h,
+            150,
+            true,
+            dst_ptr,
+            dst_capacity,
+        )
+    }));
+    match outcome {
+        Ok(Ok(())) => JNI_TRUE,
+        Ok(Err(message)) => {
+            let _ = env.throw_new(exception_class_for(&message), &message);
+            JNI_FALSE
+        }
+        Err(_) => {
+            let _ = env.throw_new("java/lang/RuntimeException", "recognition_native_panic");
+            JNI_FALSE
+        }
+    }
 }
 
 fn prepare_yunet_input_to_ptr(
@@ -1546,5 +1866,41 @@ mod tests {
         assert!((out[9] - 125.0).abs() < 1e-4);
         // Padding row stays zero.
         assert_eq!(&out[2..4], &[0.0, 0.0]);
+    }
+
+    #[test]
+    fn square_face_tensor_crops_resizes_and_normalizes() {
+        // 4x2 frame: left half red, right half blue.
+        let width = 4usize;
+        let height = 2usize;
+        let mut rgba = vec![0u8; width * height * 4];
+        for y in 0..height {
+            for x in 0..width {
+                let i = (y * width + x) * 4;
+                if x < 2 {
+                    rgba[i] = 200;
+                } else {
+                    rgba[i + 2] = 100;
+                }
+                rgba[i + 3] = 255;
+            }
+        }
+        let mut out = vec![0f32; 3 * 4 * 4];
+        prepare_square_face_tensor_into(&rgba, width, height, 0, 0, 4, 2, 4, false, &mut out).unwrap();
+        let plane = 16usize;
+        // Row 0 and row 3 are black padding; rows 1..2 contain the frame.
+        assert_eq!(&out[0..4], &[0.0; 4]);
+        assert_eq!(&out[12..16], &[0.0; 4]);
+        assert_eq!(&out[4..8], &[200.0, 200.0, 0.0, 0.0]);
+        assert_eq!(&out[plane + 4..plane + 8], &[0.0; 4]);
+        assert_eq!(&out[plane * 2 + 4..plane * 2 + 8], &[0.0, 0.0, 100.0, 100.0]);
+
+        // Normalized recognition-style crop: padded pixel = (0 - mean)/255.
+        let mut norm = vec![0f32; 3 * 4 * 4];
+        prepare_square_face_tensor_into(&rgba, width, height, 0, 0, 4, 2, 4, true, &mut norm).unwrap();
+        assert!((norm[0] - (-122.782f32 / 255.0)).abs() < 1e-4);
+        assert!((norm[4] - ((200.0f32 - 122.782f32) / 255.0)).abs() < 1e-4);
+        assert!((norm[plane * 2 + 6] - ((100.0f32 - 104.298f32) / 255.0)).abs() < 1e-4);
+        assert!(prepare_square_face_tensor_into(&rgba, width, height, 9, 9, 4, 2, 4, false, &mut out).is_err());
     }
 }

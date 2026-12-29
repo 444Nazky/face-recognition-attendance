@@ -19,6 +19,9 @@ object NativeScanRuntime {
     private var detector: FaceDetector? = null
 
     @Volatile
+    private var faceVerifier: NativeFaceVerifier? = null
+
+    @Volatile
     private var prewarmStarted = false
 
     fun isReady(): Boolean = padDetector != null && detector != null
@@ -26,6 +29,8 @@ object NativeScanRuntime {
     fun padDetector(): PadDetector? = padDetector
 
     fun faceDetector(): FaceDetector? = detector
+
+    fun faceVerifier(): NativeFaceVerifier? = faceVerifier
 
     /** Mulai inisialisasi di background tanpa memblokir UI aplikasi. */
     fun prewarm(context: Context) {
@@ -51,20 +56,38 @@ object NativeScanRuntime {
     fun release() {
         val oldPad = padDetector
         val oldDetector = detector
+        val oldVerifier = faceVerifier
         padDetector = null
         detector = null
+        faceVerifier = null
         runCatching { oldPad?.close() }
             .onFailure { Log.w(TAG, "gagal menutup PAD: ${it.message}") }
         runCatching { oldDetector?.close() }
             .onFailure { Log.w(TAG, "gagal menutup detektor: ${it.message}") }
+        runCatching { oldVerifier?.close() }
+            .onFailure { Log.w(TAG, "gagal menutup verifier: ${it.message}") }
+    }
+
+    private fun ensureVerifier(appContext: Context) {
+        if (faceVerifier != null) return
+        val startedAt = System.currentTimeMillis()
+        try {
+            faceVerifier = NativeFaceVerifier(appContext)
+            Log.d(TAG, "verifier siap ${System.currentTimeMillis() - startedAt}ms")
+        } catch (t: Throwable) {
+            Log.w(TAG, "inisialisasi verifier gagal: ${t.message}")
+        }
     }
 
     /** Muat model bila belum siap; dapat dipanggil dari thread mana pun. */
     @Synchronized
     fun ensureReady(context: Context): Boolean {
-        if (isReady()) return true
+        val appContext = context.applicationContext
+        if (isReady()) {
+            ensureVerifier(appContext)
+            return true
+        }
         return try {
-            val appContext = context.applicationContext
             val newPad = try {
                 PadDetector(appContext)
             } catch (t: Throwable) {
@@ -79,6 +102,7 @@ object NativeScanRuntime {
             }
             padDetector = newPad
             detector = newDetector
+            ensureVerifier(appContext)
             true
         } catch (t: Throwable) {
             Log.w(TAG, "inisialisasi model gagal: ${t.message}", t)

@@ -53,4 +53,37 @@ object NativePad {
         inputSize: Int,
         dst: ByteBuffer,
     ): Boolean
+
+    /**
+     * Rust-accelerated face crop for FaceLandmark68Net: crop box (clipped),
+     * center-pad to square, resize bilinear to 112x112 and write float32
+     * NCHW RGB 0..255 into [dst] (3 * 112 * 112 floats).
+     */
+    external fun nativePrepareLandmarkInput(
+        rgba: ByteArray,
+        width: Int,
+        height: Int,
+        boxX: Int,
+        boxY: Int,
+        boxW: Int,
+        boxH: Int,
+        dst: ByteBuffer,
+    ): Boolean
+
+    /**
+     * Rust-accelerated aligned face crop for FaceRecognitionNet: crop box
+     * (clipped), center-pad to square, resize bilinear to 150x150 and write
+     * float32 NCHW RGB normalized `(pixel - mean) / 255` into [dst]
+     * (3 * 150 * 150 floats).
+     */
+    external fun nativePrepareRecognitionInput(
+        rgba: ByteArray,
+        width: Int,
+        height: Int,
+        boxX: Int,
+        boxY: Int,
+        boxW: Int,
+        boxH: Int,
+        dst: ByteBuffer,
+    ): Boolean
 }

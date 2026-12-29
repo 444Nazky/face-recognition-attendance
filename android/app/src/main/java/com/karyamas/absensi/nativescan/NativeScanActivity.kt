@@ -83,7 +83,7 @@ class NativeScanActivity : AppCompatActivity() {
         private const val STATUS_POSITION = "Posisikan wajah Anda"
         private const val STATUS_SCANNING = "Memeriksa keaslian wajah..."
         private const val STATUS_TURN_STRAIGHT = "Posisikan wajah menghadap kamera"
-        private const val DECISION_TIMEOUT_MS = 12000L
+        private const val DECISION_TIMEOUT_MS = 2000L
 
         private const val TONE_NORMAL = 0
         private const val TONE_SCANNING = 1
@@ -129,6 +129,7 @@ class NativeScanActivity : AppCompatActivity() {
     private var analysisExecutor: ExecutorService? = null
     private var faceDetector: FaceDetector? = null
     private var padDetector: PadDetector? = null
+    private var faceVerifier: NativeFaceVerifier? = null
 
     private val padLock = Any()
     private var nativeRotateAvailable = true
@@ -659,10 +660,12 @@ class NativeScanActivity : AppCompatActivity() {
             }
             val runtimeDetector = NativeScanRuntime.faceDetector()
             val runtimePad = NativeScanRuntime.padDetector()
+            val runtimeVerifier = NativeScanRuntime.faceVerifier()
             synchronized(padLock) {
                 if (!destroyed) {
                     padDetector = runtimePad
                     faceDetector = runtimeDetector
+                    faceVerifier = runtimeVerifier
                 }
             }
             if (destroyed) return@execute
@@ -1119,18 +1122,49 @@ class NativeScanActivity : AppCompatActivity() {
     ) {
         if (finishing || destroyed) return
         paused = true
-        waitingDecision = true
-        val dataUrl = try {
-            encodeRgbaToJpegDataUrl(rgba, width, height)
-        } catch (_: Throwable) {
+        val isRealAttempt = status == "real"
+        waitingDecision = isRealAttempt
+        val dataUrl = if (isRealAttempt) {
+            try {
+                encodeRgbaToJpegDataUrl(rgba, width, height)
+            } catch (_: Throwable) {
+                null
+            }
+        } else {
+            null
+        }
+        val nativeDescriptor = if (isRealAttempt) {
+            val verifyStart = SystemClock.elapsedRealtime()
+            val descriptor = try {
+                faceVerifier?.computeDescriptor(rgba, width, height, face)
+            } catch (_: Throwable) {
+                null
+            }
+            Log.d(
+                "NativeScan",
+                "native verify ms=${SystemClock.elapsedRealtime() - verifyStart} ok=${descriptor != null}",
+            )
+            descriptor
+        } else {
             null
         }
         currentPhotoDataUrl = dataUrl
-        val actualStatus = if (status == "real" && dataUrl == null) "error" else status
-        val actualMessage = if (status == "real" && dataUrl == null) {
+        val actualStatus = if (isRealAttempt && dataUrl == null) "error" else status
+        val actualMessage = if (isRealAttempt && dataUrl == null) {
             "Gagal memproses gambar wajah"
         } else {
             message
+        }
+        if (actualStatus != "real") {
+            val immediate = nonRealDecision(actualStatus, actualMessage)
+            runOnUiThread {
+                if (destroyed || finishing || isDestroyed || resultDelivered.get()) {
+                    return@runOnUiThread
+                }
+                displayDecision(immediate)
+                scheduleAfterResult()
+            }
+            return
         }
         val images = ArrayList<String>()
         if (dataUrl != null) images.add(dataUrl)
@@ -1151,6 +1185,11 @@ class NativeScanActivity : AppCompatActivity() {
             put("box", boxObj)
             put("imageWidth", width)
             put("imageHeight", height)
+            if (nativeDescriptor != null) {
+                val descArr = JSArray()
+                for (value in nativeDescriptor) descArr.put(value.toDouble())
+                put("descriptor", descArr)
+            }
         }
 
         runOnUiThread {
@@ -1167,21 +1206,47 @@ class NativeScanActivity : AppCompatActivity() {
                 frameLoadingView.setActive(true)
                 frameLoadingView.visibility = View.VISIBLE
             }
-            val tone = if (actualStatus == "spoof") colorWarning else colorScanning
             if (::statusText.isInitialized) {
-                statusText.text = if (actualStatus == "real") {
-                    "Memverifikasi identitas..."
-                } else {
-                    "Memeriksa hasil pemindaian..."
-                }
-                statusText.setTextColor(tone)
+                statusText.text = "Memverifikasi identitas..."
+                statusText.setTextColor(colorScanning)
             }
             if (::overlayView.isInitialized) {
-                overlayView.setProgressColor(tone)
+                overlayView.setProgressColor(colorScanning)
                 overlayView.setProgress(100f)
             }
             NativeFaceScanPlugin.emitScanResult(payload)
             scheduleDecisionTimeout()
+        }
+    }
+
+    // Hasil PAD non-REAL tidak perlu round-trip WebView; langsung tampilkan
+    // supaya tidak pernah menggantung di "Memeriksa hasil pemindaian...".
+    private fun nonRealDecision(status: String, message: String): JSONObject {
+        val kind: String
+        val title: String
+        val subtitle: String
+        when (status) {
+            "spoof" -> {
+                kind = "spoof"
+                title = "absen jgn pake foto woi"
+                subtitle = "Wajah asli diperlukan."
+            }
+            "inconclusive" -> {
+                kind = "pad_inconclusive"
+                title = "Keaslian wajah belum dapat dipastikan"
+                subtitle = "Coba lagi dengan pencahayaan cukup."
+            }
+            else -> {
+                kind = "processing"
+                title = message.trim().ifBlank { "Pemindaian gagal" }
+                subtitle = "Coba lagi."
+            }
+        }
+        return JSONObject().apply {
+            put("status", "error")
+            put("kind", kind)
+            put("title", title)
+            put("subtitle", subtitle)
         }
     }
 
@@ -1664,6 +1729,7 @@ class NativeScanActivity : AppCompatActivity() {
         synchronized(padLock) {
             faceDetector = null
             padDetector = null
+            faceVerifier = null
         }
         // Sesi model (PAD + YuNet) sengaja dipertahankan di NativeScanRuntime
         // agar scan berikutnya tidak menunggu inisialisasi ulang ORT.
