@@ -3518,82 +3518,89 @@ body:has(.m-shell) {
   flex: 1;
 }
 
-/* Pengaturan jeda waktu tiap scan (slider 1-10 detik). */
-.scan-delay-card .server-card-head {
-  align-items: flex-start;
-}
-.scan-delay-card .pill {
-  flex: none;
-}
-.scan-delay-control {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.scan-delay-range {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 28px;
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  accent-color: var(--primary);
-  cursor: pointer;
-}
-.scan-delay-range::-webkit-slider-runnable-track {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--track);
-  border: 1px solid var(--line);
-}
-.scan-delay-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 26px;
-  height: 26px;
-  margin-top: -10px;
-  border-radius: 50%;
-  border: 3px solid var(--surface);
-  background: var(--primary);
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
-  cursor: grab;
-}
-.scan-delay-range::-webkit-slider-thumb:active {
-  cursor: grabbing;
-}
-.scan-delay-range::-moz-range-track {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--track);
-  border: 1px solid var(--line);
-}
-.scan-delay-range::-moz-range-thumb {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 3px solid var(--surface);
-  background: var(--primary);
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
-  cursor: grab;
-}
-.scan-delay-range:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 4px;
-  border-radius: 999px;
-}
-.scan-delay-scale {
-  display: flex;
+/* Pengaturan jeda waktu tiap scan: compact 1 baris + stepper pill 1-10 dtk. */
+.scan-delay-card {
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  font-size: 9.5px;
-  color: var(--mut);
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
 }
-.scan-delay-scale strong {
+.scan-delay-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.scan-delay-card .scan-delay-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.scan-delay-card .scan-delay-sub {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scan-delay-stepper {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.scan-delay-step-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, transform 100ms ease;
+}
+.scan-delay-step-btn:hover:not(:disabled) {
+  background: var(--slate);
+}
+.scan-delay-step-btn:active:not(:disabled) {
+  transform: scale(0.96);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.scan-delay-step-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.scan-delay-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.scan-delay-value {
+  min-width: 46px;
+  padding: 0 2px;
+  text-align: center;
   font-size: 12px;
   font-weight: 600;
-  color: var(--primary-text);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 

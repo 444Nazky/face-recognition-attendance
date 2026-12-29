@@ -401,30 +401,30 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
       </div>
 
       <div className="card server-card scan-delay-card">
-        <div className="server-card-head">
-          <div>
-            <h2 className="h2">Jeda Waktu Tiap Scan</h2>
-            <p className="sub">Waktu tunggu setelah satu hasil scan sebelum pemindaian berikutnya dimulai.</p>
-          </div>
-          <span className="pill info-pill tiny-pill">{scanCooldownSec} detik</span>
+        <div className="scan-delay-info">
+          <h2 className="h2 scan-delay-title">Jeda Waktu Tiap Scan</h2>
+          <p className="scan-delay-sub">Jeda sebelum scan berikutnya</p>
         </div>
-        <div className="scan-delay-control">
-          <input
-            id="scan-cooldown"
-            className="scan-delay-range"
-            type="range"
-            min={SCAN_COOLDOWN_MIN_SEC}
-            max={SCAN_COOLDOWN_MAX_SEC}
-            step="1"
-            value={scanCooldownSec}
-            onChange={(e) => onScanCooldownChange(Number(e.target.value))}
-            aria-label="Jeda waktu tiap scan dalam detik"
-          />
-          <div className="scan-delay-scale" aria-hidden="true">
-            <span>{SCAN_COOLDOWN_MIN_SEC} detik</span>
-            <strong>{scanCooldownSec} detik</strong>
-            <span>{SCAN_COOLDOWN_MAX_SEC} detik</span>
-          </div>
+        <div className="scan-delay-stepper" role="group" aria-label="Jeda waktu tiap scan">
+          <button
+            type="button"
+            className="scan-delay-step-btn"
+            onClick={() => onScanCooldownChange(Math.max(SCAN_COOLDOWN_MIN_SEC, scanCooldownSec - 1))}
+            disabled={scanCooldownSec <= SCAN_COOLDOWN_MIN_SEC}
+            aria-label="Kurangi jeda scan"
+          >
+            -
+          </button>
+          <span className="scan-delay-value" aria-live="polite">{scanCooldownSec} dtk</span>
+          <button
+            type="button"
+            className="scan-delay-step-btn"
+            onClick={() => onScanCooldownChange(Math.min(SCAN_COOLDOWN_MAX_SEC, scanCooldownSec + 1))}
+            disabled={scanCooldownSec >= SCAN_COOLDOWN_MAX_SEC}
+            aria-label="Tambah jeda scan"
+          >
+            +
+          </button>
         </div>
       </div>
 
