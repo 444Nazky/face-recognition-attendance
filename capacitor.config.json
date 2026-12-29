@@ -1,6 +1,6 @@
 {
   "appId": "com.karyamas.absensi",
-  "appName": "Absensi Karyamas",
+  "appName": "Absensi Polosan",
   "webDir": "dist",
   "server": {
     "androidScheme": "https",
