@@ -66,6 +66,10 @@ class NativeScanActivity : AppCompatActivity() {
 
         private const val PAD_MODEL_ASSET = "public/models/antispoof/AntiSpoofing_bin_1.5_128.onnx"
         private const val FRAME_INTERVAL_MS = 100L
+        // Batas minimum antar inferensi PAD. Pada 50ms, window 2s masih bisa
+        // mengumpulkan ~40 observasi (MIN_OBSERVATIONS=2), sementara inferensi
+        // tidak dipanggil ulang sebelum 50ms berlalu.
+        private const val PAD_INFER_INTERVAL_MS = 50L
         private const val FACE_LOST_RESET_MS = 700L
         private const val PAD_WINDOW_MS = 2000L
         private const val YAW_LIMIT = 0.35f
@@ -147,11 +151,28 @@ class NativeScanActivity : AppCompatActivity() {
     // State analyzer hanya disentuh dari analysisExecutor (single thread).
     private var lastProcessedAtMs = 0L
     private var lastFaceSeenAtMs = 0L
+    private var lastPadInferMs = 0L
     private var sessionStartMs = 0L
     private val observations = ArrayList<Float>()
     private val wideObservations = ArrayList<Float>()
     private val observationTimes = ArrayList<Long>()
     private var errors = 0
+
+    // Buffer daur ulang untuk loop analyzer (single thread) agar tidak
+    // mengalokasikan ulang beberapa MB per frame.
+    private var packedRgbaBuffer: ByteArray? = null
+    private var uprightRgbaBuffer: ByteArray? = null
+    private var qualityLumaBuffer: IntArray? = null
+    private var jpegPixelsBuffer: IntArray? = null
+
+    // Cache status terakhir agar postStatus tidak membanjiri UI thread saat
+    // status/progress tidak berubah (mis. wajah belum terdeteksi).
+    @Volatile
+    private var lastPostedStatusMessage: String? = null
+    @Volatile
+    private var lastPostedStatusProgress: Float = Float.NaN
+    @Volatile
+    private var lastPostedStatusTone: Int = -1
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -714,13 +735,16 @@ class NativeScanActivity : AppCompatActivity() {
         val rowStride = plane.rowStride
         val pixelStride = plane.pixelStride
         val limit = buffer.limit()
-        val out = ByteArray(width * height * 4)
+        val needed = width * height * 4
+        val out = packedRgbaBuffer?.takeIf { it.size == needed }
+            ?: ByteArray(needed).also { packedRgbaBuffer = it }
 
         if (pixelStride == 4 && rowStride == width * 4) {
             val dup = buffer.duplicate()
             dup.rewind()
             val toCopy = min(out.size, dup.remaining())
             if (toCopy > 0) dup.get(out, 0, toCopy)
+            if (toCopy < out.size) out.fill(0, toCopy, out.size)
             return out
         }
 
@@ -732,6 +756,7 @@ class NativeScanActivity : AppCompatActivity() {
                 rowBuffer.position(srcRow)
                 rowBuffer.get(out, dstRow, width * 4)
             } else {
+                out.fill(0, dstRow, dstRow + width * 4)
                 for (x in 0 until width) {
                     val srcIndex = srcRow + x * pixelStride
                     val dstIndex = dstRow + x * 4
@@ -768,7 +793,9 @@ class NativeScanActivity : AppCompatActivity() {
             90 -> {
                 val dstWidth = height
                 val dstHeight = width
-                val dst = ByteArray(dstWidth * dstHeight * 4)
+                val size = dstWidth * dstHeight * 4
+                val dst = uprightRgbaBuffer?.takeIf { it.size == size }
+                    ?: ByteArray(size).also { uprightRgbaBuffer = it }
                 for (y in 0 until height) {
                     val srcRow = y * width * 4
                     val dstX = height - 1 - y
@@ -785,7 +812,9 @@ class NativeScanActivity : AppCompatActivity() {
             }
 
             180 -> {
-                val dst = ByteArray(width * height * 4)
+                val size = width * height * 4
+                val dst = uprightRgbaBuffer?.takeIf { it.size == size }
+                    ?: ByteArray(size).also { uprightRgbaBuffer = it }
                 for (y in 0 until height) {
                     val srcRow = y * width * 4
                     val dstY = height - 1 - y
@@ -805,7 +834,9 @@ class NativeScanActivity : AppCompatActivity() {
             270 -> {
                 val dstWidth = height
                 val dstHeight = width
-                val dst = ByteArray(dstWidth * dstHeight * 4)
+                val size = dstWidth * dstHeight * 4
+                val dst = uprightRgbaBuffer?.takeIf { it.size == size }
+                    ?: ByteArray(size).also { uprightRgbaBuffer = it }
                 for (y in 0 until height) {
                     val srcRow = y * width * 4
                     val dstX = y
@@ -874,37 +905,44 @@ class NativeScanActivity : AppCompatActivity() {
 
         if (sessionStartMs == 0L) sessionStartMs = frameTs
 
-        val result: FloatArray? = synchronized(padLock) {
-            if (destroyed || finishing) return
-            val detector = padDetector
-            if (detector == null) {
-                null
-            } else {
-                try {
-                    detector.infer(
-                        rgba,
-                        width,
-                        height,
-                        face.x,
-                        face.y,
-                        face.width,
-                        face.height,
-                    )
-                } catch (_: Throwable) {
+        // Throttle inferensi PAD tanpa menghentikan update progress/status UI.
+        // Frame pertama selalu langsung diinferensi (lastPadInferMs == 0).
+        val windowMs = max(PadPolicy.WINDOW_MS, PAD_WINDOW_MS)
+        val padEligible = lastPadInferMs == 0L ||
+            frameTs - lastPadInferMs >= PAD_INFER_INTERVAL_MS
+        if (padEligible) {
+            lastPadInferMs = frameTs
+            val result: FloatArray? = synchronized(padLock) {
+                if (destroyed || finishing) return
+                val detector = padDetector
+                if (detector == null) {
                     null
+                } else {
+                    try {
+                        detector.infer(
+                            rgba,
+                            width,
+                            height,
+                            face.x,
+                            face.y,
+                            face.width,
+                            face.height,
+                        )
+                    } catch (_: Throwable) {
+                        null
+                    }
                 }
             }
-        }
 
-        val observation: Float? = if (result != null && result.size >= 4) result[3] else null
-        val wideObservation: Float? = if (result != null && result.size >= 4) result[2] else null
-        val windowMs = max(PadPolicy.WINDOW_MS, PAD_WINDOW_MS)
-        if (observation == null) {
-            errors++
-        } else {
-            observations.add(observation)
-            wideObservations.add(wideObservation ?: 0f)
-            observationTimes.add(frameTs)
+            val observation: Float? = if (result != null && result.size >= 4) result[3] else null
+            val wideObservation: Float? = if (result != null && result.size >= 4) result[2] else null
+            if (observation == null) {
+                errors++
+            } else {
+                observations.add(observation)
+                wideObservations.add(wideObservation ?: 0f)
+                observationTimes.add(frameTs)
+            }
         }
 
         // Sliding window: observasi lebih tua dari 2 detik dibuang agar skor
@@ -945,6 +983,7 @@ class NativeScanActivity : AppCompatActivity() {
 
     private fun resetPadSession() {
         sessionStartMs = 0L
+        lastPadInferMs = 0L
         observations.clear()
         wideObservations.clear()
         observationTimes.clear()
@@ -1271,6 +1310,9 @@ class NativeScanActivity : AppCompatActivity() {
             resetPadSession()
             lastFaceSeenAtMs = 0L
             lastProcessedAtMs = 0L
+            lastPostedStatusMessage = null
+            lastPostedStatusProgress = Float.NaN
+            lastPostedStatusTone = -1
             paused = false
         }
     }
@@ -1281,19 +1323,26 @@ class NativeScanActivity : AppCompatActivity() {
         val cy = height / 2f
         val radius = min(width, height) * 0.46f
         val radiusSq = radius * radius
-        val right = face.x + face.width
-        val bottom = face.y + face.height
-        val corners = arrayOf(
-            face.x.toFloat() to face.y.toFloat(),
-            right.toFloat() to face.y.toFloat(),
-            face.x.toFloat() to bottom.toFloat(),
-            right.toFloat() to bottom.toFloat(),
-        )
-        return corners.all { (px, py) ->
-            val dx = px - cx
-            val dy = py - cy
-            dx * dx + dy * dy <= radiusSq
-        }
+        val left = face.x.toFloat()
+        val top = face.y.toFloat()
+        val right = (face.x + face.width).toFloat()
+        val bottom = (face.y + face.height).toFloat()
+        return pointInsideCircle(left, top, cx, cy, radiusSq) &&
+            pointInsideCircle(right, top, cx, cy, radiusSq) &&
+            pointInsideCircle(left, bottom, cx, cy, radiusSq) &&
+            pointInsideCircle(right, bottom, cx, cy, radiusSq)
+    }
+
+    private fun pointInsideCircle(
+        px: Float,
+        py: Float,
+        cx: Float,
+        cy: Float,
+        radiusSq: Float,
+    ): Boolean {
+        val dx = px - cx
+        val dy = py - cy
+        return dx * dx + dy * dy <= radiusSq
     }
 
     private fun isFaceQualityAcceptable(
@@ -1313,7 +1362,9 @@ class NativeScanActivity : AppCompatActivity() {
         val step = max(1, min(cropWidth, cropHeight) / 48)
         val cols = max(1, cropWidth / step)
         val rows = max(1, cropHeight / step)
-        val luma = IntArray(cols * rows)
+        val sampleCount = cols * rows
+        val luma = qualityLumaBuffer?.takeIf { it.size >= sampleCount }
+            ?: IntArray(sampleCount).also { qualityLumaBuffer = it }
 
         var sum = 0L
         var index = 0
@@ -1331,7 +1382,7 @@ class NativeScanActivity : AppCompatActivity() {
             }
         }
 
-        val meanBrightness = sum.toFloat() / luma.size.toFloat()
+        val meanBrightness = sum.toFloat() / sampleCount.toFloat()
         if (meanBrightness < 40f) return false
 
         var gradientSum = 0L
@@ -1362,7 +1413,8 @@ class NativeScanActivity : AppCompatActivity() {
     ): String? {
         val pixelCount = width * height
         if (pixelCount <= 0 || rgba.size < pixelCount * 4) return null
-        val pixels = IntArray(pixelCount)
+        val pixels = jpegPixelsBuffer?.takeIf { it.size == pixelCount }
+            ?: IntArray(pixelCount).also { jpegPixelsBuffer = it }
         var src = 0
         for (i in 0 until pixelCount) {
             val r = rgba[src].toInt() and 0xFF
@@ -1388,6 +1440,15 @@ class NativeScanActivity : AppCompatActivity() {
     }
 
     private fun postStatus(message: String, progress: Float, tone: Int) {
+        if (message == lastPostedStatusMessage &&
+            progress == lastPostedStatusProgress &&
+            tone == lastPostedStatusTone
+        ) {
+            return
+        }
+        lastPostedStatusMessage = message
+        lastPostedStatusProgress = progress
+        lastPostedStatusTone = tone
         runOnUiThread {
             if (destroyed || isFinishing || isDestroyed || finishing || resultDelivered.get()) {
                 return@runOnUiThread
@@ -1499,6 +1560,11 @@ class NativeScanActivity : AppCompatActivity() {
             faceDetector = null
             padDetector = null
         }
+        lastPadInferMs = 0L
+        packedRgbaBuffer = null
+        uprightRgbaBuffer = null
+        qualityLumaBuffer = null
+        jpegPixelsBuffer = null
     }
 
     override fun onDestroy() {
