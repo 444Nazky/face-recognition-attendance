@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.karyamas.absensi.antispof"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 89
-        versionName "0.1.88"
+        versionCode 90
+        versionName "0.1.89"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Aplikasi hanya menargetkan perangkat arm64 (lib Rust & ONNX Runtime);
         // batasi ABI agar APK tidak membawa .so armeabi-v7a/x86/x86_64.
