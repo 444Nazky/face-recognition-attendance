@@ -1104,7 +1104,7 @@ class NativeScanActivity : AppCompatActivity() {
 
             PadVerdict.SPOOF -> beginAttempt(
                 "spoof",
-                "Absen dilarang menggunakan foto/video",
+                "Absen dilarang menggunakan\nfoto/video",
                 rgba,
                 width,
                 height,
@@ -1249,7 +1249,7 @@ class NativeScanActivity : AppCompatActivity() {
         when (status) {
             "spoof" -> {
                 kind = "spoof"
-                title = "Absen dilarang menggunakan foto/video"
+                title = "Absen dilarang menggunakan\nfoto/video"
                 subtitle = ""
             }
             "inconclusive" -> {

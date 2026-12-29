@@ -225,7 +225,7 @@ function medianOf(sorted) {
 // Notifikasi hasil scan (dipisah per kategori)
 // ---------------------------------------------------------------------------
 export const UNKNOWN_NOTIFICATION_TEXT = 'Wajah tidak dikenal.';
-export const SPOOF_NOTIFICATION_TEXT = 'Absen dilarang menggunakan foto/video';
+export const SPOOF_NOTIFICATION_TEXT = 'Absen dilarang menggunakan\nfoto/video';
 
 /**
  * Label debug di atas hitbox. Probabilitas ditampilkan apa adanya dari model:

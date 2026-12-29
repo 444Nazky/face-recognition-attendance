@@ -192,7 +192,7 @@ describe('jendela scan 3-4 detik', () => {
 describe('notification separation and anti-spam', () => {
   it('uses the exact spoof text only for spoof classification', () => {
     expect(notificationFor('spoof').title).toBe(SPOOF_NOTIFICATION_TEXT);
-    expect(SPOOF_NOTIFICATION_TEXT).toBe('Absen dilarang menggunakan foto/video');
+    expect(SPOOF_NOTIFICATION_TEXT).toBe('Absen dilarang menggunakan\nfoto/video');
     expect(notificationFor('unknown').title).toBe('Wajah tidak dikenal.');
     expect(notificationFor('unknown').subtitle).toBe('');
     expect(notificationFor('spoof').subtitle).toBe('');

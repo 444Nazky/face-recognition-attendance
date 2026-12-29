@@ -3510,7 +3510,7 @@ body:has(.m-shell) {
   text-overflow: ellipsis;
 }
 .scan-toast.is-error .scan-toast-info strong {
-  white-space: normal;
+  white-space: pre-line;
   line-height: 1.3;
 }
 .scan-toast-info span {
