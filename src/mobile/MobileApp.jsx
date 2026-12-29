@@ -64,7 +64,7 @@ function initials(name = '') {
 }
 
 /* ---------------- Home ---------------- */
-function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
+function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan, scanStarting, scanStartStep }) {
   const users = syncData.users || [];
   const withFace = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
 
@@ -113,14 +113,37 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan }) {
 
       <div className="grow" />
 
+      {scanStarting && (
+        <div className="scan-starting" role="status" aria-live="polite" aria-busy="true">
+          <span className="spinner dark" />
+          <div className="scan-starting-body">
+            <strong className="scan-starting-title">
+              {scanStarting === 'out' ? 'Menyiapkan Absen Pulang' : 'Menyiapkan Absen Masuk'}
+            </strong>
+            <span className="scan-starting-step">{scanStartStep || 'Menyiapkan kamera...'}</span>
+            <span className="scan-starting-bar" aria-hidden="true" />
+          </div>
+        </div>
+      )}
+
       <div className="cta-wrap cta-split">
-        <button className="btn primary big" onClick={() => onScan('in')}>
-          <Icon name="check" size={19} />
-          Absen Masuk
+        <button
+          className="btn primary big"
+          onClick={() => onScan('in')}
+          disabled={Boolean(scanStarting)}
+          aria-busy={scanStarting === 'in'}
+        >
+          {scanStarting === 'in' ? <span className="spinner" /> : <Icon name="check" size={19} />}
+          <span>{scanStarting === 'in' ? 'Memuat...' : 'Absen Masuk'}</span>
         </button>
-        <button className="btn primary big" onClick={() => onScan('out')}>
-          <Icon name="logout" size={19} />
-          Absen Pulang
+        <button
+          className="btn primary big"
+          onClick={() => onScan('out')}
+          disabled={Boolean(scanStarting)}
+          aria-busy={scanStarting === 'out'}
+        >
+          {scanStarting === 'out' ? <span className="spinner" /> : <Icon name="logout" size={19} />}
+          <span>{scanStarting === 'out' ? 'Memuat...' : 'Absen Pulang'}</span>
         </button>
       </div>
     </div>
@@ -347,8 +370,9 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
       )}
 
       <div className="server-actions">
-        <button type="button" className="btn primary sm-btn" onClick={applyServer} disabled={applying}>
-          {applying ? 'Memproses...' : 'Simpan & Terapkan'}
+        <button type="button" className="btn primary sm-btn" onClick={applyServer} disabled={applying} aria-busy={applying}>
+          {applying && <span className="spinner" />}
+          {applying ? 'Menerapkan...' : 'Simpan & Terapkan'}
         </button>
         <button
           type="button"
@@ -358,11 +382,11 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
           aria-busy={updating}
         >
           {updating ? <span className="spinner dark" /> : <Icon name="download" size={14} />}
-          {updating ? 'Memproses...' : 'Update'}
+          {updating ? 'Memproses update...' : 'Update'}
         </button>
       </div>
 
-      <button className="btn ghost big sync-btn" onClick={onSync} disabled={syncing}>
+      <button className="btn ghost big sync-btn" onClick={onSync} disabled={syncing} aria-busy={syncing}>
         {syncing ? <span className="spinner dark" /> : <Icon name="cloud" size={18} />}
         <span>{syncing ? 'Menyinkronkan Data...' : 'Sinkronisasi'}</span>
       </button>
@@ -526,6 +550,8 @@ export default function MobileApp() {
   const [online, setOnline] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [scanMode, setScanMode] = useState('in');
+  const [scanStarting, setScanStarting] = useState(null);
+  const [scanStartStep, setScanStartStep] = useState('');
   const [scanGuardReady, setScanGuardReady] = useState(true);
   const [scanCooldownSec, setScanCooldownSecState] = useState(getScanCooldownSec);
   const [securityIssue, setSecurityIssue] = useState(null);
@@ -845,26 +871,46 @@ export default function MobileApp() {
   // Buka kamera scan; guard perangkat (GPS/waktu/fake GPS) ditunda dulu
   // selama tahap development agar scan cepat.
   async function handleOpenScan(type) {
-    const issue = await checkSecurityIssue();
-    if (issue) {
-      setSecurityIssue(issue);
-      setPage('home');
-      setScanOpen(false);
-      return;
-    }
-    setScanMode(type === 'out' ? 'out' : 'in');
-    setGeofence(null);
-    setScanGuardReady(true);
-    setScanOpen(true);
-    if (!ENABLE_DEVICE_GUARDS) return;
-    setScanGuardReady(false);
+    if (scanStarting) return;
+    const mode = type === 'out' ? 'out' : 'in';
+    setScanStarting(mode);
+    setScanStartStep('Memeriksa keamanan perangkat...');
+    await new Promise((resolve) => {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+      else setTimeout(resolve, 0);
+    });
     try {
-      await Promise.all([assertAutomaticTime()]);
+      const issue = await checkSecurityIssue();
+      if (issue) {
+        setSecurityIssue(issue);
+        setPage('home');
+        setScanOpen(false);
+        return;
+      }
+      setScanMode(mode);
+      setGeofence(null);
       setScanGuardReady(true);
+      setScanStartStep(mode === 'out' ? 'Menyiapkan kamera absen pulang...' : 'Menyiapkan kamera absen masuk...');
+      await new Promise((resolve) => {
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+        else setTimeout(resolve, 0);
+      });
+      setScanOpen(true);
+      if (!ENABLE_DEVICE_GUARDS) return;
+      setScanGuardReady(false);
+      try {
+        await Promise.all([assertAutomaticTime()]);
+        setScanGuardReady(true);
+      } catch (err) {
+        setScanGuardReady(true);
+        setScanOpen(false);
+        notify(err.message, 'error');
+      }
     } catch (err) {
-      setScanGuardReady(true);
-      setScanOpen(false);
-      notify(err.message, 'error');
+      notify(err?.message || 'Gagal memulai pemindaian.', 'error');
+    } finally {
+      setScanStarting(null);
+      setScanStartStep('');
     }
   }
 
@@ -932,6 +978,8 @@ export default function MobileApp() {
             theme={theme}
             onToggleTheme={toggleTheme}
             onScan={handleOpenScan}
+            scanStarting={scanStarting}
+            scanStartStep={scanStartStep}
           />
         )}
 
