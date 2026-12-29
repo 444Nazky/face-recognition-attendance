@@ -59,12 +59,17 @@ export async function validateAttendanceSubmission({
   const username = String(body.username || '').trim().toLowerCase();
   const eventUuid = String(body.eventUuid || '').trim() || null;
 
-  const faceRes = validateFaceRecognition({
-    username,
-    descriptor: body.descriptor,
-    embeddingModel: body.embeddingModel,
-    users,
-  });
+  // Pegawai sudah dihapus dari admin dashboard: faceRecognition tidak perlu
+  // divalidasi/dilaporkan sebagai "wajah tidak cocok dengan data master";
+  // penolakan cukup berasal dari employeeStatus.
+  const faceRes = user
+    ? validateFaceRecognition({
+        username,
+        descriptor: body.descriptor,
+        embeddingModel: body.embeddingModel,
+        users,
+      })
+    : { ok: true, skipped: true, advisory: true, reason: '' };
   validations.faceRecognition = faceRes;
 
   if (!enforceAntiSpoof) {

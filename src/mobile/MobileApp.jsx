@@ -27,6 +27,11 @@ import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
 import { warmupFaceModels } from '../lib/face.js';
 import { SCAN_COOLDOWN_MAX_SEC, SCAN_COOLDOWN_MIN_SEC } from '../lib/scanPolicy.js';
+import {
+  failedValidationDetails,
+  isDeletedEmployeeValidation,
+  stalePendingUsernames,
+} from '../lib/syncCleanup.js';
 
 // Development: GPS/geofencing, fake GPS, dan validasi waktu otomatis
 // diaktifkan lagi setelah tahap dasar scan & sinkronisasi stabil.
@@ -917,7 +922,7 @@ export default function MobileApp() {
     if (syncing) return;
     setSyncing(true);
 
-    const pending = records.filter((r) => r.pending);
+    let pending = records.filter((r) => r.pending);
     const pendingPhotos = pending.filter((r) => r.photo).length;
     const localUsers = syncData.users || [];
 
@@ -955,7 +960,87 @@ export default function MobileApp() {
     // Durasi minimum agar animasi pengecekan tetap terlihat walau request cepat.
     const minCheck = sleep(850);
 
+    // Satu request sync dipakai bersama upload (pembersihan pegawai terhapus)
+    // dan download (pembaruan data admin).
+    const syncPromise = api.sync(endpoint).then(
+      (res) => ({ ok: true, res }),
+      (err) => ({ ok: false, err }),
+    );
+    const deletedUsernames = new Set();
+
+    const buildUploadItems = (list) => {
+      const photos = list.filter((r) => r.photo).length;
+      return [
+        { key: 'logs', label: `${list.length} log absen`, total: list.length, done: 0 },
+        ...(photos ? [{ key: 'photos', label: `${photos} foto verifikasi`, total: photos, done: 0 }] : []),
+      ];
+    };
+
+    const advanceUploadDone = (rec) => {
+      const logs = run.upload.items.find((item) => item.key === 'logs');
+      if (logs) logs.done += 1;
+      if (rec.photo) {
+        const photos = run.upload.items.find((item) => item.key === 'photos');
+        if (photos) photos.done += 1;
+      }
+    };
+
+    const purgePending = (usernames) => {
+      const names = new Set(
+        Array.from(usernames || [])
+          .map((value) => String(value || '').trim().toLowerCase())
+          .filter(Boolean),
+      );
+      if (!names.size) return 0;
+      const before = pending.length;
+      pending = pending.filter((r) => !names.has(String(r.username || '').trim().toLowerCase()));
+      const removed = before - pending.length;
+      if (removed > 0) {
+        setRecords((prev) => {
+          const next = prev.filter(
+            (r) => !(r.pending && names.has(String(r.username || '').trim().toLowerCase())),
+          );
+          if (next.length !== prev.length) saveAttendance(next);
+          return next;
+        });
+      }
+      return removed;
+    };
+
+    const dropLocalUsers = (usernames) => {
+      const names = new Set(
+        Array.from(usernames || [])
+          .map((value) => String(value || '').trim().toLowerCase())
+          .filter(Boolean),
+      );
+      if (!names.size) return;
+      setSyncDataState((prev) => {
+        const base = prev || syncData;
+        const users = (base.users || []).filter(
+          (u) => !names.has(String(u?.username || '').trim().toLowerCase()),
+        );
+        if (users.length === (base.users || []).length) return base;
+        return setSyncData(base.serverTime, users);
+      });
+    };
+
     const uploadTask = (async () => {
+      // Sinkronkan dulu daftar pegawai server: hapus antrean milik pegawai
+      // yang sudah dihapus di admin dashboard sebelum upload.
+      const syncOutcome = await syncPromise;
+      if (syncOutcome.ok) {
+        const serverUsers = Array.isArray(syncOutcome.res.users) ? syncOutcome.res.users : [];
+        const staleNames = stalePendingUsernames(pending, serverUsers);
+        if (staleNames.size) {
+          const removed = purgePending(staleNames);
+          if (removed > 0) {
+            run.upload.items = pending.length
+              ? buildUploadItems(pending)
+              : [{ key: 'check', label: 'Data pegawai terhapus dibersihkan', total: 1, done: 1 }];
+            publish();
+          }
+        }
+      }
       if (!pending.length) {
         await minCheck;
         run.upload.items = [{ key: 'check', label: 'Memeriksa antrean presensi...', total: 1, done: 1 }];
@@ -968,6 +1053,11 @@ export default function MobileApp() {
         return;
       }
       for (const rec of pending) {
+        const recUsername = String(rec.username || '').trim().toLowerCase();
+        if (deletedUsernames.has(recUsername)) {
+          advanceUploadDone(rec);
+          continue;
+        }
         try {
           await api.postAttendance(endpoint, {
             username: rec.username,
@@ -987,12 +1077,7 @@ export default function MobileApp() {
             geofence: rec.geofence || '',
             locationId: rec.locationId || '',
           });
-          const logs = run.upload.items.find((item) => item.key === 'logs');
-          if (logs) logs.done += 1;
-          if (rec.photo) {
-            const photos = run.upload.items.find((item) => item.key === 'photos');
-            if (photos) photos.done += 1;
-          }
+          advanceUploadDone(rec);
           setRecords((prev) => {
             const next = prev.map((r) =>
               r.id === rec.id
@@ -1003,12 +1088,19 @@ export default function MobileApp() {
             return next;
           });
         } catch (err) {
+          if (isDeletedEmployeeValidation(err?.validations)) {
+            // Pegawai sudah dihapus di admin dashboard (mis. dihapus setelah
+            // data tersinkron): hapus antrean & data pegawainya dari mobile.
+            deletedUsernames.add(recUsername);
+            purgePending([recUsername]);
+            dropLocalUsers([recUsername]);
+            advanceUploadDone(rec);
+            run.upload.checkedAt = new Date().toISOString();
+            publish();
+            continue;
+          }
           // Tetap tampilkan alasan penolakan server agar tidak terkesan sukses.
-          const failedDetails = err?.validations
-            ? Object.entries(err.validations)
-                .filter(([, value]) => value && value.ok === false)
-                .map(([key, value]) => `${key}: ${value.reason || 'gagal'}`)
-            : [];
+          const failedDetails = failedValidationDetails(err?.validations);
           run.upload.error = true;
           run.upload.errorDetail = failedDetails.length ? failedDetails.join('; ') : (err?.message || 'Upload gagal');
           run.upload.checkedAt = new Date().toISOString();
@@ -1025,8 +1117,12 @@ export default function MobileApp() {
 
     const downloadTask = (async () => {
       try {
-        const res = await api.sync(endpoint);
-        const users = res.users || [];
+        const syncOutcome = await syncPromise;
+        if (!syncOutcome.ok) throw syncOutcome.err;
+        const res = syncOutcome.res;
+        const users = (Array.isArray(res.users) ? res.users : []).filter(
+          (u) => !deletedUsernames.has(String(u?.username || '').trim().toLowerCase()),
+        );
         const faces = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
         const sameData = JSON.stringify(users) === JSON.stringify(localUsers);
         if (Array.isArray(res.locations)) saveLocations(res.locations);
