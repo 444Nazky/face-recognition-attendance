@@ -30,7 +30,7 @@ const DESCRIPTOR_DRIFT_MAX = 0.55;
 // Wajah tidak dikenal harus dilaporkan maksimal 1 detik.
 const UNKNOWN_FACE_TIMEOUT_MS = 1000;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
-const RING_RADIUS = 48;
+const RING_RADIUS = 49;
 const RING_STROKE = 1.6;
 
 function initials(name = '') {
@@ -606,7 +606,7 @@ export default function FaceScanOverlay({
       </div>
 
       <div className="scan-simple-body">
-        <div className="scan-circle-wrap relative flex items-center justify-center p-2.5">
+        <div className="scan-circle-wrap relative flex items-center justify-center">
           <svg
             className="scan-progress-ring absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
             viewBox="0 0 100 100"
