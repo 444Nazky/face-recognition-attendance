@@ -1,23 +1,31 @@
 //! Native passive anti-spoofing (PAD) preprocessing + ONNX inference.
 //!
 //! Model: `AntiSpoofing_bin_1.5_128.onnx` (input [1,3,128,128] RGB /255,
-//! output [1,2] logits, index 0 = real). Preprocessing mirrors
-//! `src/lib/antiSpoof.js` and `src/lib/antiSpoofWorker.js`:
-//! centered square crop around the face box with scales [1.3, 1.7, 1.9],
-//! edge-replicated outside the camera frame, resized to 128x128 RGB CHW,
-//! softmax per scale, then geometric mean of the real probabilities.
+//! output [1,2] logits, index 0 = real). The retrained mobile model uses a
+//! single wide crop scale 3.2. Preprocessing mirrors `src/lib/antiSpoof.js`:
+//! centered square crop around the face box, edge-replicated outside the
+//! camera frame, resized to 128x128 RGB CHW. The JNI tensor-preparation export
+//! is used by Android's ONNX Runtime `PadDetector`; the legacy inference
+//! exports remain for compatibility.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use jni::objects::{JByteArray, JFloatArray, JObject};
-use jni::sys::{jint, jlong};
+use jni::objects::{JByteArray, JByteBuffer, JFloatArray, JObject};
+use jni::sys::{jboolean, jfloat, jint, jlong, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use tract_onnx::prelude::*;
 
 pub const INPUT_SIZE: usize = 128;
+/// Single crop scale used by the retrained mobile PAD model.
+pub const PAD_CROP_SCALE: f64 = 3.2;
+/// Number of f32 values in a [1, 3, 128, 128] CHW input tensor.
+pub const TENSOR_ELEMENTS: usize = 3 * INPUT_SIZE * INPUT_SIZE;
+/// Number of bytes in the direct ByteBuffer holding the PAD tensor.
+pub const TENSOR_BYTES: usize = TENSOR_ELEMENTS * std::mem::size_of::<f32>();
 pub const CROP_SCALES: [f64; 3] = [1.3, 1.7, 1.9];
 
 // ---------------------------------------------------------------------------
@@ -163,15 +171,17 @@ fn pixel_rgb(rgba: &[u8], vw: usize, sx: usize, sy: usize) -> [f64; 3] {
     ]
 }
 
-/// Crop + edge-replicate + bilinear resize to `dst_size x dst_size` RGB CHW.
+/// Crop + edge-replicate + bilinear resize to `dst_size x dst_size` RGB CHW,
+/// writing directly into `chw` (which must hold `3 * dst_size * dst_size`).
 /// Operates directly on the source buffer (no large intermediate crop).
-fn render_scale_tensor(
+fn fill_scale_tensor(
     rgba: &[u8],
     frame_width: usize,
     frame_height: usize,
     rect: CropRect,
     dst_size: usize,
-) -> Result<Vec<f32>, String> {
+    chw: &mut [f32],
+) -> Result<(), String> {
     if dst_size == 0 {
         return Err("invalid_input_size".to_string());
     }
@@ -179,7 +189,12 @@ fn render_scale_tensor(
     let plane = dst_size
         .checked_mul(dst_size)
         .ok_or_else(|| "invalid_input_size".to_string())?;
-    let mut chw = vec![0.0f32; plane * 3];
+    let expected = plane
+        .checked_mul(3)
+        .ok_or_else(|| "invalid_input_size".to_string())?;
+    if chw.len() != expected {
+        return Err("invalid_output_buffer".to_string());
+    }
     let scale_x = win.size as f64 / dst_size as f64;
     let scale_y = win.size as f64 / dst_size as f64;
     let max_coord = (win.size - 1) as f64;
@@ -219,7 +234,51 @@ fn render_scale_tensor(
             }
         }
     }
+    Ok(())
+}
+
+fn render_scale_tensor(
+    rgba: &[u8],
+    frame_width: usize,
+    frame_height: usize,
+    rect: CropRect,
+    dst_size: usize,
+) -> Result<Vec<f32>, String> {
+    if dst_size == 0 {
+        return Err("invalid_input_size".to_string());
+    }
+    let plane = dst_size
+        .checked_mul(dst_size)
+        .ok_or_else(|| "invalid_input_size".to_string())?;
+    let mut chw = vec![0.0f32; plane * 3];
+    fill_scale_tensor(
+        rgba,
+        frame_width,
+        frame_height,
+        rect,
+        dst_size,
+        &mut chw,
+    )?;
     Ok(chw)
+}
+
+/// Builds one CHW tensor for the given face box and crop scale into `dst`.
+/// Used by the JNI tensor-preparation path and reusable-buffer callers.
+pub fn prepare_scale_tensor_into(
+    rgba: &[u8],
+    width: usize,
+    height: usize,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    scale: f64,
+    dst_size: usize,
+    dst: &mut [f32],
+) -> Result<(), String> {
+    validate_frame(rgba, width, height)?;
+    let rect = face_crop_rect(x, y, w, h, scale)?;
+    fill_scale_tensor(rgba, width, height, rect, dst_size, dst)
 }
 
 fn validate_frame(rgba: &[u8], width: usize, height: usize) -> Result<(), String> {
@@ -613,6 +672,135 @@ pub extern "system" fn Java_com_karyamas_absensi_nativescan_NativePad_nativeDest
     let _ = catch_unwind(AssertUnwindSafe(|| destroy_handle(handle)));
 }
 
+thread_local! {
+    /// Reused f32 scratch tensor so repeated preprocessing calls do not
+    /// allocate. Written into the caller's direct ByteBuffer afterwards.
+    static TENSOR_SCRATCH: RefCell<Vec<f32>> =
+        RefCell::new(Vec::with_capacity(TENSOR_ELEMENTS));
+}
+
+fn prepare_pad_tensor_to_ptr(
+    rgba: &[u8],
+    width: i32,
+    height: i32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    scale: f32,
+    dst_ptr: *mut u8,
+    dst_capacity: usize,
+) -> Result<(), String> {
+    if width <= 0 || height <= 0 {
+        return Err("invalid_rgba_input".to_string());
+    }
+    if w <= 0 || h <= 0 {
+        return Err("invalid_face_box".to_string());
+    }
+    if dst_capacity < TENSOR_BYTES {
+        return Err(format!(
+            "invalid_pad_buffer: capacity {dst_capacity} < required {TENSOR_BYTES}"
+        ));
+    }
+    if dst_ptr.is_null() {
+        return Err("invalid_pad_buffer: null direct buffer".to_string());
+    }
+    TENSOR_SCRATCH.with(|cell| {
+        let mut scratch = cell
+            .try_borrow_mut()
+            .map_err(|_| "pad_scratch_busy".to_string())?;
+        scratch.resize(TENSOR_ELEMENTS, 0.0);
+        prepare_scale_tensor_into(
+            rgba,
+            width as usize,
+            height as usize,
+            x as f64,
+            y as f64,
+            w as f64,
+            h as f64,
+            scale as f64,
+            INPUT_SIZE,
+            scratch.as_mut_slice(),
+        )?;
+        // Direct ByteBuffer memory has no Rust alignment guarantee; copy the
+        // raw little-endian native f32 bytes into it.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                scratch.as_ptr() as *const u8,
+                dst_ptr,
+                TENSOR_BYTES,
+            );
+        }
+        Ok(())
+    })
+}
+
+/// Fills a caller-supplied direct ByteBuffer with the [1,3,128,128] CHW float32
+/// tensor for a face box using the given crop scale. Returns true on success;
+/// throws a Java exception on invalid input or buffer.
+#[no_mangle]
+pub extern "system" fn Java_com_karyamas_absensi_nativescan_NativePad_nativePreparePadTensor<'local>(
+    mut env: JNIEnv<'local>,
+    _obj: JObject<'local>,
+    rgba: JByteArray<'local>,
+    width: jint,
+    height: jint,
+    x: jint,
+    y: jint,
+    w: jint,
+    h: jint,
+    scale: jfloat,
+    dst: JByteBuffer<'local>,
+) -> jboolean {
+    let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
+        if width <= 0 || height <= 0 {
+            return Err("invalid_rgba_input".to_string());
+        }
+        if w <= 0 || h <= 0 {
+            return Err("invalid_face_box".to_string());
+        }
+        if !(scale as f64).is_finite() || scale <= 0.0 {
+            return Err("invalid_face_box".to_string());
+        }
+        let dst_ptr = env
+            .get_direct_buffer_address(&dst)
+            .map_err(|_| "invalid_pad_buffer: not a direct ByteBuffer".to_string())?;
+        let dst_capacity = env
+            .get_direct_buffer_capacity(&dst)
+            .map_err(|_| "invalid_pad_buffer: unknown capacity".to_string())?;
+        let elements = unsafe {
+            env.get_array_elements(&rgba, jni::objects::ReleaseMode::NoCopyBack)
+        }
+        .map_err(|e| format!("pad_rgba_read_failed: {e}"))?;
+        let input = unsafe {
+            std::slice::from_raw_parts(elements.as_ptr() as *const u8, elements.len())
+        };
+        prepare_pad_tensor_to_ptr(
+            input,
+            width,
+            height,
+            x,
+            y,
+            w,
+            h,
+            scale,
+            dst_ptr,
+            dst_capacity,
+        )
+    }));
+    match outcome {
+        Ok(Ok(())) => JNI_TRUE,
+        Ok(Err(message)) => {
+            let _ = env.throw_new(exception_class_for(&message), &message);
+            JNI_FALSE
+        }
+        Err(_) => {
+            let _ = env.throw_new("java/lang/RuntimeException", "pad_native_panic");
+            JNI_FALSE
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -712,6 +900,129 @@ mod tests {
         assert!((tensor[2 * plane] - 0.0).abs() < 1e-6);
         assert!((tensor[(127) * 128] - 0.0).abs() < 1e-6);
         assert!((tensor[2 * plane + 127 * 128] - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn prepare_single_scale_solid_color_and_edge_replication() {
+        // Uniform color frame: edge replication and bilinear resize must yield
+        // the exact same RGB /255 value in every plane pixel.
+        let rgba = vec![10u8, 20, 30, 255].repeat(4 * 4);
+        let mut tensor = vec![f32::NAN; TENSOR_ELEMENTS];
+        prepare_scale_tensor_into(
+            &rgba,
+            4,
+            4,
+            0.0,
+            0.0,
+            4.0,
+            4.0,
+            PAD_CROP_SCALE,
+            INPUT_SIZE,
+            &mut tensor,
+        )
+        .unwrap();
+        assert_eq!(TENSOR_ELEMENTS, 3 * 128 * 128);
+        assert_eq!(TENSOR_BYTES, 3 * 128 * 128 * 4);
+        let plane = INPUT_SIZE * INPUT_SIZE;
+        for i in 0..plane {
+            assert!((tensor[i] - 10.0 / 255.0).abs() < 1e-6);
+            assert!((tensor[plane + i] - 20.0 / 255.0).abs() < 1e-6);
+            assert!((tensor[2 * plane + i] - 30.0 / 255.0).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn prepare_single_scale_matches_legacy_scale_renderer() {
+        let width = 40usize;
+        let height = 30usize;
+        let mut rgba = vec![0u8; width * height * 4];
+        for y in 0..height {
+            for x in 0..width {
+                let i = (y * width + x) * 4;
+                rgba[i] = (x * 7) as u8;
+                rgba[i + 1] = (y * 9) as u8;
+                rgba[i + 2] = ((x + y) * 5) as u8;
+                rgba[i + 3] = 255;
+            }
+        }
+        let box_x = 12.0;
+        let box_y = 6.0;
+        let box_w = 18.0;
+        let box_h = 16.0;
+        let rect = face_crop_rect(box_x, box_y, box_w, box_h, PAD_CROP_SCALE).unwrap();
+        let legacy = render_scale_tensor(&rgba, width, height, rect, INPUT_SIZE).unwrap();
+        let mut prepared = vec![0.0f32; TENSOR_ELEMENTS];
+        prepare_scale_tensor_into(
+            &rgba,
+            width,
+            height,
+            box_x,
+            box_y,
+            box_w,
+            box_h,
+            PAD_CROP_SCALE,
+            INPUT_SIZE,
+            &mut prepared,
+        )
+        .unwrap();
+        assert_eq!(legacy, prepared);
+    }
+
+    #[test]
+    fn prepare_single_scale_matches_bilinear_reference_pixel() {
+        // 2x2 frame; custom crop rect maps known corners. Verify a destination
+        // pixel equals the manually evaluated bilinear formula.
+        let rgba = [
+            0, 0, 0, 255, // (0,0)
+            255, 0, 0, 255, // (1,0)
+            0, 255, 0, 255, // (0,1)
+            255, 255, 0, 255, // (1,1)
+        ];
+        let rect = CropRect { x: 0, y: 0, size: 2 };
+        let legacy = render_scale_tensor(&rgba, 2, 2, rect, 4).unwrap();
+        let mut prepared = vec![0.0f32; 3 * 4 * 4];
+        prepare_scale_tensor_into(&rgba, 2, 2, 0.0, 0.0, 2.0, 2.0, 1.0, 4, &mut prepared)
+            .unwrap();
+        assert_eq!(legacy, prepared);
+        // For size=2 -> dst=4, sample positions are (-0.25, 0.25, 0.75, 1.25)
+        // clamped to [0,1]; top-left is source (0,0) black, bottom-right
+        // source (1,1) yellow, and interior samples interpolate.
+        assert_eq!(prepared[0], 0.0);
+        // (dy=1, dx=0): x clamped to 0, y interpolates black->green at 0.25.
+        assert!((prepared[4] - 0.0).abs() < 1e-6);
+        assert!((prepared[16 + 4] - 0.25).abs() < 1e-6);
+        // (dy=1, dx=1): fx=fy=0.25; red weight = right column = 0.25,
+        // green weight = bottom row = 0.25.
+        let idx = 4 + 1;
+        assert!((prepared[idx] - 0.25).abs() < 1e-6);
+        assert!((prepared[16 + idx] - 0.25).abs() < 1e-6);
+        assert_eq!(prepared[32 + idx], 0.0);
+        let last = 4 * 4 - 1;
+        assert_eq!(prepared[last], 1.0);
+        assert_eq!(prepared[16 + last], 1.0);
+        assert_eq!(prepared[32 + last], 0.0);
+    }
+
+    #[test]
+    fn prepare_single_scale_rejects_bad_inputs() {
+        let rgba = vec![0u8; 8 * 8 * 4];
+        let mut tensor = vec![0.0f32; TENSOR_ELEMENTS];
+        assert!(prepare_scale_tensor_into(
+            &rgba, 8, 8, 0.0, 0.0, 4.0, 4.0, 3.2, INPUT_SIZE, &mut tensor[..10]
+        )
+        .is_err());
+        assert!(prepare_scale_tensor_into(
+            &rgba, 8, 8, 0.0, 0.0, 4.0, 4.0, 0.0, INPUT_SIZE, &mut tensor
+        )
+        .is_err());
+        assert!(prepare_scale_tensor_into(
+            &rgba[..16], 8, 8, 0.0, 0.0, 4.0, 4.0, 3.2, INPUT_SIZE, &mut tensor
+        )
+        .is_err());
+        assert!(prepare_scale_tensor_into(
+            &rgba, 8, 8, -100.0, -100.0, 4.0, 4.0, 3.2, INPUT_SIZE, &mut tensor
+        )
+        .is_err());
     }
 
     #[test]

@@ -5,20 +5,23 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import java.io.Closeable
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.Collections
 import kotlin.math.exp
 import kotlin.math.floor
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 
 /**
  * Passive anti-spoofing (MiniFASNet 128) memakai ONNX Runtime Android agar
  * hasil inferensi identik dengan ONNX Runtime Web di mode dev/web.
- * Preprocessing: crop persegi di sekitar kotak wajah skala [2.9, 3.2, 3.5],
- * tepi di luar frame direplikasi, resize bilinear 128x128 RGB /255 CHW,
- * lalu softmax real dan geometric mean antar skala.
+ * Preprocessing: crop persegi di sekitar kotak wajah dengan satu skala lebar
+ * 3.2 (sesuai model hasil retrain), tepi di luar frame direplikasi, resize
+ * bilinear 128x128 RGB /255 CHW. Tensor diisi oleh preprocessing Rust (JNI)
+ * ke direct ByteBuffer yang dipakai ulang; bila library native gagal dimuat,
+ * fallback ke implementasi Kotlin [renderScaleTensor].
  */
 class PadDetector(context: Context) : Closeable {
 
@@ -27,9 +30,13 @@ class PadDetector(context: Context) : Closeable {
     private val session: OrtSession
     private val inputName: String
 
-    private val inputValues = FloatArray(3 * INPUT_SIZE * INPUT_SIZE)
-    private val inputBuffer: FloatBuffer = FloatBuffer.wrap(inputValues)
+    private val directInputBuffer: ByteBuffer =
+        ByteBuffer.allocateDirect(TENSOR_BYTES).order(ByteOrder.nativeOrder())
+    private val directFloatBuffer: FloatBuffer = directInputBuffer.asFloatBuffer()
+    private val fallbackValues = FloatArray(TENSOR_ELEMENTS)
+    private val fallbackBuffer: FloatBuffer = FloatBuffer.wrap(fallbackValues)
     private val inputShape = longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())
+    private var nativePreprocessing = true
     private var closed = false
 
     init {
@@ -47,7 +54,9 @@ class PadDetector(context: Context) : Closeable {
     }
 
     /**
-     * @return [p13, p17, p19, geometricMean] atau null bila input/inferensi gagal.
+     * @return [p, p, p, p] dengan p = probabilitas real skala 3.2 (kontrak
+     * empat elemen dipertahankan agar NativeScanActivity tetap kompatibel),
+     * atau null bila input/inferensi gagal.
      */
     @Synchronized
     fun infer(
@@ -62,30 +71,64 @@ class PadDetector(context: Context) : Closeable {
         if (closed || width <= 0 || height <= 0 || w <= 0 || h <= 0) return null
         if (rgba.size < width * height * 4) return null
 
-        val probabilities = FloatArray(CROP_SCALES.size)
-        for (index in CROP_SCALES.indices) {
-            renderScaleTensor(rgba, width, height, x, y, w, h, CROP_SCALES[index])
-            inputBuffer.rewind()
-            val inputTensor = OnnxTensor.createTensor(env, inputBuffer, inputShape)
-            try {
-                session.run(Collections.singletonMap(inputName, inputTensor)).use { result ->
-                    if (result.size() <= 0) return null
-                    val output = result.get(0) as? OnnxTensor ?: return null
-                    val buffer = output.floatBuffer
-                    buffer.rewind()
-                    if (buffer.limit() < 2) return null
-                    val realLogit = buffer.get(0).toDouble()
-                    val fakeLogit = buffer.get(1).toDouble()
-                    val probability = softmaxReal(realLogit, fakeLogit) ?: return null
-                    probabilities[index] = probability.toFloat()
-                }
-            } finally {
-                inputTensor.close()
+        val tensorBuffer = prepareTensorBuffer(rgba, width, height, x, y, w, h)
+        tensorBuffer.rewind()
+        val inputTensor = OnnxTensor.createTensor(env, tensorBuffer, inputShape)
+        val probability: Float = try {
+            session.run(Collections.singletonMap(inputName, inputTensor)).use { result ->
+                if (result.size() <= 0) return null
+                val output = result.get(0) as? OnnxTensor ?: return null
+                val buffer = output.floatBuffer
+                buffer.rewind()
+                if (buffer.limit() < 2) return null
+                val realLogit = buffer.get(0).toDouble()
+                val fakeLogit = buffer.get(1).toDouble()
+                (softmaxReal(realLogit, fakeLogit) ?: return null).toFloat()
             }
+        } finally {
+            inputTensor.close()
         }
 
-        val combined = geometricMean(probabilities)
-        return floatArrayOf(probabilities[0], probabilities[1], probabilities[2], combined)
+        return floatArrayOf(probability, probability, probability, probability)
+    }
+
+    /**
+     * Fills the reusable direct tensor buffer via Rust JNI, or falls back to
+     * the Kotlin renderer when the native library cannot be loaded.
+     */
+    private fun prepareTensorBuffer(
+        rgba: ByteArray,
+        width: Int,
+        height: Int,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+    ): FloatBuffer {
+        if (nativePreprocessing) {
+            try {
+                if (NativePad.nativePreparePadTensor(
+                        rgba,
+                        width,
+                        height,
+                        x,
+                        y,
+                        w,
+                        h,
+                        CROP_SCALE,
+                        directInputBuffer,
+                    )
+                ) {
+                    return directFloatBuffer
+                }
+            } catch (_: LinkageError) {
+                // UnsatisfiedLinkError (or ExceptionInInitializerError) means
+                // libabsensi_pad.so is unavailable; use the Kotlin fallback.
+                nativePreprocessing = false
+            }
+        }
+        renderScaleTensor(rgba, width, height, x, y, w, h, CROP_SCALE)
+        return fallbackBuffer
     }
 
     @Synchronized
@@ -127,7 +170,7 @@ class PadDetector(context: Context) : Closeable {
         }
 
         val plane = INPUT_SIZE * INPUT_SIZE
-        val out = inputValues
+        val out = fallbackValues
         for (dy in 0 until INPUT_SIZE) {
             val sy = ((dy + 0.5) * scale - 0.5).coerceIn(0.0, maxCoord)
             val cy0 = sy.toInt()
@@ -180,19 +223,11 @@ class PadDetector(context: Context) : Closeable {
         return (eReal / sum).coerceIn(0.0, 1.0)
     }
 
-    private fun geometricMean(probabilities: FloatArray): Float {
-        var logSum = 0.0
-        for (value in probabilities) {
-            if (!value.isFinite() || value < 0f || value > 1f) return 0f
-            if (value <= 0f) return 0f
-            logSum += ln(value.toDouble())
-        }
-        return exp(logSum / probabilities.size).coerceIn(0.0, 1.0).toFloat()
-    }
-
     private companion object {
         const val MODEL_ASSET = "public/models/antispoof/AntiSpoofing_bin_1.5_128.onnx"
         const val INPUT_SIZE = 128
-        val CROP_SCALES = floatArrayOf(2.9f, 3.2f, 3.5f)
+        const val TENSOR_ELEMENTS = 3 * INPUT_SIZE * INPUT_SIZE
+        const val TENSOR_BYTES = TENSOR_ELEMENTS * 4
+        const val CROP_SCALE = 3.2f
     }
 }
