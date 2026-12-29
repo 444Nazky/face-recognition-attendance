@@ -19,3 +19,18 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ONNX Runtime Android: kode native-nya melakukan FindClass/GetMethodID
+# berdasarkan nama kelas Java ai.onnxruntime.*. Tanpa keep ini R8
+# meng-rename/strip kelas tersebut dan OrtSession.run() abort dengan
+# "JNI DETECTED ERROR IN APPLICATION: java_class == null in call to
+# GetMethodID from OrtSession.run(...)" saat scan wajah pertama.
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+
+# Kelas ini dipanggil dari native (libabsensi_pad.so) via nama metode JNI;
+# jangan biarkan R8 meng-rename class/method-nya.
+-keep class com.karyamas.absensi.nativescan.NativePad { *; }
+-keepclassmembers class * {
+    native <methods>;
+}
