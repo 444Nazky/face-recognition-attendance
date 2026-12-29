@@ -131,6 +131,8 @@ class NativeScanActivity : AppCompatActivity() {
     private var padDetector: PadDetector? = null
 
     private val padLock = Any()
+    private var nativeRotateAvailable = true
+    private var nativeRotateFailures = 0
     private val cleanupStarted = AtomicBoolean(false)
     private val resultDelivered = AtomicBoolean(false)
     private val terminal = AtomicBoolean(false)
@@ -819,6 +821,39 @@ class NativeScanActivity : AppCompatActivity() {
         val normalized = ((degrees % 360) + 360) % 360
         if (normalized == 0 || width <= 0 || height <= 0) {
             return UprightFrame(src, width, height)
+        }
+
+        // Jalur cepat Rust JNI untuk rotasi 90/180/270; fallback Kotlin bila
+        // library native gagal dimuat atau mengembalikan error.
+        if (normalized == 90 || normalized == 180 || normalized == 270) {
+            val size = width * height * 4
+            val dst = uprightRgbaBuffer?.takeIf { it.size == size }
+                ?: ByteArray(size).also { uprightRgbaBuffer = it }
+            val ok = if (nativeRotateAvailable) {
+                try {
+                    NativePad.nativeRotateRgba(src, width, height, normalized, dst)
+                } catch (t: Throwable) {
+                    if (t is LinkageError) {
+                        nativeRotateAvailable = false
+                    } else {
+                        nativeRotateFailures += 1
+                        if (nativeRotateFailures == 1) {
+                            Log.w("NativeScan", "rotasi RGBA native gagal: ${t.message}")
+                        }
+                        if (nativeRotateFailures >= 3) nativeRotateAvailable = false
+                    }
+                    false
+                }
+            } else {
+                false
+            }
+            if (ok) {
+                return if (normalized == 180) {
+                    UprightFrame(dst, width, height)
+                } else {
+                    UprightFrame(dst, height, width)
+                }
+            }
         }
 
         when (normalized) {

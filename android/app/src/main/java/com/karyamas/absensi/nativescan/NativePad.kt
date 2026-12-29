@@ -28,4 +28,29 @@ object NativePad {
         scale: Float,
         dst: ByteBuffer,
     ): Boolean
+
+    /**
+     * Rust-accelerated frame rotation (RGBA 8-bit). Writes rotated bytes into
+     * [dst] with the same mapping as the legacy Kotlin rotateRGBA().
+     */
+    external fun nativeRotateRgba(
+        src: ByteArray,
+        width: Int,
+        height: Int,
+        degrees: Int,
+        dst: ByteArray,
+    ): Boolean
+
+    /**
+     * Rust-accelerated YuNet preprocessing: letterbox bilinear RGBA -> BGR
+     * 0..255 float32 CHW written directly into [dst] (direct ByteBuffer,
+     * capacity >= 3 * inputSize * inputSize * 4).
+     */
+    external fun nativePrepareYunetInput(
+        rgba: ByteArray,
+        width: Int,
+        height: Int,
+        inputSize: Int,
+        dst: ByteBuffer,
+    ): Boolean
 }

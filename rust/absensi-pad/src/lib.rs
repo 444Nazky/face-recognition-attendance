@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use jni::objects::{JByteArray, JByteBuffer, JFloatArray, JObject};
-use jni::sys::{jboolean, jfloat, jint, jlong, JNI_FALSE, JNI_TRUE};
+use jni::sys::{jboolean, jbyte, jfloat, jint, jlong, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use tract_onnx::prelude::*;
 
@@ -802,6 +802,373 @@ pub extern "system" fn Java_com_karyamas_absensi_nativescan_NativePad_nativePrep
 }
 
 // ---------------------------------------------------------------------------
+// Rust-accelerated native scan pipeline (rotation + YuNet preprocessing)
+// ---------------------------------------------------------------------------
+
+/// Rotates upright frame RGBA bytes using the same mapping as the Kotlin
+/// rotateRGBA(): 90 => dstX = height-1-y, dstY = x; 180 => mirror X & Y;
+/// 270 => dstX = y, dstY = width-1-x. Other angles copy the frame unchanged.
+pub fn rotate_rgba_into(
+    src: &[u8],
+    width: usize,
+    height: usize,
+    degrees: i32,
+    dst: &mut [u8],
+) -> Result<(), String> {
+    if width == 0 || height == 0 {
+        return Err("invalid_rgba_input".to_string());
+    }
+    let needed = width
+        .checked_mul(height)
+        .and_then(|value| value.checked_mul(4))
+        .ok_or_else(|| "invalid_rgba_input".to_string())?;
+    if src.len() < needed || dst.len() < needed {
+        return Err("invalid_rgba_input".to_string());
+    }
+    let normalized = ((degrees % 360) + 360) % 360;
+    match normalized {
+        90 => {
+            let dst_width = height;
+            for y in 0..height {
+                let src_row = y * width * 4;
+                let dst_x = height - 1 - y;
+                for x in 0..width {
+                    let si = src_row + x * 4;
+                    let di = (x * dst_width + dst_x) * 4;
+                    dst[di..di + 4].copy_from_slice(&src[si..si + 4]);
+                }
+            }
+        }
+        180 => {
+            let row_bytes = width * 4;
+            for y in 0..height {
+                let src_row = y * row_bytes;
+                let dst_row = (height - 1 - y) * row_bytes;
+                for x in 0..width {
+                    let si = src_row + x * 4;
+                    let di = dst_row + (width - 1 - x) * 4;
+                    dst[di..di + 4].copy_from_slice(&src[si..si + 4]);
+                }
+            }
+        }
+        270 => {
+            let dst_width = height;
+            for y in 0..height {
+                let src_row = y * width * 4;
+                let dst_x = y;
+                for x in 0..width {
+                    let si = src_row + x * 4;
+                    let di = ((width - 1 - x) * dst_width + dst_x) * 4;
+                    dst[di..di + 4].copy_from_slice(&src[si..si + 4]);
+                }
+            }
+        }
+        _ => {
+            dst[..needed].copy_from_slice(&src[..needed]);
+        }
+    }
+    Ok(())
+}
+
+/// Builds the YuNet `[1,3,input_size,input_size]` BGR 0..255 float32 CHW tensor
+/// with top-left letterbox, matching FaceDetector.preprocess() exactly in f32.
+pub fn prepare_yunet_tensor_into(
+    rgba: &[u8],
+    width: usize,
+    height: usize,
+    input_size: usize,
+    out: &mut [f32],
+) -> Result<(), String> {
+    const MAX_INPUT_SIZE: usize = 640;
+    if width == 0 || height == 0 || input_size == 0 || input_size > MAX_INPUT_SIZE {
+        return Err("invalid_rgba_input".to_string());
+    }
+    let source_bytes = width
+        .checked_mul(height)
+        .and_then(|value| value.checked_mul(4))
+        .ok_or_else(|| "invalid_rgba_input".to_string())?;
+    if rgba.len() < source_bytes {
+        return Err("invalid_rgba_input".to_string());
+    }
+    let plane = input_size
+        .checked_mul(input_size)
+        .ok_or_else(|| "invalid_yunet_input".to_string())?;
+    let total = plane
+        .checked_mul(3)
+        .ok_or_else(|| "invalid_yunet_input".to_string())?;
+    if out.len() < total {
+        return Err("invalid_yunet_buffer".to_string());
+    }
+    out[..total].fill(0.0);
+
+    let width_f = width as f32;
+    let height_f = height as f32;
+    let input_f = input_size as f32;
+    let scale = f32::min(input_f / width_f, input_f / height_f);
+    let scaled_width = ((width_f * scale).round() as i32).clamp(1, input_size as i32) as usize;
+    let scaled_height = ((height_f * scale).round() as i32).clamp(1, input_size as i32) as usize;
+
+    let ratio_x = width_f / scaled_width as f32;
+    let ratio_y = height_f / scaled_height as f32;
+    let max_x = (width - 1) as f32;
+    let max_y = (height - 1) as f32;
+
+    let mut x0s = [0usize; MAX_INPUT_SIZE];
+    let mut x1s = [0usize; MAX_INPUT_SIZE];
+    let mut x_fracs = [0f32; MAX_INPUT_SIZE];
+    for dx in 0..scaled_width {
+        let src_x = ((dx as f32 + 0.5f32) * ratio_x - 0.5f32).clamp(0.0f32, max_x);
+        let ix0 = src_x as usize;
+        let ix1 = if ix0 + 1 < width { ix0 + 1 } else { ix0 };
+        x0s[dx] = ix0;
+        x1s[dx] = ix1;
+        x_fracs[dx] = src_x - ix0 as f32;
+    }
+
+    let mut y0s = [0usize; MAX_INPUT_SIZE];
+    let mut y1s = [0usize; MAX_INPUT_SIZE];
+    let mut y_fracs = [0f32; MAX_INPUT_SIZE];
+    for dy in 0..scaled_height {
+        let src_y = ((dy as f32 + 0.5f32) * ratio_y - 0.5f32).clamp(0.0f32, max_y);
+        let iy0 = src_y as usize;
+        let iy1 = if iy0 + 1 < height { iy0 + 1 } else { iy0 };
+        y0s[dy] = iy0;
+        y1s[dy] = iy1;
+        y_fracs[dy] = src_y - iy0 as f32;
+    }
+
+    let green_offset = plane;
+    let red_offset = plane * 2;
+    for dy in 0..scaled_height {
+        let fy = y_fracs[dy];
+        let fy1 = 1.0f32 - fy;
+        let row0 = y0s[dy] * width;
+        let row1 = y1s[dy] * width;
+        let dst_row = dy * input_size;
+        for dx in 0..scaled_width {
+            let fx = x_fracs[dx];
+            let fx1 = 1.0f32 - fx;
+            let p00 = (row0 + x0s[dx]) * 4;
+            let p01 = (row0 + x1s[dx]) * 4;
+            let p10 = (row1 + x0s[dx]) * 4;
+            let p11 = (row1 + x1s[dx]) * 4;
+
+            let w00 = fx1 * fy1;
+            let w01 = fx * fy1;
+            let w10 = fx1 * fy;
+            let w11 = fx * fy;
+
+            let r = (rgba[p00] as f32) * w00
+                + (rgba[p01] as f32) * w01
+                + (rgba[p10] as f32) * w10
+                + (rgba[p11] as f32) * w11;
+            let g = (rgba[p00 + 1] as f32) * w00
+                + (rgba[p01 + 1] as f32) * w01
+                + (rgba[p10 + 1] as f32) * w10
+                + (rgba[p11 + 1] as f32) * w11;
+            let b = (rgba[p00 + 2] as f32) * w00
+                + (rgba[p01 + 2] as f32) * w01
+                + (rgba[p10 + 2] as f32) * w10
+                + (rgba[p11 + 2] as f32) * w11;
+
+            let dst = dst_row + dx;
+            out[dst] = b;
+            out[green_offset + dst] = g;
+            out[red_offset + dst] = r;
+        }
+    }
+    Ok(())
+}
+
+thread_local! {
+    static ROTATE_SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new());
+    static YUNET_SCRATCH: RefCell<Vec<f32>> = RefCell::new(Vec::with_capacity(3 * 640 * 640));
+}
+
+fn prepare_yunet_input_to_ptr(
+    rgba: &[u8],
+    width: i32,
+    height: i32,
+    input_size: i32,
+    dst_ptr: *mut u8,
+    dst_capacity: usize,
+) -> Result<(), String> {
+    if width <= 0 || height <= 0 || input_size <= 0 || input_size > 640 {
+        return Err("invalid_rgba_input".to_string());
+    }
+    let source_bytes = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|value| value.checked_mul(4))
+        .ok_or_else(|| "invalid_rgba_input".to_string())?;
+    if rgba.len() < source_bytes {
+        return Err("invalid_rgba_input".to_string());
+    }
+    let size = input_size as usize;
+    let elements = size
+        .checked_mul(size)
+        .and_then(|value| value.checked_mul(3))
+        .ok_or_else(|| "invalid_yunet_input".to_string())?;
+    let needed_bytes = elements
+        .checked_mul(4)
+        .ok_or_else(|| "invalid_yunet_buffer".to_string())?;
+    if dst_capacity < needed_bytes {
+        return Err(format!(
+            "invalid_yunet_buffer: capacity {dst_capacity} < required {needed_bytes}"
+        ));
+    }
+    if dst_ptr.is_null() {
+        return Err("invalid_yunet_buffer: null direct buffer".to_string());
+    }
+    YUNET_SCRATCH.with(|cell| {
+        let mut scratch = cell
+            .try_borrow_mut()
+            .map_err(|_| "yunet_scratch_busy".to_string())?;
+        scratch.resize(elements, 0.0);
+        prepare_yunet_tensor_into(
+            rgba,
+            width as usize,
+            height as usize,
+            size,
+            scratch.as_mut_slice(),
+        )?;
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                scratch.as_ptr() as *const u8,
+                dst_ptr,
+                needed_bytes,
+            );
+        }
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_karyamas_absensi_nativescan_NativePad_nativeRotateRgba<'local>(
+    mut env: JNIEnv<'local>,
+    _obj: JObject<'local>,
+    src: JByteArray<'local>,
+    width: jint,
+    height: jint,
+    degrees: jint,
+    dst: JByteArray<'local>,
+) -> jboolean {
+    let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
+        if width <= 0 || height <= 0 {
+            return Err("invalid_rgba_input".to_string());
+        }
+        let w = width as usize;
+        let h = height as usize;
+        let needed = w
+            .checked_mul(h)
+            .and_then(|value| value.checked_mul(4))
+            .ok_or_else(|| "invalid_rgba_input".to_string())?;
+        let src_len = env
+            .get_array_length(&src)
+            .map_err(|e| format!("rotate_rgba_read_failed: {e}"))?;
+        if (src_len as usize) < needed {
+            return Err("invalid_rgba_input".to_string());
+        }
+        let dst_len = env
+            .get_array_length(&dst)
+            .map_err(|e| format!("rotate_rgba_write_failed: {e}"))?;
+        if (dst_len as usize) < needed {
+            return Err("invalid_rgba_input".to_string());
+        }
+        {
+            let elements = unsafe {
+                env.get_array_elements(&src, jni::objects::ReleaseMode::NoCopyBack)
+            }
+            .map_err(|e| format!("rotate_rgba_read_failed: {e}"))?;
+            if elements.len() < needed {
+                return Err("invalid_rgba_input".to_string());
+            }
+            let input = unsafe {
+                std::slice::from_raw_parts(elements.as_ptr() as *const u8, elements.len())
+            };
+            ROTATE_SCRATCH.with(|cell| -> Result<(), String> {
+                let mut scratch = cell
+                    .try_borrow_mut()
+                    .map_err(|_| "rotate_scratch_busy".to_string())?;
+                scratch.resize(needed, 0);
+                rotate_rgba_into(input, w, h, degrees, scratch.as_mut_slice())
+            })?;
+        }
+        ROTATE_SCRATCH.with(|cell| -> Result<(), String> {
+            let scratch = cell
+                .try_borrow()
+                .map_err(|_| "rotate_scratch_busy".to_string())?;
+            let bytes = unsafe {
+                std::slice::from_raw_parts(scratch.as_ptr() as *const jbyte, scratch.len())
+            };
+            env.set_byte_array_region(&dst, 0, bytes)
+                .map_err(|e| format!("rotate_rgba_write_failed: {e}"))
+        })
+    }));
+    match outcome {
+        Ok(Ok(())) => JNI_TRUE,
+        Ok(Err(message)) => {
+            let _ = env.throw_new(exception_class_for(&message), &message);
+            JNI_FALSE
+        }
+        Err(_) => {
+            let _ = env.throw_new("java/lang/RuntimeException", "rotate_native_panic");
+            JNI_FALSE
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_karyamas_absensi_nativescan_NativePad_nativePrepareYunetInput<'local>(
+    mut env: JNIEnv<'local>,
+    _obj: JObject<'local>,
+    rgba: JByteArray<'local>,
+    width: jint,
+    height: jint,
+    input_size: jint,
+    dst: JByteBuffer<'local>,
+) -> jboolean {
+    let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
+        if width <= 0 || height <= 0 || input_size <= 0 || input_size > 640 {
+            return Err("invalid_rgba_input".to_string());
+        }
+        let source_bytes = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|value| value.checked_mul(4))
+            .ok_or_else(|| "invalid_rgba_input".to_string())?;
+        let src_len = env
+            .get_array_length(&rgba)
+            .map_err(|e| format!("yunet_rgba_read_failed: {e}"))?;
+        if (src_len as usize) < source_bytes {
+            return Err("invalid_rgba_input".to_string());
+        }
+        let dst_ptr = env
+            .get_direct_buffer_address(&dst)
+            .map_err(|_| "invalid_yunet_buffer: not a direct ByteBuffer".to_string())?;
+        let dst_capacity = env
+            .get_direct_buffer_capacity(&dst)
+            .map_err(|_| "invalid_yunet_buffer: unknown capacity".to_string())?;
+        let elements = unsafe {
+            env.get_array_elements(&rgba, jni::objects::ReleaseMode::NoCopyBack)
+        }
+        .map_err(|e| format!("yunet_rgba_read_failed: {e}"))?;
+        let input =
+            unsafe { std::slice::from_raw_parts(elements.as_ptr() as *const u8, elements.len()) };
+        prepare_yunet_input_to_ptr(input, width, height, input_size, dst_ptr, dst_capacity)
+    }));
+    match outcome {
+        Ok(Ok(())) => JNI_TRUE,
+        Ok(Err(message)) => {
+            let _ = env.throw_new(exception_class_for(&message), &message);
+            JNI_FALSE
+        }
+        Err(_) => {
+            let _ = env.throw_new("java/lang/RuntimeException", "yunet_native_panic");
+            JNI_FALSE
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
@@ -1093,5 +1460,91 @@ mod tests {
         ])
         .unwrap();
         assert!((result[3] as f64 - expected_gm).abs() < 1e-5);
+    }
+
+    #[test]
+    fn rotates_rgba_like_kotlin_reference() {
+        // 2x2 frame with unique red channel = pixel id.
+        let mut src = vec![0u8; 2 * 2 * 4];
+        for i in 0..4 {
+            src[i * 4] = (i + 1) as u8;
+            src[i * 4 + 3] = 255;
+        }
+        let mut out = vec![0u8; src.len()];
+        rotate_rgba_into(&src, 2, 2, 90, &mut out).unwrap();
+        // 90deg mapping: dst[0]=p10(3), dst[1]=p00(1), dst[2]=p11(4), dst[3]=p01(2).
+        assert_eq!(out[0], 3);
+        assert_eq!(out[4], 1);
+        assert_eq!(out[8], 4);
+        assert_eq!(out[12], 2);
+
+        rotate_rgba_into(&src, 2, 2, 180, &mut out).unwrap();
+        assert_eq!((out[0], out[4], out[8], out[12]), (4, 3, 2, 1));
+
+        rotate_rgba_into(&src, 2, 2, 270, &mut out).unwrap();
+        assert_eq!((out[0], out[4], out[8], out[12]), (2, 4, 1, 3));
+
+        // Non-square 3x2 source: [0,1,2; 3,4,5].
+        let mut rect = vec![0u8; 3 * 2 * 4];
+        for i in 0..6 {
+            rect[i * 4] = i as u8;
+            rect[i * 4 + 3] = 255;
+        }
+        let mut rect_out = vec![0u8; rect.len()];
+        rotate_rgba_into(&rect, 3, 2, 90, &mut rect_out).unwrap();
+        let reds: Vec<u8> = rect_out.chunks_exact(4).map(|px| px[0]).collect();
+        assert_eq!(reds, vec![3, 0, 4, 1, 5, 2]);
+
+        assert!(rotate_rgba_into(&src, 0, 2, 90, &mut out).is_err());
+        assert!(rotate_rgba_into(&src, 2, 2, 90, &mut [0u8; 4]).is_err());
+    }
+
+    #[test]
+    fn yunet_preprocess_letterboxes_bgr_float_f32() {
+        // 2x1 RGBA: red, blue. Scaled to 2x1 then letterbox top-left in 2x2
+        // (row0 filled, row1 padding black, BGR channel order).
+        let rgba = [
+            255, 0, 0, 255, // red
+            0, 0, 255, 255, // blue
+        ];
+        let mut out = vec![0f32; 3 * 2 * 2];
+        prepare_yunet_tensor_into(&rgba, 2, 1, 2, &mut out).unwrap();
+        let plane = 4;
+        // B channel: red->0, blue->255, padding row zero.
+        assert_eq!(out[0], 0.0);
+        assert_eq!(out[1], 255.0);
+        assert_eq!(&out[2..4], &[0.0, 0.0]);
+        // G channel: all zero
+        assert_eq!(&out[plane..plane + 4], &[0.0, 0.0, 0.0, 0.0]);
+        // R channel: red->255, blue->0, padding row zero.
+        assert_eq!(out[plane * 2], 255.0);
+        assert_eq!(out[plane * 2 + 1], 0.0);
+        assert_eq!(&out[plane * 2 + 2..plane * 2 + 4], &[0.0, 0.0]);
+
+        assert!(prepare_yunet_tensor_into(&rgba, 0, 1, 2, &mut out).is_err());
+        assert!(prepare_yunet_tensor_into(&rgba, 2, 1, 2, &mut [0f32; 4]).is_err());
+    }
+
+    #[test]
+    fn yunet_preprocess_bilinear_interpolates() {
+        // 3x1 grayscale source downscaled to 2x2: horizontal bilinear frac 0.25/0.75.
+        let mut rgba = [0u8; 3 * 4];
+        for (i, value) in [0u8, 200, 100].into_iter().enumerate() {
+            rgba[i * 4] = value;
+            rgba[i * 4 + 1] = value;
+            rgba[i * 4 + 2] = value;
+            rgba[i * 4 + 3] = 255;
+        }
+        let mut out = vec![0f32; 3 * 2 * 2];
+        prepare_yunet_tensor_into(&rgba, 3, 1, 2, &mut out).unwrap();
+        // Row0: dx0 = 0*0.75 + 200*0.25 = 50; dx1 = 200*0.25 + 100*0.75 = 125.
+        assert!((out[0] - 50.0).abs() < 1e-4, "B0={}", out[0]);
+        assert!((out[1] - 125.0).abs() < 1e-4, "B1={}", out[1]);
+        assert!((out[4] - 50.0).abs() < 1e-4);
+        assert!((out[5] - 125.0).abs() < 1e-4);
+        assert!((out[8] - 50.0).abs() < 1e-4);
+        assert!((out[9] - 125.0).abs() < 1e-4);
+        // Padding row stays zero.
+        assert_eq!(&out[2..4], &[0.0, 0.0]);
     }
 }

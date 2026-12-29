@@ -4,7 +4,10 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
+import android.util.Log
 import java.io.Closeable
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.Collections
 import kotlin.math.abs
@@ -38,6 +41,11 @@ class FaceDetector(
 
     private val inputValues = FloatArray(3 * inputSize * inputSize)
     private val inputBuffer: FloatBuffer = FloatBuffer.wrap(inputValues)
+    private val directInputBytes: ByteBuffer =
+        ByteBuffer.allocateDirect(3 * inputSize * inputSize * 4).order(ByteOrder.nativeOrder())
+    private val directInputBuffer: FloatBuffer = directInputBytes.asFloatBuffer()
+    private var nativePreprocess = true
+    private var nativePreprocessFailures = 0
     private val inputShape = longArrayOf(1L, 3L, inputSize.toLong(), inputSize.toLong())
 
     private val x0s = IntArray(inputSize)
@@ -84,10 +92,34 @@ class FaceDetector(
         val scaledWidth = (width * scale).roundToInt().coerceIn(1, inputSize)
         val scaledHeight = (height * scale).roundToInt().coerceIn(1, inputSize)
 
-        preprocess(rgba, width, height, scaledWidth, scaledHeight)
-        inputBuffer.rewind()
+        val nativeOk = if (nativePreprocess) {
+            try {
+                NativePad.nativePrepareYunetInput(rgba, width, height, inputSize, directInputBytes)
+            } catch (t: Throwable) {
+                if (t is LinkageError) {
+                    nativePreprocess = false
+                } else {
+                    nativePreprocessFailures += 1
+                    if (nativePreprocessFailures == 1) {
+                        Log.w("NativeScan", "preprocess YuNet native gagal: ${t.message}")
+                    }
+                    if (nativePreprocessFailures >= 3) nativePreprocess = false
+                }
+                false
+            }
+        } else {
+            false
+        }
+        val tensorBuffer = if (nativeOk) {
+            directInputBuffer.clear()
+            directInputBuffer
+        } else {
+            preprocess(rgba, width, height, scaledWidth, scaledHeight)
+            inputBuffer.rewind()
+            inputBuffer
+        }
 
-        val inputTensor = OnnxTensor.createTensor(env, inputBuffer, inputShape)
+        val inputTensor = OnnxTensor.createTensor(env, tensorBuffer, inputShape)
         try {
             session.run(Collections.singletonMap(inputName, inputTensor)).use { result ->
                 return decode(result, width, height, scaledWidth, scaledHeight)
