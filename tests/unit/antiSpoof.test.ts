@@ -36,8 +36,8 @@ describe('custom FaceAPI PAD preprocessing and output interpretation', () => {
     expect(softmaxRealProbability([Infinity, 0])).toBeNull();
   });
 
-  it('combines crop scales with geometric mean so one fake scale wins', () => {
-    expect(ANTISPOOF_CROP_SCALES).toEqual([2.9, 3.2, 3.5]);
+  it('uses single wide crop scale 3.2 and keeps geometric mean for aggregation', () => {
+    expect(ANTISPOOF_CROP_SCALES).toEqual([3.2]);
     // Mirip replay layar dari data uji: skala rapat 0.95, skala lebar 0.20.
     const replay = geometricMeanProbability([0.95, 0.95, 0.2]);
     expect(replay).toBeLessThan(0.6);

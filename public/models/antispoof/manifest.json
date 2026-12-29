@@ -34,10 +34,10 @@
     "interpretation": "softmax(logits)[0] = probability real; verified from upstream video_predict.py argmax label 0 = REAL"
   },
   "preprocessing": {
-    "crop": "square around face box, centered, scale factors [2.9, 3.2, 3.5], edge-replicated outside frame",
+    "crop": "square around face box, centered, single scale factor 3.2, edge-replicated outside frame",
     "resize": "aspect-preserving onto black 128x128 canvas",
     "tensor": "RGB planes / 255, CHW",
-    "aggregation": "geometric mean of real probabilities across scales; wide crop scale 3.5 median gates spoof <= 0.25 and real >= 0.35; real score (drop lowest outlier + median, >= 0.46, mean >= 0.40, median >= 0.28), spoof mean <= 0.35 with median <= 0.28; sliding window retry up to 6000ms, ambiguous rejected"
+    "aggregation": "single scale 3.2; softmax(logits)[0] real probability used directly as the PAD score (no multi-scale geometric mean); sliding window retry up to 6000ms, ambiguous rejected"
   },
   "license": {
     "declared": "none",
