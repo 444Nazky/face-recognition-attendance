@@ -147,8 +147,13 @@ export default function FaceScanOverlay({
   // Layar dibuat terang penuh selama halaman scan terbuka, lalu dikembalikan.
   // Latar putih berfungsi sebagai pemantul cahaya tambahan ke wajah.
   useEffect(() => {
-    enableScanBrightness();
+    const apply = () => {
+      if (document.visibilityState !== 'hidden') enableScanBrightness();
+    };
+    apply();
+    document.addEventListener('visibilitychange', apply);
     return () => {
+      document.removeEventListener('visibilitychange', apply);
       disableScanBrightness();
     };
   }, []);
