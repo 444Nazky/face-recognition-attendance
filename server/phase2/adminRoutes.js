@@ -231,9 +231,6 @@ router.delete('/employees/:id', requirePermission('employees.write'), (req, res)
     if (!row) return res.status(404).json({ error: 'Karyawan tidak ditemukan' });
     db.exec('BEGIN');
     try {
-      db.prepare('DELETE FROM attendance_fraud_checks WHERE attendance_id IN (SELECT id FROM attendance WHERE user_id = ? OR username = ?)').run(id, row.username);
-      db.prepare('DELETE FROM attendance_local_ai_checks WHERE attendance_id IN (SELECT id FROM attendance WHERE user_id = ? OR username = ?)').run(id, row.username);
-      db.prepare('DELETE FROM attendance WHERE user_id = ? OR username = ?').run(id, row.username);
       db.prepare('DELETE FROM enrollment_captures WHERE session_id IN (SELECT id FROM enrollment_sessions WHERE employee_id = ?)').run(id);
       db.prepare('DELETE FROM enrollment_sessions WHERE employee_id = ?').run(id);
       db.prepare('DELETE FROM biometric_templates WHERE employee_id = ?').run(id);
