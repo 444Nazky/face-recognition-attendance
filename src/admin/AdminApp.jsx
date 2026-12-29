@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import AdminLogin from './AdminLogin.jsx';
 import EmployeeModal from './EmployeeModal.jsx';
 import EnrollmentModal from './EnrollmentModal.jsx';
-import OverviewPage from './pages/OverviewPage.jsx';
-import AttendancePage from './pages/AttendancePage.jsx';
-import EvidencePage from './pages/EvidencePage.jsx';
-import EmployeesPage from './pages/EmployeesPage.jsx';
-import SitesPage from './pages/SitesPage.jsx';
-import RecapPage from './pages/RecapPage.jsx';
-import SettingsPage from './pages/SettingsPage.jsx';
-import DevicesPage from './pages/DevicesPage.jsx';
-import AuditPage from './pages/AuditPage.jsx';
+
+// Setiap halaman admin dimuat terpisah sesuai tab yang dibuka.
+const OverviewPage = lazy(() => import('./pages/OverviewPage.jsx'));
+const AttendancePage = lazy(() => import('./pages/AttendancePage.jsx'));
+const EvidencePage = lazy(() => import('./pages/EvidencePage.jsx'));
+const EmployeesPage = lazy(() => import('./pages/EmployeesPage.jsx'));
+const SitesPage = lazy(() => import('./pages/SitesPage.jsx'));
+const RecapPage = lazy(() => import('./pages/RecapPage.jsx'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
+const DevicesPage = lazy(() => import('./pages/DevicesPage.jsx'));
+const AuditPage = lazy(() => import('./pages/AuditPage.jsx'));
 import { adminApi, setOnUnauthorized } from '../lib/ts/adminApi.ts';
 import { applyTheme, saveTheme } from '../lib/theme.js';
 import karyamasLogo from '../../assets/karyamasv.svg';
@@ -191,25 +193,27 @@ export default function AdminApp() {
         </header>
 
         <main className="admin-content">
-          {tab === 'overview' && <OverviewPage users={employees} attendance={attendance} stats={stats} today={today} />}
-          {tab === 'attendance' && <AttendancePage users={employees} attendance={attendance} onOpenEvidence={() => setTab('evidence')} />}
-          {tab === 'evidence' && <EvidencePage users={employees} attendance={attendance} />}
-          {tab === 'employees' && (
-            <EmployeesPage
-              users={filteredUsers} stats={stats} loading={loading} search={search} onSearch={setSearch}
-              onEnroll={(u) => setModal({ type: 'enroll', user: u })}
-              onEdit={(u) => setModal({ type: 'edit', user: u })}
-              onToggleActive={handleToggleActive}
-              onDelete={handleDelete}
-              canWrite={hasPerm(session, 'employees.write')}
-              canEnroll={hasPerm(session, 'enrollment.write')}
-            />
-          )}
-          {tab === 'devices' && <DevicesPage canManage={hasPerm(session, 'devices.manage')} notify={notify} onChanged={loadAll} />}
-          {tab === 'sites' && <SitesPage userCount={employees.length} notify={notify} />}
-          {tab === 'recap' && <RecapPage users={employees} attendance={attendance} notify={notify} />}
-          {tab === 'audit' && <AuditPage />}
-          {tab === 'settings' && <SettingsPage notify={notify} session={session} />}
+          <Suspense fallback={<div style={{ padding: 24 }}>Memuat halaman...</div>}>
+            {tab === 'overview' && <OverviewPage users={employees} attendance={attendance} stats={stats} today={today} />}
+            {tab === 'attendance' && <AttendancePage users={employees} attendance={attendance} onOpenEvidence={() => setTab('evidence')} />}
+            {tab === 'evidence' && <EvidencePage users={employees} attendance={attendance} />}
+            {tab === 'employees' && (
+              <EmployeesPage
+                users={filteredUsers} stats={stats} loading={loading} search={search} onSearch={setSearch}
+                onEnroll={(u) => setModal({ type: 'enroll', user: u })}
+                onEdit={(u) => setModal({ type: 'edit', user: u })}
+                onToggleActive={handleToggleActive}
+                onDelete={handleDelete}
+                canWrite={hasPerm(session, 'employees.write')}
+                canEnroll={hasPerm(session, 'enrollment.write')}
+              />
+            )}
+            {tab === 'devices' && <DevicesPage canManage={hasPerm(session, 'devices.manage')} notify={notify} onChanged={loadAll} />}
+            {tab === 'sites' && <SitesPage userCount={employees.length} notify={notify} />}
+            {tab === 'recap' && <RecapPage users={employees} attendance={attendance} notify={notify} />}
+            {tab === 'audit' && <AuditPage />}
+            {tab === 'settings' && <SettingsPage notify={notify} session={session} />}
+          </Suspense>
         </main>
       </div>
 

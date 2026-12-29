@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
 import Icon from '../../components/Icon.jsx';
 
 function todayStr(d = new Date()) {
@@ -31,8 +30,9 @@ export default function RecapPage({ users, attendance, notify }) {
 
   const periodLabel = from === to ? from : `${from} s.d. ${to}`;
 
-  function exportXlsx() {
+  async function exportXlsx() {
     try {
+      const XLSX = await import('xlsx');
       const sheet = rows.map((r, i) => ({
         No: i + 1,
         Nama: r.user.name,
