@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceScanOverlay from './FaceScanOverlay.jsx';
@@ -8,6 +9,7 @@ import { checkSecurityIssue, requestLocationPermission } from '../lib/securityGu
 import { applyTheme, getTheme, saveTheme } from '../lib/theme.js';
 import {
   getAttendance,
+  getDailyState,
   getEndpoint,
   getScanCooldownSec,
   getServerName,
@@ -21,10 +23,26 @@ import {
   todayStr,
 } from '../lib/store.js';
 import { saveLocations } from '../lib/office.js';
-import { setGeofenceEnabled } from '../lib/geo.js';
+import { getCurrentCoordinates, setGeofenceEnabled } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
-import { warmupFaceModels } from '../lib/face.js';
+import {
+  FACE_EMBEDDING_MODEL,
+  MATCH_SCORE_THRESHOLD,
+  averageDescriptors,
+  detectFace,
+  identifyBestMatch,
+  loadFaceModels,
+  warmupFaceModels,
+} from '../lib/face.js';
+import {
+  NativeFaceScan,
+  isVerifiedMatch,
+  notificationForNativeResult,
+  selectNativeImages,
+  shouldUseNativeFaceScan,
+} from '../lib/ts/nativeFaceScan.ts';
+import { drawAttendanceStamp } from '../lib/photoStamp.js';
 import { SCAN_COOLDOWN_MAX_SEC, SCAN_COOLDOWN_MIN_SEC } from '../lib/scanPolicy.js';
 
 // Development: GPS/geofencing, fake GPS, dan validasi waktu otomatis
@@ -61,6 +79,54 @@ function initials(name = '') {
       .map((part) => part[0]?.toUpperCase())
       .join('') || '?'
   );
+}
+
+function loadImageFromDataUrl(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Gagal memuat gambar'));
+    img.src = src;
+  });
+}
+
+// Verifikasi identitas dari frame native hasil anti-spoofing PAD.
+async function recognizeNativeImages(images, users) {
+  await loadFaceModels();
+  const descriptors = [];
+  for (const dataUrl of selectNativeImages({ status: 'real', images })) {
+    try {
+      const img = await loadImageFromDataUrl(dataUrl);
+      const det = await detectFace(img, { inputSize: 256, withLandmarks: true, withDescriptor: true });
+      if (det?.descriptor && det.descriptor.length === 128) {
+        descriptors.push(Array.from(det.descriptor));
+      }
+    } catch (err) {
+      console.warn('native face detect error', err);
+    }
+  }
+  const descriptor = averageDescriptors(descriptors);
+  if (!descriptor) return null;
+  const match = identifyBestMatch(descriptor, users || []);
+  if (!isVerifiedMatch(match, MATCH_SCORE_THRESHOLD)) return null;
+  return { match, descriptor: Array.from(descriptor) };
+}
+
+async function stampNativePhoto(dataUrl, stamp) {
+  if (!dataUrl) return '';
+  try {
+    const img = await loadImageFromDataUrl(dataUrl);
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || img.width || 640;
+    canvas.height = img.naturalHeight || img.height || 480;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    drawAttendanceStamp(ctx, canvas.width, canvas.height, stamp);
+    return canvas.toDataURL('image/jpeg', 0.72);
+  } catch {
+    return dataUrl;
+  }
 }
 
 /* ---------------- Home ---------------- */
@@ -842,6 +908,135 @@ export default function MobileApp() {
     setPage(key);
   }
 
+  async function runNativeScan(type, geofenceResult) {
+    let listenerHandle = null;
+    let closed = false;
+    const users = syncData.users || [];
+
+    // Hasil capture native diproses di JS lalu dikirim balik ke Activity
+    // untuk ditampilkan sebagai popup sukses/gagal di layar scan yang sama.
+    const handleNativeAttempt = async (result) => {
+      if (closed) return;
+      let decision;
+      if (result?.status === 'real') {
+        const images = selectNativeImages(result);
+        let prepared = null;
+        if (images.length) {
+          try {
+            prepared = await recognizeNativeImages(images, users);
+          } catch (err) {
+            console.warn('native face verify error', err);
+          }
+        }
+        if (!prepared) {
+          decision = {
+            status: 'error',
+            kind: 'unknown',
+            title: 'Wajah tidak dikenal',
+            subtitle: 'Coba lagi dengan pencahayaan cukup.',
+          };
+        } else {
+          const { match, descriptor } = prepared;
+          const now = new Date();
+          const date = todayStr(now);
+          const mode = getDailyState(match.username, getAttendance(), date).nextType;
+          const resolvedCoords = await getCurrentCoordinates({ timeoutMs: 3500, maximumAgeMs: 30000 }).catch(() => null);
+          const currentGeofence = resolvedCoords || geofenceResult || geofence || null;
+          const recordId = `${now.getTime()}-${match.username}-${mode}`;
+          const photo = await stampNativePhoto(images[0], {
+            timestamp: now,
+            lat: currentGeofence?.lat ?? null,
+            lng: currentGeofence?.lng ?? null,
+            accuracy: currentGeofence?.accuracy ?? null,
+          });
+          const record = {
+            id: recordId,
+            eventUuid: recordId,
+            username: match.username,
+            name: match.name,
+            type: mode,
+            date,
+            timestamp: now.toISOString(),
+            matchScore: match.score,
+            distance: Number(match.distance.toFixed(3)),
+            photo: photo || images[0] || '',
+            descriptor: Array.isArray(descriptor) ? descriptor.map(Number) : [],
+            embeddingModel: FACE_EMBEDDING_MODEL,
+            evidence: [],
+            lat: currentGeofence?.lat ?? null,
+            lng: currentGeofence?.lng ?? null,
+            accuracy: currentGeofence?.accuracy ?? null,
+            geofence: currentGeofence?.locationName || '',
+            locationId: currentGeofence?.locationId || '',
+            pending: true,
+          };
+          try {
+            await handleRecorded(record);
+          } catch {
+            // data lokal tetap disimpan oleh handleRecorded
+          }
+          decision = {
+            status: 'success',
+            title: 'Berhasil',
+            subtitle: '',
+            user: {
+              name: match.name || '',
+              nip: match.nip || '',
+              department: match.department || '',
+              kemandoran: match.kemandoran || '',
+              position: match.position || '',
+            },
+          };
+        }
+      } else {
+        const notice = notificationForNativeResult(result);
+        if (!notice) return;
+        decision = {
+          status: 'error',
+          kind: notice.kind,
+          title: notice.title,
+          subtitle: notice.subtitle,
+        };
+      }
+      try {
+        await NativeFaceScan.submitDecision(decision);
+      } catch (err) {
+        console.warn('submit native decision error', err);
+      }
+    };
+
+    try {
+      listenerHandle = await NativeFaceScan.addListener('scanResult', (result) => {
+        void handleNativeAttempt(result);
+      });
+    } catch (err) {
+      console.warn('listener NativeFaceScan tidak tersedia:', err?.message || err);
+    }
+
+    let result;
+    try {
+      result = await NativeFaceScan.scan({ looping: true, cooldownSec: scanCooldownSec });
+    } catch (err) {
+      console.warn('NativeFaceScan tidak tersedia, fallback ke pemindai web:', err?.message || err);
+      closed = true;
+      try { await listenerHandle?.remove?.(); } catch { /* ignore */ }
+      setScanOpen(true);
+      return;
+    }
+
+    closed = true;
+    try { await listenerHandle?.remove?.(); } catch { /* ignore */ }
+
+    if (!result || result.status === 'cancelled' || result.status === 'closed') return;
+    const notice = notificationForNativeResult(result);
+    if (notice) {
+      notify(
+        `${notice.title}${notice.subtitle ? ` ${notice.subtitle}` : ''}`,
+        notice.kind === 'spoof' ? 'warning' : 'error',
+      );
+    }
+  }
+
   // Buka kamera scan; guard perangkat (GPS/waktu/fake GPS) ditunda dulu
   // selama tahap development agar scan cepat.
   async function handleOpenScan(type) {
@@ -852,15 +1047,22 @@ export default function MobileApp() {
       setScanOpen(false);
       return;
     }
-    setScanMode(type === 'out' ? 'out' : 'in');
+    const mode = type === 'out' ? 'out' : 'in';
+    setScanMode(mode);
     setGeofence(null);
     setScanGuardReady(true);
-    setScanOpen(true);
-    if (!ENABLE_DEVICE_GUARDS) return;
+    const useNative = shouldUseNativeFaceScan(Capacitor);
+    if (!ENABLE_DEVICE_GUARDS) {
+      if (useNative) await runNativeScan(mode, null);
+      else setScanOpen(true);
+      return;
+    }
+    if (!useNative) setScanOpen(true);
     setScanGuardReady(false);
     try {
       await Promise.all([assertAutomaticTime()]);
       setScanGuardReady(true);
+      if (useNative) await runNativeScan(mode, null);
     } catch (err) {
       setScanGuardReady(true);
       setScanOpen(false);

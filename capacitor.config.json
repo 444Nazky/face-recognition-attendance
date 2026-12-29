@@ -1,6 +1,6 @@
 {
-  "appId": "com.karyamas.absensi",
-  "appName": "Absensi Karyamas",
+  "appId": "com.karyamas.absensi.antispof",
+  "appName": "Absensi Anti-Spoof",
   "webDir": "dist",
   "server": {
     "androidScheme": "https",

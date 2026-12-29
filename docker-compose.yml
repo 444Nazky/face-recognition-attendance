@@ -1,15 +1,15 @@
 services:
   absensi:
     build: .
-    image: absensi-face-recognition:latest
-    container_name: absensi-face-app
+    image: absensi-face-recognition-antispof:latest
+    container_name: absensi-face-antispof
     restart: unless-stopped
     ports:
-      - "8081:8081"
-      - "8443:8443"
+      - "8082:8082"
+      - "8444:8444"
     environment:
-      PORT: 8081
-      HTTPS_PORT: 8443
+      PORT: 8082
+      HTTPS_PORT: 8444
       HOST: 0.0.0.0
     volumes:
       - ./data:/app/data

@@ -13,12 +13,12 @@ const DEFAULT_SERVER_NAME = 'Intranet Kantor (LAN)';
 
 export function defaultEndpoint() {
   if (Capacitor.isNativePlatform()) {
-    return 'http://192.168.1.123:8081/api';
+    return 'http://192.168.1.123:8082/api';
   }
   if (typeof window !== 'undefined' && /^https?:/.test(window.location.protocol)) {
     return `${window.location.origin}/api`;
   }
-  return 'http://192.168.1.123:8081/api';
+  return 'http://192.168.1.123:8082/api';
 }
 
 export function normalizeEndpoint(value) {
