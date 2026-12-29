@@ -220,6 +220,10 @@ class NativeScanActivity : AppCompatActivity() {
     }
 
     private fun applyMaxBrightness() {
+        if (brightnessApplied) {
+            enforceMaxBrightness()
+            return
+        }
         val attrs = window.attributes
         previousBrightness = attrs.screenBrightness
         previousKeepScreenOn =
@@ -228,6 +232,23 @@ class NativeScanActivity : AppCompatActivity() {
         attrs.flags = attrs.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         window.attributes = attrs
         brightnessApplied = true
+    }
+
+    private fun enforceMaxBrightness() {
+        try {
+            val attrs = window.attributes
+            attrs.screenBrightness = 1.0f
+            attrs.flags = attrs.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            window.attributes = attrs
+        } catch (_: Throwable) {
+            // Window sudah tidak tersedia.
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Pastikan kecerahan tetap maksimal setiap kali halaman scan aktif.
+        applyMaxBrightness()
     }
 
     private fun restoreBrightness() {
