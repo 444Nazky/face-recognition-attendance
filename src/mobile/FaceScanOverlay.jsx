@@ -27,8 +27,9 @@ const SCAN_STABLE_FRAMES = 1;
 const SCAN_TICK_MS = 16;
 // Batas simpangan descriptor antar bingkai agar wajah tidak bertukar di tengah scan.
 const DESCRIPTOR_DRIFT_MAX = 0.55;
-// Wajah tidak dikenal harus dilaporkan maksimal 1 detik.
-const UNKNOWN_FACE_TIMEOUT_MS = 1000;
+// Wajah tidak dikenal harus dilaporkan maksimal 3 detik (beri ruang untuk
+// inferensi WebView yang lambat di perangkat kelas bawah).
+const UNKNOWN_FACE_TIMEOUT_MS = 3000;
 // Ring progres melingkar 360° di sekeliling lingkaran kamera.
 const RING_RADIUS = 49;
 const RING_STROKE = 1.6;
@@ -506,13 +507,28 @@ export default function FaceScanOverlay({
         } else {
           if ((scan.detectionCount || 0) > 0) {
             lastFaceAtRef.current = Date.now();
+            // Wajah masih terlihat (kadang pose/kualitas gagal sesaat):
+            // jangan menganggapnya wajah tak dikenal; mulai hitung ulang.
             clearFaceDeadline();
-          } else if (!lastFaceAtRef.current || Date.now() - lastFaceAtRef.current >= 700) {
-            // Deteksi bisa sesekali gagal satu bingkai; jangan langsung membuang
-            // batas waktu wajah tidak dikenal kecuali wajah benar-benar hilang.
-            clearFaceDeadline();
+            if ((scan.detectionCount || 0) === 1 && scan.det?.descriptor?.length === 128) {
+              const rawDescriptor = Array.from(scan.det.descriptor);
+              const previousAvg =
+                samplesRef.current.length >= 2 ? averageDescriptors(samplesRef.current) : null;
+              if (!previousAvg || euclideanDistance(rawDescriptor, previousAvg) <= DESCRIPTOR_DRIFT_MAX) {
+                samplesRef.current.push(rawDescriptor);
+                if (samplesRef.current.length > SCAN_SAMPLE_WINDOW) samplesRef.current.shift();
+              }
+            } else {
+              samplesRef.current = [];
+            }
+          } else {
+            if (!lastFaceAtRef.current || Date.now() - lastFaceAtRef.current >= 700) {
+              // Deteksi bisa sesekali gagal satu bingkai; jangan langsung membuang
+              // batas waktu wajah tidak dikenal kecuali wajah benar-benar hilang.
+              clearFaceDeadline();
+            }
+            samplesRef.current = [];
           }
-          samplesRef.current = [];
           stableRef.current = 0;
           badRef.current = 0;
           scanStartRef.current = 0;
