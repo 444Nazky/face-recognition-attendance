@@ -408,9 +408,14 @@ const HISTORY_FILTERS = [
   ['out', 'Pulang'],
 ];
 
-function HistoryPage({ records }) {
+function HistoryPage({ records, users }) {
+  const [activeTab, setActiveTab] = useState('activity');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [recapDate, setRecapDate] = useState(() => todayStr());
+  const [division, setDivision] = useState('all');
+  const [kemandoran, setKemandoran] = useState('all');
+  const [expandedMandor, setExpandedMandor] = useState(null);
 
   const logs = useMemo(
     () => [...(records || [])].sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp))),
@@ -440,72 +445,306 @@ function HistoryPage({ records }) {
     return result;
   }, [filtered]);
 
+  const employeeList = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const raw of Array.isArray(users) ? users : []) {
+      if (!raw) continue;
+      const username = String(raw.username || raw.name || '').trim();
+      const key = username.toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        username,
+        name: String(raw.name || raw.username || 'Tanpa nama'),
+        nip: String(raw.nip || ''),
+        division: String(raw.department || '').trim() || 'Tanpa Divisi',
+        kemandoran: String(raw.kemandoran || '').trim() || 'Tanpa Kemandoran',
+      });
+    }
+    return list;
+  }, [users]);
+
+  // Fallback aman bila data users belum tersinkron: pakai nama dari riwayat lokal.
+  const fallbackEmployees = useMemo(() => {
+    const map = new Map();
+    for (const rec of records || []) {
+      if (!rec) continue;
+      const username = String(rec.username || rec.name || '').trim();
+      const key = username.toLowerCase();
+      if (!key || map.has(key)) continue;
+      map.set(key, {
+        username,
+        name: rec.name || rec.username || 'Tanpa nama',
+        nip: '',
+        division: 'Tanpa Divisi',
+        kemandoran: 'Tanpa Kemandoran',
+      });
+    }
+    return [...map.values()];
+  }, [records]);
+
+  const recapEmployees = employeeList.length ? employeeList : fallbackEmployees;
+
+  const attendanceByUser = useMemo(() => {
+    const map = new Map();
+    for (const rec of records || []) {
+      if (!rec || rec.date !== recapDate) continue;
+      const username = String(rec.username || rec.name || '').trim();
+      const key = username.toLowerCase();
+      if (!key) continue;
+      const entry = map.get(key) || { inTime: '', outTime: '', latest: '' };
+      const ts = String(rec.timestamp || '');
+      if (rec.type === 'in' && (!entry.inTime || ts < entry.inTime)) entry.inTime = ts;
+      if (rec.type === 'out' && (!entry.outTime || ts > entry.outTime)) entry.outTime = ts;
+      if (!entry.latest || ts > entry.latest) entry.latest = ts;
+      map.set(key, entry);
+    }
+    return map;
+  }, [records, recapDate]);
+
+  const divisionOptions = useMemo(
+    () => Array.from(new Set(recapEmployees.map((e) => e.division))).sort((a, b) => a.localeCompare(b, 'id')),
+    [recapEmployees]
+  );
+
+  const mandorOptions = useMemo(
+    () => Array.from(new Set(recapEmployees.map((e) => e.kemandoran))).sort((a, b) => a.localeCompare(b, 'id')),
+    [recapEmployees]
+  );
+
+  useEffect(() => {
+    if (division !== 'all' && !divisionOptions.includes(division)) setDivision('all');
+  }, [division, divisionOptions]);
+
+  useEffect(() => {
+    if (kemandoran !== 'all' && !mandorOptions.includes(kemandoran)) setKemandoran('all');
+  }, [kemandoran, mandorOptions]);
+
+  useEffect(() => {
+    setExpandedMandor(null);
+  }, [recapDate, division, kemandoran]);
+
+  const recapFiltered = useMemo(
+    () => recapEmployees.filter((emp) => {
+      if (division !== 'all' && emp.division !== division) return false;
+      if (kemandoran !== 'all' && emp.kemandoran !== kemandoran) return false;
+      return true;
+    }),
+    [recapEmployees, division, kemandoran]
+  );
+
+  const recapPresent = recapFiltered.filter((emp) => attendanceByUser.has(emp.username.toLowerCase())).length;
+  const recapTotal = recapFiltered.length;
+  const recapPercent = recapTotal ? Math.round((recapPresent / recapTotal) * 100) : 0;
+  const recapScope = `${division === 'all' ? 'Semua Divisi' : division}${kemandoran !== 'all' ? ` · ${kemandoran}` : ''}`;
+
+  const mandorGroups = useMemo(() => {
+    const map = new Map();
+    for (const emp of recapFiltered) {
+      const group = map.get(emp.kemandoran) || { name: emp.kemandoran, employees: [] };
+      group.employees.push(emp);
+      map.set(emp.kemandoran, group);
+    }
+    return [...map.values()]
+      .map((group) => {
+        const present = group.employees.filter((emp) => attendanceByUser.has(emp.username.toLowerCase())).length;
+        const total = group.employees.length;
+        return { ...group, present, total, percent: total ? Math.round((present / total) * 100) : 0 };
+      })
+      .sort((a, b) => b.percent - a.percent || a.name.localeCompare(b.name, 'id'));
+  }, [recapFiltered, attendanceByUser]);
+
+  function detailStatus(emp) {
+    const rec = attendanceByUser.get(emp.username.toLowerCase());
+    if (!rec) return { present: false, text: 'Belum hadir' };
+    const parts = [];
+    if (rec.inTime) parts.push(`Masuk ${formatTimeColon(rec.inTime)}`);
+    if (rec.outTime) parts.push(`Pulang ${formatTimeColon(rec.outTime)}`);
+    return { present: true, text: parts.join(' · ') || 'Hadir' };
+  }
+
   return (
     <div className="m-page history-page">
       <div className="history-head">
-        <h2 className="h2">Aktivitas</h2>
-        <span className="history-count">{logs.length} catatan</span>
+        <h2 className="h2">Riwayat</h2>
+        {activeTab === 'activity' && <span className="history-count">{logs.length} catatan</span>}
       </div>
 
-      <label className="history-search">
-        <Icon name="search" size={15} />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari nama pengguna..."
-          aria-label="Cari nama pengguna"
-        />
-      </label>
-
-      <div className="history-filters" role="tablist" aria-label="Filter aktivitas">
-        {HISTORY_FILTERS.map(([key, label]) => (
+      <div className="history-tabs" role="tablist" aria-label="Tampilan riwayat">
+        {[['activity', 'Aktivitas'], ['recap', 'Rekap']].map(([key, label]) => (
           <button
             key={key}
             type="button"
             role="tab"
-            aria-selected={filter === key}
-            className={`filter-pill${filter === key ? ' active' : ''}`}
-            onClick={() => setFilter(key)}
+            aria-selected={activeTab === key}
+            className={`history-tab${activeTab === key ? ' active' : ''}`}
+            onClick={() => setActiveTab(key)}
           >
             {label}
           </button>
         ))}
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="card empty-card">
-          <Icon name="history" size={26} />
-          <strong>{logs.length === 0 ? 'Belum ada riwayat absensi' : 'Tidak ada catatan yang cocok'}</strong>
-          <span>
-            {logs.length === 0
-              ? 'Scan wajah dari halaman Beranda untuk mulai mencatat kehadiran.'
-              : 'Ubah kata kunci pencarian atau filter status.'}
-          </span>
-        </div>
-      ) : (
-        <div className="history-groups">
-          {groups.map((group) => (
-            <section className="history-group" key={group.date}>
-              <h3 className="history-date-head">{formatDateLong(group.date)}</h3>
-              <div className="history-list">
-                {group.items.map((rec) => {
-                  const isIn = rec.type === 'in';
-                  const who = rec.name || rec.username || 'Tanpa nama';
-                  return (
-                    <div className="history-item" key={rec.id}>
-                      <span className={`history-av ${isIn ? 'in' : 'out'}`}>{initials(who)}</span>
-                      <div className="history-info">
-                        <strong>{who}</strong>
-                        <span>{isIn ? 'Absen Masuk' : 'Absen Pulang'}</span>
-                      </div>
-                      <span className="history-time">{formatTimeColon(rec.timestamp)}</span>
-                    </div>
-                  );
-                })}
+      {activeTab === 'activity' && (
+        <>
+          <label className="history-search">
+            <Icon name="search" size={15} />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari nama pengguna..."
+              aria-label="Cari nama pengguna"
+            />
+          </label>
+
+          <div className="history-filters" role="tablist" aria-label="Filter aktivitas">
+            {HISTORY_FILTERS.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={filter === key}
+                className={`filter-pill${filter === key ? ' active' : ''}`}
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="card empty-card">
+              <Icon name="history" size={26} />
+              <strong>{logs.length === 0 ? 'Belum ada riwayat absensi' : 'Tidak ada catatan yang cocok'}</strong>
+              <span>
+                {logs.length === 0
+                  ? 'Scan wajah dari halaman Beranda untuk mulai mencatat kehadiran.'
+                  : 'Ubah kata kunci pencarian atau filter status.'}
+              </span>
+            </div>
+          ) : (
+            <div className="history-groups">
+              {groups.map((group) => (
+                <section className="history-group" key={group.date}>
+                  <h3 className="history-date-head">{formatDateLong(group.date)}</h3>
+                  <div className="history-list">
+                    {group.items.map((rec) => {
+                      const isIn = rec.type === 'in';
+                      const who = rec.name || rec.username || 'Tanpa nama';
+                      return (
+                        <div className="history-item" key={rec.id}>
+                          <span className={`history-av ${isIn ? 'in' : 'out'}`}>{initials(who)}</span>
+                          <div className="history-info">
+                            <strong>{who}</strong>
+                            <span>{isIn ? 'Absen Masuk' : 'Absen Pulang'}</span>
+                          </div>
+                          <span className="history-time">{formatTimeColon(rec.timestamp)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {activeTab === 'recap' && (
+        <div className="recap-panel">
+          <div className="recap-filters">
+            <label className="recap-field recap-field-date">
+              <span>Tanggal</span>
+              <input
+                type="date"
+                value={recapDate}
+                onChange={(e) => setRecapDate(e.target.value || todayStr())}
+                aria-label="Tanggal rekap"
+              />
+            </label>
+            <label className="recap-field">
+              <span>Divisi</span>
+              <select value={division} onChange={(e) => { setDivision(e.target.value); setKemandoran('all'); }} aria-label="Filter divisi">
+                <option value="all">Semua Divisi</option>
+                {divisionOptions.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+            <label className="recap-field">
+              <span>Kemandoran</span>
+              <select value={kemandoran} onChange={(e) => setKemandoran(e.target.value)} aria-label="Filter kemandoran">
+                <option value="all">Semua Kemandoran</option>
+                {mandorOptions.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <div className="recap-summary card">
+            <div className="recap-summary-head">
+              <div>
+                <span className="recap-summary-label">{formatDateLong(recapDate)} · {recapScope}</span>
+                <strong className="recap-big">{recapPresent} / {recapTotal} <span>Hadir</span></strong>
               </div>
-            </section>
-          ))}
+              <span className="recap-badge">{recapPercent}%</span>
+            </div>
+            <div className="recap-summary-progress" aria-hidden="true">
+              <span style={{ width: `${recapPercent}%` }} />
+            </div>
+          </div>
+
+          {mandorGroups.length === 0 ? (
+            <div className="card empty-card">
+              <Icon name="users" size={26} />
+              <strong>Belum ada data karyawan</strong>
+              <span>Data divisi dan kemandoran akan muncul setelah sinkronisasi data admin.</span>
+            </div>
+          ) : (
+            <div className="recap-list">
+              {mandorGroups.map((group) => {
+                const open = expandedMandor === group.name;
+                return (
+                  <div className={`recap-card${open ? ' is-open' : ''}`} key={group.name}>
+                    <button
+                      type="button"
+                      className="recap-card-btn"
+                      onClick={() => setExpandedMandor(open ? null : group.name)}
+                      aria-expanded={open}
+                    >
+                      <div className="recap-card-info">
+                        <strong>{group.name}</strong>
+                        <span>Hadir: {group.present} / {group.total}</span>
+                      </div>
+                      <div className="recap-card-right">
+                        <span className="recap-badge">{group.percent}%</span>
+                        <span className="recap-chevron" aria-hidden="true">{open ? '⌄' : '›'}</span>
+                      </div>
+                      <div className="recap-progress" aria-hidden="true">
+                        <span style={{ width: `${group.percent}%` }} />
+                      </div>
+                    </button>
+                    {open && (
+                      <div className="recap-detail">
+                        {group.employees.map((emp) => {
+                          const status = detailStatus(emp);
+                          return (
+                            <div className="recap-detail-item" key={emp.username}>
+                              <span className={`recap-dot${status.present ? ' present' : ''}`} />
+                              <div className="recap-detail-info">
+                                <strong>{emp.name}</strong>
+                                <span>{emp.nip ? `NIP ${emp.nip}` : `@${emp.username}`}</span>
+                              </div>
+                              <span className={`recap-status${status.present ? ' present' : ''}`}>{status.text}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -983,7 +1222,7 @@ export default function MobileApp() {
           />
         )}
 
-        {page === 'history' && <HistoryPage records={records} />}
+        {page === 'history' && <HistoryPage records={records} users={syncData.users || []} />}
 
         {page === 'server' && (
           <ServerPage

@@ -2850,6 +2850,277 @@ body:has(.m-shell) {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.history-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.history-tab {
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sec);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+.history-tab:hover:not(.active) {
+  color: var(--ink);
+}
+.history-tab.active {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 4px 12px -6px rgba(37, 99, 235, 0.8);
+}
+.recap-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.recap-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.recap-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.recap-field-date {
+  grid-column: 1 / -1;
+}
+.recap-field > span {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--sec);
+}
+.recap-field input,
+.recap-field select {
+  width: 100%;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0 10px;
+  font-size: 12px;
+  outline: none;
+  color-scheme: dark;
+}
+.recap-field input:focus-visible,
+.recap-field select:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.recap-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.recap-summary-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.recap-summary-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--mut);
+}
+.recap-big {
+  display: block;
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.recap-big span {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--sec);
+}
+.recap-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.recap-summary-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.recap-summary-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 250ms ease;
+}
+.recap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.recap-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.recap-card-btn {
+  width: 100%;
+  padding: 12px 12px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 8px;
+  cursor: pointer;
+}
+.recap-card-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  border-radius: 14px;
+}
+.recap-card-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.recap-card-info strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recap-card-info span {
+  font-size: 11px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.recap-card-right {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.recap-chevron {
+  width: 14px;
+  text-align: center;
+  color: var(--mut);
+  font-size: 16px;
+  line-height: 1;
+}
+.recap-progress {
+  grid-column: 1 / -1;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.recap-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 250ms ease;
+}
+.recap-detail {
+  padding: 4px 12px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+.recap-detail-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.recap-detail-item:last-child {
+  border-bottom: 0;
+}
+.recap-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mut);
+  opacity: 0.5;
+}
+.recap-dot.present {
+  background: var(--success);
+  opacity: 1;
+}
+.recap-detail-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.recap-detail-info strong {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recap-detail-info span {
+  font-size: 10px;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recap-status {
+  flex: none;
+  max-width: 120px;
+  text-align: right;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--mut);
+}
+.recap-status.present {
+  color: var(--success-ink);
+}
 
 /* ===== Pemindaian wajah: simpel, putih, fokus kamera ===== */
 .scan-screen.scan-simple {
