@@ -2505,6 +2505,201 @@ body:has(.m-shell) {
   border-color: var(--primary-hover);
 }
 
+/* Ringkasan server + data lokal dalam satu card horizontal */
+.home-summary-card {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.home-summary-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.home-summary-clock {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.home-summary-date {
+  font-size: 11px;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-summary-right {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.home-summary-stats {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.home-summary-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+.home-summary-stats span {
+  font-size: 9.5px;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.home-summary-stats strong {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Card Peta Lokasi offline (gaya G-Trip, dark navy) */
+.home-map-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 10px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.home-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.home-map-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.home-map-title .ic {
+  color: var(--primary-text);
+}
+.home-map-title strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.home-map-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.home-map-status i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+}
+.home-map-status.inside {
+  color: var(--success-ink);
+  background: var(--success-soft);
+  border-color: rgba(16, 185, 129, 0.28);
+}
+.home-map-status.outside {
+  color: var(--danger-ink);
+  background: var(--danger-soft);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+.home-map-status.waiting,
+.home-map-status.empty {
+  color: var(--sec);
+  background: var(--slate);
+  border-color: var(--line);
+}
+.home-map-canvas-wrap {
+  position: relative;
+  height: 190px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #0b1120;
+}
+.home-map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.home-map-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--mut);
+  pointer-events: none;
+}
+.home-map-tools {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.home-map-focus-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(11, 17, 32, 0.82);
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.home-map-icon-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(11, 17, 32, 0.82);
+  color: #93c5fd;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.home-map-focus-btn:active,
+.home-map-icon-btn:active {
+  transform: scale(0.96);
+}
+.home-map-focus-btn:focus-visible,
+.home-map-icon-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .clock-card {
   display: flex;
   flex-direction: column;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import FaceScanOverlay from './FaceScanOverlay.jsx';
+import HomeMapCard from './HomeMapCard.jsx';
 import SecurityWarningOverlay from './SecurityWarningOverlay.jsx';
 import { api } from '../lib/api.js';
 import { checkSecurityIssue, requestLocationPermission } from '../lib/securityGuard.js';
@@ -20,7 +21,7 @@ import {
   setSyncData,
   todayStr,
 } from '../lib/store.js';
-import { saveLocations } from '../lib/office.js';
+import { getLocations, saveLocations } from '../lib/office.js';
 import { setGeofenceEnabled } from '../lib/geo.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
@@ -64,7 +65,7 @@ function initials(name = '') {
 }
 
 /* ---------------- Home ---------------- */
-function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan, scanStarting, scanStartStep }) {
+function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan, scanStarting, scanStartStep, locations }) {
   const users = syncData.users || [];
   const withFace = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
 
@@ -85,31 +86,31 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan, sca
         </div>
       </div>
 
-      <div className="clock-card">
-        <div className="clock-card-head">
+      <div className="home-summary-card">
+        <div className="home-summary-left">
           <span className="lbl">Waktu server</span>
+          <strong className="home-summary-clock">{formatClock(clockMs)}</strong>
+          <span className="home-summary-date">{formatDateLong(todayStr())}</span>
+        </div>
+        <div className="home-summary-right">
           <span className={`connection-pill ${online ? 'online' : 'offline'}`}>
             <i />
             {online ? 'Online' : 'Offline'}
           </span>
+          <div className="home-summary-stats">
+            <div>
+              <span>Pengguna</span>
+              <strong>{users.length}</strong>
+            </div>
+            <div>
+              <span>Wajah terdaftar</span>
+              <strong>{withFace}</strong>
+            </div>
+          </div>
         </div>
-        <div className="clock">{formatClock(clockMs)}</div>
-        <div className="clock-date">{formatDateLong(todayStr())}</div>
       </div>
 
-      <div className="card today-card local-card">
-        <span className="lbl">Data Lokal</span>
-        <div className="today-grid">
-          <div className="today-cell">
-            <span className="lbl">Pengguna</span>
-            <strong>{users.length}</strong>
-          </div>
-          <div className="today-cell">
-            <span className="lbl">Wajah terdaftar</span>
-            <strong>{withFace}</strong>
-          </div>
-        </div>
-      </div>
+      <HomeMapCard locations={locations} />
 
       <div className="grow" />
 
@@ -795,6 +796,7 @@ export default function MobileApp() {
   const [scanCooldownSec, setScanCooldownSecState] = useState(getScanCooldownSec);
   const [securityIssue, setSecurityIssue] = useState(null);
   const [geofence, setGeofence] = useState(null);
+  const [locations, setLocationsState] = useState(() => getLocations());
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
   const toastTimer = useRef(null);
@@ -872,7 +874,10 @@ export default function MobileApp() {
     try {
       const res = await api.sync(endpoint);
       const users = Array.isArray(res.users) ? res.users : [];
-      if (Array.isArray(res.locations)) saveLocations(res.locations);
+      if (Array.isArray(res.locations)) {
+        saveLocations(res.locations);
+        setLocationsState(res.locations);
+      }
       if (typeof res.settings?.geofenceEnabled === 'boolean') setGeofenceEnabled(res.settings.geofenceEnabled);
       const data = setSyncData(res.serverTime, users);
       setSyncDataState(data);
@@ -1219,6 +1224,7 @@ export default function MobileApp() {
             onScan={handleOpenScan}
             scanStarting={scanStarting}
             scanStartStep={scanStartStep}
+            locations={locations}
           />
         )}
 
