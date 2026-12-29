@@ -1,5 +1,5 @@
 import { registerPlugin } from '@capacitor/core';
-import { notificationFor } from '../scanPolicy.js';
+import { attendanceRequestDecision, notificationFor } from '../scanPolicy.js';
 
 export type NativeFaceScanStatus = 'real' | 'spoof' | 'inconclusive' | 'error' | 'cancelled' | 'closed';
 
@@ -67,22 +67,21 @@ export interface AttendanceNotice {
 
 /**
  * Validasi tipe absen terhadap status hari ini, sama persis dengan
- * FaceScanOverlay (termasuk pesan error jadwal).
+ * FaceScanOverlay. Tipe mengikuti tombol yang ditekan: sudah absen pagi
+ * ditolak dengan notifikasi (nama + jam), tidak berubah jadi absen pulang.
  */
 export function validateAttendanceRequest(
   requestedType: 'in' | 'out' | string,
   state?: DailyStateLike | null,
+  name = '',
 ): AttendanceNotice | null {
   if (!state) return null;
-  if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
-    return { title: 'Anda sudah absen masuk', subtitle: 'Silakan absen pulang.' };
-  }
-  if (requestedType === 'out' && state.nextType === 'in') {
-    return state.outRec
-      ? { title: 'Anda sudah absen pulang', subtitle: 'Silakan absen masuk kembali.' }
-      : { title: 'Anda belum absen masuk hari ini', subtitle: 'Silakan absen masuk terlebih dahulu.' };
-  }
-  return null;
+  const decision = attendanceRequestDecision({
+    requestedType,
+    state: { inRec: state.inRec ?? null, outRec: state.outRec ?? null },
+    name,
+  });
+  return decision.ok ? null : { title: decision.title ?? '', subtitle: decision.subtitle ?? '' };
 }
 
 export interface NativeScanNotice {

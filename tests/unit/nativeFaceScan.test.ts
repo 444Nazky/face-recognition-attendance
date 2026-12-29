@@ -41,17 +41,17 @@ describe('native face scan helpers', () => {
     expect(validateAttendanceRequest('out', { nextType: 'out', inRec: {} })).toBeNull();
 
     expect(validateAttendanceRequest('in', { nextType: 'out', inRec: { id: 1 } })).toEqual({
-      title: 'Anda sudah absen masuk',
-      subtitle: 'Silakan absen pulang.',
+      title: 'Anda sudah absen pagi',
+      subtitle: 'Absen pagi sudah tercatat hari ini.',
     });
 
     expect(validateAttendanceRequest('out', { nextType: 'in', outRec: { id: 1 } })).toEqual({
       title: 'Anda sudah absen pulang',
-      subtitle: 'Silakan absen masuk kembali.',
+      subtitle: 'Absen pulang sudah tercatat hari ini.',
     });
 
     expect(validateAttendanceRequest('out', { nextType: 'in', outRec: null })).toEqual({
-      title: 'Anda belum absen masuk hari ini',
+      title: 'Anda belum absen pagi',
       subtitle: 'Silakan absen masuk terlebih dahulu.',
     });
   });

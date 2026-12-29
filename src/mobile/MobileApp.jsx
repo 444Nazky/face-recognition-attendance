@@ -43,7 +43,7 @@ import {
   shouldUseNativeFaceScan,
 } from '../lib/ts/nativeFaceScan.ts';
 import { drawAttendanceStamp } from '../lib/photoStamp.js';
-import { SCAN_COOLDOWN_MAX_SEC, SCAN_COOLDOWN_MIN_SEC } from '../lib/scanPolicy.js';
+import { SCAN_COOLDOWN_MAX_SEC, SCAN_COOLDOWN_MIN_SEC, attendanceRequestDecision } from '../lib/scanPolicy.js';
 
 // Development: GPS/geofencing, fake GPS, dan validasi waktu otomatis
 // diaktifkan lagi setelah tahap dasar scan & sinkronisasi stabil.
@@ -939,7 +939,19 @@ export default function MobileApp() {
           const { match, descriptor } = prepared;
           const now = new Date();
           const date = todayStr(now);
-          const mode = getDailyState(match.username, getAttendance(), date).nextType;
+          // Tipe mengikuti tombol yang ditekan: sudah absen pagi -> notifikasi
+          // nama + jam absen pagi, tidak dicatat sebagai absen pulang.
+          const attState = getDailyState(match.username, getAttendance(), date);
+          const attDecision = attendanceRequestDecision({ requestedType: type, state: attState, name: match.name });
+          if (!attDecision.ok) {
+            decision = {
+              status: 'error',
+              kind: attDecision.kind,
+              title: attDecision.title,
+              subtitle: attDecision.subtitle,
+            };
+          } else {
+          const mode = attDecision.type;
           const resolvedCoords = await getCurrentCoordinates({ timeoutMs: 3500, maximumAgeMs: 30000 }).catch(() => null);
           const currentGeofence = resolvedCoords || geofenceResult || geofence || null;
           const recordId = `${now.getTime()}-${match.username}-${mode}`;
@@ -987,6 +999,7 @@ export default function MobileApp() {
               position: match.position || '',
             },
           };
+          }
         }
       } else {
         const notice = notificationForNativeResult(result);

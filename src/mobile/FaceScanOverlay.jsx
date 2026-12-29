@@ -16,7 +16,7 @@ import {
 } from '../lib/face.js';
 import { getDailyState, todayStr } from '../lib/store.js';
 import { disableScanBrightness, enableScanBrightness } from '../lib/brightness.js';
-import { SCAN_COOLDOWN_DEFAULT_SEC, normalizeCooldownSec } from '../lib/scanPolicy.js';
+import { SCAN_COOLDOWN_DEFAULT_SEC, attendanceRequestDecision, normalizeCooldownSec } from '../lib/scanPolicy.js';
 import { getCurrentCoordinates } from '../lib/geo.js';
 
 // Jendela sampel pendek agar pemindaian cepat, tetap dengan rata-rata beberapa
@@ -282,7 +282,7 @@ export default function FaceScanOverlay({
       queueResult(async () => {
         const now = new Date();
         const date = todayStr(now);
-        const mode = getDailyState(match.username, recordsRef.current, date).nextType;
+        const mode = requestedType === 'out' ? 'out' : 'in';
         const resolvedCoords = await waitForCoordinates();
         if (cancelled) return;
         const currentGeofence = resolvedCoords || geofenceRef.current || null;
@@ -479,15 +479,12 @@ export default function FaceScanOverlay({
                 lastEvidenceAtRef.current = nowMs;
               }
             }
-            // Validasi per wajah: tipe absen harus sesuai status hari ini.
+            // Validasi per wajah: tipe mengikuti tombol yang ditekan.
+            // Sudah absen pagi -> notifikasi nama + jam, tidak jadi pulang.
             const state = getDailyState(match.username, recordsRef.current, todayStr());
-            if (requestedType === 'in' && state.nextType === 'out' && state.inRec) {
-              triggerError('Anda sudah absen masuk', 'Silakan absen pulang.');
-            } else if (requestedType === 'out' && state.nextType === 'in') {
-              triggerError(
-                state.outRec ? 'Anda sudah absen pulang' : 'Anda belum absen masuk hari ini',
-                state.outRec ? 'Silakan absen masuk kembali.' : 'Silakan absen masuk terlebih dahulu.',
-              );
+            const attDecision = attendanceRequestDecision({ requestedType, state, name: match.name });
+            if (!attDecision.ok) {
+              triggerError(attDecision.title, attDecision.subtitle);
             } else if (scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
               if (!guardRef.current) {
                 triggerError('Pemeriksaan lokasi belum selesai', 'Coba lagi.');
