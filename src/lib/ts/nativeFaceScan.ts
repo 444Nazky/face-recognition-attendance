@@ -3,10 +3,20 @@ import { attendanceRequestDecision, notificationFor } from '../scanPolicy.js';
 
 export type NativeFaceScanStatus = 'real' | 'spoof' | 'inconclusive' | 'error' | 'cancelled' | 'closed';
 
+export interface NativeFaceBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface NativeFaceScanResult {
   status: NativeFaceScanStatus;
   message?: string;
   images?: string[];
+  box?: NativeFaceBox | null;
+  imageWidth?: number;
+  imageHeight?: number;
 }
 
 export interface NativeFaceScanOptions {

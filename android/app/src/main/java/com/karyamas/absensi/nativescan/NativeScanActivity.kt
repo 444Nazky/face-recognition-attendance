@@ -999,7 +999,7 @@ class NativeScanActivity : AppCompatActivity() {
             val finalVerdict = verdict == PadVerdict.REAL || verdict == PadVerdict.SPOOF
             if (finalVerdict || elapsed >= PadPolicy.MAX_WAIT_MS) {
                 Log.d("NativeScan", "pad verdict=$verdict elapsed=$elapsed errors=$errors count=${observations.size}")
-                handleVerdict(verdict, rgba, width, height)
+                handleVerdict(verdict, rgba, width, height, face)
             } else {
                 // Masih belum yakin: tahan status memeriksa dan coba window
                 // geser berikutnya sampai MAX_WAIT_MS sebelum gagal.
@@ -1028,6 +1028,7 @@ class NativeScanActivity : AppCompatActivity() {
         rgba: ByteArray,
         width: Int,
         height: Int,
+        face: FaceBox,
     ) {
         // Satu sesi PAD hanya boleh memicu satu attempt; beginAttempt menandai
         // paused/waitingDecision sampai popup selesai dan sesi di-reset.
@@ -1039,6 +1040,7 @@ class NativeScanActivity : AppCompatActivity() {
                 rgba,
                 width,
                 height,
+                face,
             )
 
             PadVerdict.SPOOF -> beginAttempt(
@@ -1047,6 +1049,7 @@ class NativeScanActivity : AppCompatActivity() {
                 rgba,
                 width,
                 height,
+                face,
             )
 
             PadVerdict.INCONCLUSIVE -> beginAttempt(
@@ -1055,6 +1058,7 @@ class NativeScanActivity : AppCompatActivity() {
                 rgba,
                 width,
                 height,
+                face,
             )
 
             PadVerdict.ERROR -> beginAttempt(
@@ -1063,6 +1067,7 @@ class NativeScanActivity : AppCompatActivity() {
                 rgba,
                 width,
                 height,
+                face,
             )
 
             PadVerdict.COLLECT -> postStatus(STATUS_SCANNING, 99f, TONE_SCANNING)
@@ -1075,6 +1080,7 @@ class NativeScanActivity : AppCompatActivity() {
         rgba: ByteArray,
         width: Int,
         height: Int,
+        face: FaceBox,
     ) {
         if (finishing || destroyed) return
         paused = true
@@ -1100,6 +1106,16 @@ class NativeScanActivity : AppCompatActivity() {
             val arr = JSArray()
             for (image in images) arr.put(image)
             put("images", arr)
+            // Koordinat kotak wajah pada frame (upright) agar JS bisa crop
+            // fokus ke wajah sebelum verifikasi identitas (lebih cepat & andal).
+            val boxObj = JSObject()
+            boxObj.put("x", face.x)
+            boxObj.put("y", face.y)
+            boxObj.put("width", face.width)
+            boxObj.put("height", face.height)
+            put("box", boxObj)
+            put("imageWidth", width)
+            put("imageHeight", height)
         }
 
         runOnUiThread {
@@ -1614,9 +1630,8 @@ class NativeScanActivity : AppCompatActivity() {
             faceDetector = null
             padDetector = null
         }
-        // Lepaskan sesi ORT saat activity ditutup agar memori tidak tertahan;
-        // scan berikutnya memuat ulang secara lazy lewat ensureReady().
-        NativeScanRuntime.release()
+        // Sesi model (PAD + YuNet) sengaja dipertahankan di NativeScanRuntime
+        // agar scan berikutnya tidak menunggu inisialisasi ulang ORT.
         lastPadInferMs = 0L
         packedRgbaBuffer = null
         uprightRgbaBuffer = null

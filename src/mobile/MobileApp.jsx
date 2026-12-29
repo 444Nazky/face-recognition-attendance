@@ -92,32 +92,93 @@ function loadImageFromDataUrl(src) {
   });
 }
 
-// Verifikasi identitas dari frame native hasil anti-spoofing PAD.
-async function recognizeNativeImages(images, users) {
-  await loadFaceModels();
-  const descriptors = [];
-  for (const dataUrl of selectNativeImages({ status: 'real', images })) {
-    try {
-      const img = await loadImageFromDataUrl(dataUrl);
-      const det = await detectFace(img, { inputSize: 256, withLandmarks: true, withDescriptor: true });
-      if (det?.descriptor && det.descriptor.length === 128) {
-        descriptors.push(Array.from(det.descriptor));
-      }
-    } catch (err) {
-      console.warn('native face detect error', err);
-    }
-  }
-  const descriptor = averageDescriptors(descriptors);
-  if (!descriptor) return null;
-  const match = identifyBestMatch(descriptor, users || []);
-  if (!isVerifiedMatch(match, MATCH_SCORE_THRESHOLD)) return null;
-  return { match, descriptor: Array.from(descriptor) };
+// Gambar crop persegi di sekitar kotak wajah dari frame native. Wajah jadi
+// memenuhi kanvas sehingga deteksi lebih cepat dan tidak mudah gagal.
+function buildNativeFaceCrop(img, box) {
+  if (!img || !box) return null;
+  const iw = Number(img.naturalWidth || img.width) || 0;
+  const ih = Number(img.naturalHeight || img.height) || 0;
+  const x = Number(box.x);
+  const y = Number(box.y);
+  const w = Number(box.width);
+  const h = Number(box.height);
+  if (![iw, ih, x, y, w, h].every(Number.isFinite)) return null;
+  if (iw <= 0 || ih <= 0 || w < 24 || h < 24) return null;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const side = Math.max(w, h) * 1.7;
+  const sx = Math.max(0, Math.min(iw - 1, cx - side / 2));
+  const sy = Math.max(0, Math.min(ih - 1, cy - side / 2));
+  const sw = Math.min(side, iw - sx);
+  const sh = Math.min(side, ih - sy);
+  if (sw < 16 || sh < 16) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 224;
+  canvas.height = 224;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
-async function stampNativePhoto(dataUrl, stamp) {
+async function computeNativeDescriptor(source, inputSize) {
+  try {
+    const det = await detectFace(source, { inputSize, scoreThreshold: 0.35 });
+    if (det?.descriptor && det.descriptor.length === 128) {
+      return Array.from(det.descriptor);
+    }
+  } catch (err) {
+    console.warn('native face detect error', err);
+  }
+  return null;
+}
+
+// Verifikasi identitas dari frame native hasil anti-spoofing PAD.
+async function recognizeNativeImages(images, users, box) {
+  await loadFaceModels();
+  const validImages = selectNativeImages({ status: 'real', images });
+  let firstImg = null;
+  let best = null;
+
+  for (const dataUrl of validImages) {
+    let img;
+    try {
+      img = await loadImageFromDataUrl(dataUrl);
+    } catch (err) {
+      console.warn('native image decode error', err);
+      continue;
+    }
+    if (!firstImg) firstImg = img;
+
+    const candidates = [];
+    const crop = buildNativeFaceCrop(img, box);
+    if (crop) candidates.push({ source: crop, inputSize: 224 });
+    candidates.push({ source: img, inputSize: 320 });
+
+    const collected = [];
+    for (const candidate of candidates) {
+      const descriptor = await computeNativeDescriptor(candidate.source, candidate.inputSize);
+      if (!descriptor) continue;
+      collected.push(descriptor);
+      const averaged = averageDescriptors(collected);
+      const match = identifyBestMatch(averaged, users || []);
+      if (isVerifiedMatch(match, MATCH_SCORE_THRESHOLD)) {
+        return { match, descriptor: Array.from(averaged), img };
+      }
+      if (match && (!best || match.score > best.match.score)) {
+        best = { match, descriptor: Array.from(averaged), img };
+      }
+    }
+  }
+
+  if (!best || !isVerifiedMatch(best.match, MATCH_SCORE_THRESHOLD)) return null;
+  return best;
+}
+
+async function stampNativePhoto(dataUrl, stamp, preloadedImg = null) {
   if (!dataUrl) return '';
   try {
-    const img = await loadImageFromDataUrl(dataUrl);
+    const img = preloadedImg || await loadImageFromDataUrl(dataUrl);
     const canvas = document.createElement('canvas');
     canvas.width = img.naturalWidth || img.width || 640;
     canvas.height = img.naturalHeight || img.height || 480;
@@ -129,6 +190,32 @@ async function stampNativePhoto(dataUrl, stamp) {
   } catch {
     return dataUrl;
   }
+}
+
+// Tunggu promise koordinat maksimal ms tanpa memblokir verifikasi identitas.
+function waitAtMostMs(promise, ms) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(null);
+    }, ms);
+    Promise.resolve(promise).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
 }
 
 /* ---------------- Home ---------------- */
@@ -1189,6 +1276,10 @@ export default function MobileApp() {
     let listenerHandle = null;
     let closed = false;
     const users = syncData.users || [];
+    // Ambil GPS paralel sejak layar scan dibuka agar tidak menahan
+    // "Memverifikasi identitas..." saat wajah sudah terverifikasi.
+    const coordsPromise = getCurrentCoordinates({ timeoutMs: 3500, maximumAgeMs: 30000 })
+      .catch(() => null);
 
     // Hasil capture native diproses di JS lalu dikirim balik ke Activity
     // untuk ditampilkan sebagai popup sukses/gagal di layar scan yang sama.
@@ -1200,7 +1291,7 @@ export default function MobileApp() {
         let prepared = null;
         if (images.length) {
           try {
-            prepared = await recognizeNativeImages(images, users);
+            prepared = await recognizeNativeImages(images, users, result?.box || null);
           } catch (err) {
             console.warn('native face verify error', err);
           }
@@ -1229,7 +1320,7 @@ export default function MobileApp() {
             };
           } else {
           const mode = attDecision.type;
-          const resolvedCoords = await getCurrentCoordinates({ timeoutMs: 3500, maximumAgeMs: 30000 }).catch(() => null);
+          const resolvedCoords = await waitAtMostMs(coordsPromise, 700);
           const currentGeofence = resolvedCoords || geofenceResult || geofence || null;
           const recordId = `${now.getTime()}-${match.username}-${mode}`;
           const photo = await stampNativePhoto(images[0], {
@@ -1237,7 +1328,7 @@ export default function MobileApp() {
             lat: currentGeofence?.lat ?? null,
             lng: currentGeofence?.lng ?? null,
             accuracy: currentGeofence?.accuracy ?? null,
-          });
+          }, prepared.img);
           const record = {
             id: recordId,
             eventUuid: recordId,
@@ -1299,7 +1390,20 @@ export default function MobileApp() {
 
     try {
       listenerHandle = await NativeFaceScan.addListener('scanResult', (result) => {
-        void handleNativeAttempt(result);
+        void handleNativeAttempt(result).catch(async (err) => {
+          console.warn('native face attempt error', err);
+          if (closed) return;
+          try {
+            await NativeFaceScan.submitDecision({
+              status: 'error',
+              kind: 'processing',
+              title: 'Pemindaian gagal',
+              subtitle: 'Coba lagi.',
+            });
+          } catch {
+            // Activity mungkin sudah ditutup.
+          }
+        });
       });
     } catch (err) {
       console.warn('listener NativeFaceScan tidak tersedia:', err?.message || err);
