@@ -217,8 +217,6 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(serverName);
   const [draftUrl, setDraftUrl] = useState(endpoint);
-  const [draftNote, setDraftNote] = useState('');
-  const [applying, setApplying] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [banner, setBanner] = useState(false);
   const bannerTimer = useRef(null);
@@ -232,28 +230,18 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
   function openEditor() {
     setDraftName(name);
     setDraftUrl(url);
-    setDraftNote('');
     setBanner(false);
     setEditing(true);
   }
 
-  function saveDraft() {
-    setName(draftName.trim() || 'Intranet Kantor (LAN)');
-    setUrl(normalizeEndpoint(draftUrl));
+  function saveServer() {
+    const nextName = draftName.trim() || 'Intranet Kantor (LAN)';
+    const nextUrl = normalizeEndpoint(draftUrl);
+    setName(nextName);
+    setUrl(nextUrl);
+    onSaveEndpoint(nextUrl, nextName);
     setEditing(false);
-    setDraftNote('Draft tersimpan. Klik "Simpan & Terapkan".');
-  }
-
-  function applyServer() {
-    if (applying) return;
-    setApplying(true);
-    onSaveEndpoint(url, name);
-    setDraftNote('');
-    if (bannerTimer.current) clearTimeout(bannerTimer.current);
-    bannerTimer.current = setTimeout(() => {
-      setApplying(false);
-      setBanner(true);
-    }, 500);
+    setBanner(true);
   }
 
   async function applyUpdate() {
@@ -301,7 +289,7 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
             autoComplete="off"
             autoCapitalize="none"
           />
-          <button type="button" className="btn primary edit-save" onClick={saveDraft}>
+          <button type="button" className="btn primary edit-save" onClick={saveServer}>
             ✓ Simpan Server
           </button>
         </div>
@@ -332,7 +320,6 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
           </div>
         </div>
 
-        {draftNote && <p className="draft-note">{draftNote}</p>}
       </div>
 
       <div className="card server-card scan-delay-card">
@@ -366,14 +353,20 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
       {banner && (
         <div className="server-banner" role="status">
           <Icon name="check" size={15} />
-          Server diperbarui.
+          Server tersimpan &amp; diterapkan
         </div>
       )}
 
-      <div className="server-actions">
-        <button type="button" className="btn primary sm-btn" onClick={applyServer} disabled={applying} aria-busy={applying}>
-          {applying && <span className="spinner" />}
-          {applying ? 'Menerapkan...' : 'Simpan & Terapkan'}
+      <div className="server-actions server-actions-dual">
+        <button
+          type="button"
+          className="btn ghost sm-btn"
+          onClick={onSync}
+          disabled={syncing}
+          aria-busy={syncing}
+        >
+          {syncing ? <span className="spinner dark" /> : <Icon name="cloud" size={16} />}
+          <span>{syncing ? 'Menyinkronkan...' : 'Sinkronisasi'}</span>
         </button>
         <button
           type="button"
@@ -383,14 +376,9 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
           aria-busy={updating}
         >
           {updating ? <span className="spinner dark" /> : <Icon name="download" size={14} />}
-          {updating ? 'Memproses update...' : 'Update'}
+          <span>{updating ? 'Memproses...' : 'Update'}</span>
         </button>
       </div>
-
-      <button className="btn ghost big sync-btn" onClick={onSync} disabled={syncing} aria-busy={syncing}>
-        {syncing ? <span className="spinner dark" /> : <Icon name="cloud" size={18} />}
-        <span>{syncing ? 'Menyinkronkan Data...' : 'Sinkronisasi'}</span>
-      </button>
 
       {syncRun && (
         <>
