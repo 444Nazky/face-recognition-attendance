@@ -205,5 +205,16 @@ describe('validasi server absensi', () => {
     });
     expect(duplicate.ok).toBe(false);
     expect(duplicate.validations.duplicateAttendance.ok).toBe(false);
+
+    // Pegawai dihapus dari admin dashboard: validasi wajah tidak dilaporkan
+    // sebagai mismatch data master; penolakan berasal dari employeeStatus.
+    const deleted = await validateAttendanceSubmission({
+      ...{ body, users, existingRows: [], locations: [], geofenceEnabled: true, now },
+      user: null,
+    });
+    expect(deleted.ok).toBe(false);
+    expect(deleted.validations.employeeStatus).toMatchObject({ ok: false, reason: 'Pengguna tidak ditemukan di server.' });
+    expect(deleted.validations.faceRecognition.ok).toBe(true);
+    expect(deleted.error).toBe('Pengguna tidak ditemukan di server.');
   });
 });
