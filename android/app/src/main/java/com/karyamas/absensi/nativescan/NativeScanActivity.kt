@@ -91,7 +91,6 @@ class NativeScanActivity : AppCompatActivity() {
     private lateinit var subtitleText: TextView
     private lateinit var overlayView: ScanOverlayView
     private lateinit var previewView: PreviewView
-    private lateinit var previewOutline: View
     private lateinit var resultPhotoView: ImageView
     private lateinit var frameLoadingView: FrameLoadingView
     private lateinit var idCardView: LinearLayout
@@ -108,7 +107,6 @@ class NativeScanActivity : AppCompatActivity() {
     private val colorWarning = Color.rgb(0xD9, 0x77, 0x06)
     private val colorSpoofFrame = Color.rgb(0xF5, 0x9E, 0x0B)
     private val colorError = Color.rgb(0xDC, 0x26, 0x26)
-    private val colorDefaultBorder = Color.rgb(0xE2, 0xE8, 0xF0)
 
     private var looping = true
     private var cooldownMs = 3000L
@@ -314,7 +312,7 @@ class NativeScanActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(circleSize, circleSize)
         }
 
-        val previewMargin = dp(20)
+        val previewMargin = dp(9)
 
         previewView = PreviewView(this).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -370,23 +368,6 @@ class NativeScanActivity : AppCompatActivity() {
             }
         }
         circleWrap.addView(frameLoadingView)
-
-        previewOutline = View(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(1), Color.rgb(0xE2, 0xE8, 0xF0))
-            }
-            isClickable = false
-            isFocusable = false
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
-            ).apply {
-                setMargins(previewMargin, previewMargin, previewMargin, previewMargin)
-            }
-        }
-        circleWrap.addView(previewOutline)
 
         overlayView = ScanOverlayView(this).apply {
             isClickable = false
@@ -1078,7 +1059,6 @@ class NativeScanActivity : AppCompatActivity() {
             if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
             showResultPhoto(null)
             stopScreenShake()
-            setFrameBorder(colorDefaultBorder, 1)
             if (::frameLoadingView.isInitialized) {
                 frameLoadingView.setActive(true)
                 frameLoadingView.visibility = View.VISIBLE
@@ -1150,7 +1130,6 @@ class NativeScanActivity : AppCompatActivity() {
         val kind = decision.optString("kind")
         if (success) {
             stopScreenShake()
-            setFrameBorder(colorSuccess, 3)
             overlayView.setProgressColor(colorSuccess)
             overlayView.setProgress(100f)
             statusText.text = title.ifBlank { "Berhasil" }
@@ -1160,13 +1139,7 @@ class NativeScanActivity : AppCompatActivity() {
         } else {
             val spoof = kind == "spoof"
             val tone = if (spoof) colorWarning else colorError
-            if (spoof) {
-                setFrameBorder(colorSpoofFrame, 5)
-                overlayView.setProgressColor(colorSpoofFrame)
-            } else {
-                setFrameBorder(colorDefaultBorder, 1)
-                overlayView.setProgressColor(colorError)
-            }
+            overlayView.setProgressColor(if (spoof) colorSpoofFrame else colorError)
             overlayView.setProgress(100f)
             hideIdCardInternal()
             statusText.text = title.ifBlank { "Pemindaian gagal" }
@@ -1175,15 +1148,6 @@ class NativeScanActivity : AppCompatActivity() {
             subtitleText.setTextColor(tone)
             subtitleText.visibility = if (subtitle.isNotEmpty()) View.VISIBLE else View.GONE
             startScreenShake()
-        }
-    }
-
-    private fun setFrameBorder(color: Int, widthDp: Int) {
-        if (!::previewOutline.isInitialized) return
-        previewOutline.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(widthDp), color)
         }
     }
 
@@ -1291,7 +1255,6 @@ class NativeScanActivity : AppCompatActivity() {
 
     private fun resetForNextAttempt() {
         stopScreenShake()
-        setFrameBorder(colorDefaultBorder, 1)
         hideIdCardInternal()
         if (::subtitleText.isInitialized) subtitleText.visibility = View.GONE
         if (::frameLoadingView.isInitialized) {
