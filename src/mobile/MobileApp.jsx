@@ -955,6 +955,24 @@ export default function MobileApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, endpoint]);
 
+  // Segarkan data karyawan & wajah dari server saat app kembali aktif
+  // agar template enrollment terbaru dari admin langsung dipakai.
+  useEffect(() => {
+    if (!online) return undefined;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshDataFromServer().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, endpoint]);
+
   function notify(msg, kind = 'info') {
     setToast({ msg, kind });
     if (toastTimer.current) clearTimeout(toastTimer.current);
