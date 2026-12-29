@@ -1409,8 +1409,8 @@ export default function MobileApp() {
           decision = {
             status: 'error',
             kind: 'unknown',
-            title: 'Wajah tidak dikenal',
-            subtitle: 'Coba lagi dengan pencahayaan cukup.',
+            title: 'Wajah tidak dikenal.',
+            subtitle: '',
           };
         } else {
           const { match, descriptor } = prepared;

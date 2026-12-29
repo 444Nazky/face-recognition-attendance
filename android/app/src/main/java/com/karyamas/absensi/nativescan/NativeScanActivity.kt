@@ -1083,7 +1083,7 @@ class NativeScanActivity : AppCompatActivity() {
 
             PadVerdict.SPOOF -> beginAttempt(
                 "spoof",
-                "Wajah palsu terdeteksi",
+                "Absen dilarang menggunakan foto/video",
                 rgba,
                 width,
                 height,
@@ -1228,8 +1228,8 @@ class NativeScanActivity : AppCompatActivity() {
         when (status) {
             "spoof" -> {
                 kind = "spoof"
-                title = "absen jgn pake foto woi"
-                subtitle = "Wajah asli diperlukan."
+                title = "Absen dilarang menggunakan foto/video"
+                subtitle = ""
             }
             "inconclusive" -> {
                 kind = "pad_inconclusive"

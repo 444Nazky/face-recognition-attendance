@@ -354,7 +354,7 @@ export default function FaceScanOverlay({
       });
     };
 
-    const triggerError = (message = 'Wajah tidak dikenal', subtitle = 'Coba lagi dengan pencahayaan cukup') => {
+    const triggerError = (message = 'Wajah tidak dikenal.', subtitle = '') => {
       if (settledRef.current) return;
       settledRef.current = true;
       clearFaceDeadline();
@@ -391,7 +391,7 @@ export default function FaceScanOverlay({
         if (!runRef.current || cancelled || settledRef.current || !faceSeenAtRef.current) return;
         const elapsed = Date.now() - faceSeenAtRef.current;
         if (elapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
-          triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
+          triggerError('Wajah tidak dikenal.');
           return;
         }
         unknownTimerRef.current = setTimeout(check, Math.max(50, UNKNOWN_FACE_TIMEOUT_MS - elapsed));
@@ -502,7 +502,7 @@ export default function FaceScanOverlay({
               triggerSuccess(match, descriptor);
             }
           } else if (scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
-            triggerError('Wajah tidak dikenali', 'Coba lagi dengan pencahayaan cukup');
+            triggerError('Wajah tidak dikenal.');
           }
         } else {
           if ((scan.detectionCount || 0) > 0) {
@@ -606,7 +606,7 @@ export default function FaceScanOverlay({
     : phase === 'success'
       ? 'Verifikasi berhasil'
       : phase === 'error'
-        ? errorText || 'Wajah tidak dikenali'
+        ? errorText || 'Wajah tidak dikenal.'
         : phase === 'scanning'
           ? hintText || 'Memindai wajah...'
           : hintText || 'Posisikan wajah Anda';

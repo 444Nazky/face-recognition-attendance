@@ -224,8 +224,8 @@ function medianOf(sorted) {
 // ---------------------------------------------------------------------------
 // Notifikasi hasil scan (dipisah per kategori)
 // ---------------------------------------------------------------------------
-export const UNKNOWN_NOTIFICATION_TEXT = 'Wajah tidak dikenal. Silakan coba lagi.';
-export const SPOOF_NOTIFICATION_TEXT = 'absen jgn pake foto woi';
+export const UNKNOWN_NOTIFICATION_TEXT = 'Wajah tidak dikenal.';
+export const SPOOF_NOTIFICATION_TEXT = 'Absen dilarang menggunakan foto/video';
 
 /**
  * Label debug di atas hitbox. Probabilitas ditampilkan apa adanya dari model:
@@ -255,9 +255,9 @@ export const SCAN_TERMINAL_OUTCOMES = [
 
 export function notificationFor(kind) {  switch (kind) {
     case 'unknown':
-      return { title: UNKNOWN_NOTIFICATION_TEXT, subtitle: 'Coba lagi dengan pencahayaan cukup.' };
+      return { title: UNKNOWN_NOTIFICATION_TEXT, subtitle: '' };
     case 'spoof':
-      return { title: SPOOF_NOTIFICATION_TEXT, subtitle: 'Wajah asli diperlukan.' };
+      return { title: SPOOF_NOTIFICATION_TEXT, subtitle: '' };
     case 'ambiguous':
       return { title: 'Wajah belum jelas', subtitle: 'Posisikan wajah lagi.' };
     case 'pad_inconclusive':
