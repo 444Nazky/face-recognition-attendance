@@ -46,6 +46,19 @@ object NativeScanRuntime {
         thread.start()
     }
 
+    /** Lepaskan sesi ORT yang dimiliki agar memori bisa dibebaskan. */
+    @Synchronized
+    fun release() {
+        val oldPad = padDetector
+        val oldDetector = detector
+        padDetector = null
+        detector = null
+        runCatching { oldPad?.close() }
+            .onFailure { Log.w(TAG, "gagal menutup PAD: ${it.message}") }
+        runCatching { oldDetector?.close() }
+            .onFailure { Log.w(TAG, "gagal menutup detektor: ${it.message}") }
+    }
+
     /** Muat model bila belum siap; dapat dipanggil dari thread mana pun. */
     @Synchronized
     fun ensureReady(context: Context): Boolean {

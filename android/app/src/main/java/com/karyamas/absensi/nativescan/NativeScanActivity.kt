@@ -964,7 +964,8 @@ class NativeScanActivity : AppCompatActivity() {
             } catch (_: Throwable) {
                 PadVerdict.ERROR
             }
-            if (verdict == PadVerdict.REAL || elapsed >= PadPolicy.MAX_WAIT_MS) {
+            val finalVerdict = verdict == PadVerdict.REAL || verdict == PadVerdict.SPOOF
+            if (finalVerdict || elapsed >= PadPolicy.MAX_WAIT_MS) {
                 Log.d("NativeScan", "pad verdict=$verdict elapsed=$elapsed errors=$errors count=${observations.size}")
                 handleVerdict(verdict, rgba, width, height)
             } else {
@@ -996,6 +997,9 @@ class NativeScanActivity : AppCompatActivity() {
         width: Int,
         height: Int,
     ) {
+        // Satu sesi PAD hanya boleh memicu satu attempt; beginAttempt menandai
+        // paused/waitingDecision sampai popup selesai dan sesi di-reset.
+        if (finishing || destroyed || paused || waitingDecision) return
         when (verdict) {
             PadVerdict.REAL -> beginAttempt(
                 "real",
@@ -1556,10 +1560,12 @@ class NativeScanActivity : AppCompatActivity() {
         }
 
         synchronized(padLock) {
-            // Model dimiliki NativeScanRuntime agar dapat dipakai ulang scan berikutnya.
             faceDetector = null
             padDetector = null
         }
+        // Lepaskan sesi ORT saat activity ditutup agar memori tidak tertahan;
+        // scan berikutnya memuat ulang secara lazy lewat ensureReady().
+        NativeScanRuntime.release()
         lastPadInferMs = 0L
         packedRgbaBuffer = null
         uprightRgbaBuffer = null
