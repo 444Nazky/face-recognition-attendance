@@ -76,55 +76,52 @@ class ScanToastView @JvmOverloads constructor(
         val body = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(12), dp(9), dp(12), dp(9))
         }
 
         iconView = TextView(context).apply {
             gravity = Gravity.CENTER
-            textSize = 16f
+            textSize = 14f
             setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
-            layoutParams = LayoutParams(dp(32), dp(32))
+            layoutParams = LayoutParams(dp(28), dp(28))
         }
         body.addView(iconView)
 
         val info = LinearLayout(context).apply {
             orientation = VERTICAL
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
-                leftMargin = dp(12)
+                leftMargin = dp(10)
             }
         }
         titleView = TextView(context).apply {
-            textSize = 15f
+            textSize = 14f
             setTextColor(Color.WHITE)
             setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
             maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         subtitleView = TextView(context).apply {
-            textSize = 12f
+            textSize = 11f
             setTextColor(Color.rgb(0xCB, 0xD5, 0xE1))
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         countdownView = TextView(context).apply {
-            textSize = 11f
+            textSize = 10.5f
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
             setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
         }
         info.addView(titleView)
         info.addView(subtitleView)
         info.addView(countdownView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(2)
+            topMargin = dp(1)
         })
         body.addView(info)
 
         timeView = TextView(context).apply {
-            textSize = 13f
+            textSize = 12f
             setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
             maxLines = 1
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                leftMargin = dp(10)
+                leftMargin = dp(8)
             }
         }
         body.addView(timeView)

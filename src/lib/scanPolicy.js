@@ -450,6 +450,12 @@ export function formatAttendanceClock(timestamp) {
   }
 }
 
+// Format jam ringkas HH:MM (WIB) untuk status/toast scan modern.
+export function formatAttendanceClockShort(timestamp) {
+  const clock = formatAttendanceClock(timestamp);
+  return clock ? clock.replace('.', ':') : '';
+}
+
 /**
  * Keputusan tipe absen berdasarkan tombol yang ditekan pengguna.
  * Tipe TIDAK pernah dibalik otomatis: Absen Masuk yang ditekan saat sudah
@@ -462,39 +468,40 @@ export function formatAttendanceClock(timestamp) {
 export function attendanceRequestDecision({ requestedType, state, name = '' } = {}) {
   const type = requestedType === 'out' ? 'out' : 'in';
   if (!state) return { ok: true, type };
-  const who = String(name || '').trim();
-  const label = who ? `Anda ${who}` : 'Anda';
   const inTs = state.inRec?.timestamp || '';
   const outTs = state.outRec?.timestamp || '';
   if (type === 'in') {
     const alreadyIn = Boolean(state.inRec) && (!state.outRec || String(inTs) >= String(outTs));
     if (alreadyIn) {
-      const jam = formatAttendanceClock(inTs);
+      const jam = formatAttendanceClockShort(inTs);
       return {
         ok: false,
         kind: 'already_in',
-        title: jam ? `${label} sudah absen pagi - ${jam}` : `${label} sudah absen pagi`,
-        subtitle: 'Absen pagi sudah tercatat hari ini.',
+        title: jam ? `Sudah Absen Pagi • ${jam}` : 'Sudah Absen Pagi',
+        toastTitle: 'Sudah absen pagi',
+        subtitle: 'Tercatat hari ini.',
       };
     }
     return { ok: true, type };
   }
   const alreadyOut = Boolean(state.outRec) && (!state.inRec || String(outTs) > String(inTs));
   if (alreadyOut) {
-    const jam = formatAttendanceClock(outTs);
+    const jam = formatAttendanceClockShort(outTs);
     return {
       ok: false,
       kind: 'already_out',
-      title: jam ? `${label} sudah absen pulang - ${jam}` : `${label} sudah absen pulang`,
-      subtitle: 'Absen pulang sudah tercatat hari ini.',
+      title: jam ? `Sudah Absen Pulang • ${jam}` : 'Sudah Absen Pulang',
+      toastTitle: 'Sudah absen pulang',
+      subtitle: 'Tercatat hari ini.',
     };
   }
   if (!state.inRec) {
     return {
       ok: false,
       kind: 'not_checked_in',
-      title: `${label} belum absen pagi`,
-      subtitle: 'Silakan absen masuk terlebih dahulu.',
+      title: 'Belum Absen Pagi',
+      toastTitle: 'Belum absen pagi',
+      subtitle: 'Silakan absen masuk dulu.',
     };
   }
   return { ok: true, type };

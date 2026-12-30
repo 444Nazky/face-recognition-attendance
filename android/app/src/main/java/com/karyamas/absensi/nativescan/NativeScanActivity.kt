@@ -435,7 +435,7 @@ class NativeScanActivity : AppCompatActivity() {
 
         subtitleText = TextView(this).apply {
             text = ""
-            textSize = 18f
+            textSize = 14f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(colorText)
             gravity = Gravity.CENTER
@@ -1351,7 +1351,11 @@ class NativeScanActivity : AppCompatActivity() {
             subtitleText.setTextColor(tone)
             subtitleText.visibility = if (subtitle.isNotEmpty()) View.VISIBLE else View.GONE
             startScreenShake()
-            showScanToast(false, title.ifBlank { "Pemindaian gagal" }, subtitle)
+            val toastTitle = decision.optString("toastTitle").trim().ifBlank {
+                title.ifBlank { "Pemindaian gagal" }
+            }
+            // Banner error dibuat ringkas: tanpa sub-teks panjang yang terpotong.
+            showScanToast(false, toastTitle, "")
         }
     }
 

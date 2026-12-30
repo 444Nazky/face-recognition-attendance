@@ -21,6 +21,7 @@ import {
   notificationFor,
   attendanceRequestDecision,
   formatAttendanceClock,
+  formatAttendanceClockShort,
   padStageProgress,
   padWindowDecision,
   presentationVerdict,
@@ -238,15 +239,17 @@ describe('attendance request decision (tombol ditekan, tanpa auto-pulang)', () =
 
   it('formats clock as HH.MM WIB', () => {
     expect(formatAttendanceClock('2026-12-29T00:04:00.000Z')).toBe('07.04');
+    expect(formatAttendanceClockShort('2026-12-29T00:04:00.000Z')).toBe('07:04');
     expect(formatAttendanceClock('bukan-tanggal')).toBe('');
   });
 
-  it('rejects Absen Masuk when morning attendance already recorded, with name and time', () => {
+  it('rejects Absen Masuk when morning attendance already recorded, with compact status and toast', () => {
     const d = attendanceRequestDecision({ requestedType: 'in', state: { inRec, outRec: null }, name: 'Naski' });
     expect(d.ok).toBe(false);
     expect(d.kind).toBe('already_in');
-    expect(d.title).toBe('Anda Naski sudah absen pagi - 07.04');
-    expect(d.subtitle).not.toContain('pulang');
+    expect(d.title).toBe('Sudah Absen Pagi • 07:04');
+    expect(d.toastTitle).toBe('Sudah absen pagi');
+    expect(d.subtitle).toBe('Tercatat hari ini.');
   });
 
   it('allows Absen Masuk when there is no morning record yet', () => {
@@ -263,14 +266,15 @@ describe('attendance request decision (tombol ditekan, tanpa auto-pulang)', () =
     const d = attendanceRequestDecision({ requestedType: 'out', state: { inRec: null, outRec: null }, name: 'Naski' });
     expect(d.ok).toBe(false);
     expect(d.kind).toBe('not_checked_in');
-    expect(d.title).toBe('Anda Naski belum absen pagi');
+    expect(d.title).toBe('Belum Absen Pagi');
   });
 
-  it('rejects a second Absen Pulang with name and time', () => {
+  it('rejects a second Absen Pulang with compact status and time', () => {
     const d = attendanceRequestDecision({ requestedType: 'out', state: { inRec, outRec }, name: 'Naski' });
     expect(d.ok).toBe(false);
     expect(d.kind).toBe('already_out');
-    expect(d.title).toBe('Anda Naski sudah absen pulang - 16.00');
+    expect(d.title).toBe('Sudah Absen Pulang • 16:00');
+    expect(d.toastTitle).toBe('Sudah absen pulang');
   });
 
   it('allows a new Absen Masuk cycle after pulang (looping demo)', () => {
