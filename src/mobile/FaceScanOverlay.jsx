@@ -82,7 +82,7 @@ export default function FaceScanOverlay({
   const [errorText, setErrorText] = useState('');
   const [fatalError, setFatalError] = useState('');
   const [verifiedUser, setVerifiedUser] = useState(null);
-  // Progres ring dihitung dari waktu loading (pixel by pixel) sejak overlay
+  // Harus tetap berhitung mundur real-time dari waktu feedback scan.
   // dibuka, sehingga ring sudah mulai bergerak sebelum absen selesai.
   const [ringProgress, setRingProgress] = useState(0);
   const ringStartRef = useRef(0);
@@ -359,7 +359,7 @@ export default function FaceScanOverlay({
       });
     };
 
-    const triggerError = (message = 'Wajah tidak dikenal.', subtitle = '') => {
+    const triggerError = (message = 'Wajah tidak dikenal.', subtitle = '', toastTitle = message) => {
       if (settledRef.current) return;
       settledRef.current = true;
       clearFaceDeadline();
@@ -378,7 +378,7 @@ export default function FaceScanOverlay({
         setToastInfo({
           key: `error-${Date.now()}`,
           type: 'error',
-          title: message,
+          title: toastTitle,
           subtitle,
           time: formatWibTime(new Date()),
         });
@@ -490,7 +490,7 @@ export default function FaceScanOverlay({
             const state = getDailyState(match.username, recordsRef.current, todayStr());
             const attDecision = attendanceRequestDecision({ requestedType, state, name: match.name });
             if (!attDecision.ok) {
-              triggerError(attDecision.title, attDecision.subtitle);
+              triggerError(attDecision.title, '', attDecision.toastTitle || attDecision.title);
             } else if (scanElapsed >= UNKNOWN_FACE_TIMEOUT_MS) {
               if (!guardRef.current) {
                 triggerError('Pemeriksaan lokasi belum selesai', 'Coba lagi.');
