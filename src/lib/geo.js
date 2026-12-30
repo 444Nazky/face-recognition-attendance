@@ -3,7 +3,7 @@ import { getLocations, isValidCoord } from './office.js';
 
 const EARTH_RADIUS_M = 6371000;
 const GEOFENCE_KEY = 'absensi.geofenceEnabled';
-export const MAX_GPS_ACCURACY_M = 50;
+export const MAX_GPS_ACCURACY_M = 120;
 const LocationSecurity = registerPlugin('LocationSecurity');
 
 export function validateGpsAccuracy(accuracy, maxMeters = MAX_GPS_ACCURACY_M) {

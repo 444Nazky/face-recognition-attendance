@@ -43,10 +43,11 @@ describe('validasi GPS mobile', () => {
   });
 
   it('menolak akurasi GPS buruk atau tidak tersedia', () => {
-    expect(MAX_GPS_ACCURACY_M).toBe(50);
+    expect(MAX_GPS_ACCURACY_M).toBe(120);
     expect(validateGpsAccuracy(10)).toMatchObject({ ok: true, accuracy: 10 });
+    expect(validateGpsAccuracy(100)).toMatchObject({ ok: true, accuracy: 100 });
     expect(validateGpsAccuracy(null)).toMatchObject({ ok: false });
-    expect(validateGpsAccuracy(80)).toMatchObject({ ok: false });
+    expect(validateGpsAccuracy(150)).toMatchObject({ ok: false });
   });
 
   it('menolak koordinat yang tidak valid', () => {
@@ -70,7 +71,7 @@ describe('validasi GPS mobile', () => {
   });
 
   it('menolak akurasi buruk walau berada di dalam radius', async () => {
-    stubGeolocation({ latitude: -2.95, longitude: 112.22, accuracy: 75 });
+    stubGeolocation({ latitude: -2.95, longitude: 112.22, accuracy: 150 });
     await expect(verifyGeofence()).rejects.toThrow(/Akurasi GPS terlalu rendah/);
   });
 
@@ -82,7 +83,7 @@ describe('validasi GPS mobile', () => {
       .toMatchObject({ ok: true, status: 'inside', locationId: 'kantor' });
     expect(resolveLocationState({ coords: { ...fresh, timestamp: 1000 }, locations: office, geofenceEnabled: true, now: 60000 }))
       .toMatchObject({ ok: false, status: 'stale' });
-    expect(resolveLocationState({ coords: { ...fresh, accuracy: 90 }, locations: office, geofenceEnabled: true, now: 10000 }))
+    expect(resolveLocationState({ coords: { ...fresh, accuracy: 150 }, locations: office, geofenceEnabled: true, now: 10000 }))
       .toMatchObject({ ok: false, status: 'weak' });
     expect(resolveLocationState({ coords: { ...fresh, lat: -2.9, lng: 112.9 }, locations: office, geofenceEnabled: true, now: 10000 }))
       .toMatchObject({ ok: false, status: 'outside' });
