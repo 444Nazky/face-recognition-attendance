@@ -27,7 +27,8 @@ import { getLocations, saveLocations } from '../lib/office.js';
 import { getCurrentCoordinates, isGeofenceEnabled, resolveLocationState, setGeofenceEnabled } from '../lib/geo.js';
 import { useLocationMonitor } from '../lib/useLocationMonitor.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
-import { downloadAndInstallApk } from '../lib/apkupdate.js';
+import { downloadAndInstallApk, getInstalledAppVersion } from '../lib/apkupdate.js';
+import { isDifferentAppVersion } from '../lib/appVersion.js';
 import {
   FACE_EMBEDDING_MODEL,
   MATCH_SCORE_THRESHOLD,
@@ -421,11 +422,51 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
   const [draftName, setDraftName] = useState(serverName);
   const [draftUrl, setDraftUrl] = useState(endpoint);
   const [updating, setUpdating] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState({
+    loading: true,
+    installed: '',
+    latest: '',
+    canUpdate: false,
+    error: '',
+  });
   const [banner, setBanner] = useState(false);
   const bannerTimer = useRef(null);
 
   useEffect(() => setName(serverName), [serverName]);
   useEffect(() => setUrl(endpoint), [endpoint]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setUpdateInfo((prev) => ({ ...prev, loading: true, error: '' }));
+      const local = await getInstalledAppVersion();
+      try {
+        const info = await api.appVersion(endpoint);
+        if (!active) return;
+        const latest = String(info?.latest || '').trim();
+        const canUpdate = Boolean(info?.url && isDifferentAppVersion(local.version, latest));
+        setUpdateInfo({
+          loading: false,
+          installed: String(local.version || ''),
+          latest,
+          canUpdate,
+          error: info?.url ? '' : 'Belum ada berkas aplikasi di server.',
+        });
+      } catch (err) {
+        if (!active) return;
+        setUpdateInfo({
+          loading: false,
+          installed: String(local.version || ''),
+          latest: '',
+          canUpdate: false,
+          error: err?.message || 'Gagal memeriksa versi server.',
+        });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [endpoint]);
   useEffect(() => () => {
     if (bannerTimer.current) clearTimeout(bannerTimer.current);
   }, []);
@@ -448,7 +489,7 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
   }
 
   async function applyUpdate() {
-    if (updating) return;
+    if (updating || !updateInfo.canUpdate) return;
     setUpdating(true);
     const startedAt = Date.now();
     try {
@@ -575,12 +616,27 @@ function ServerPage({ endpoint, serverName, syncRun, onSaveEndpoint, syncing, on
           type="button"
           className="btn ghost sm-btn"
           onClick={applyUpdate}
-          disabled={updating}
+          disabled={updating || updateInfo.loading || !updateInfo.canUpdate}
           aria-busy={updating}
+          title={
+            updateInfo.canUpdate
+              ? `Perbarui ke versi ${updateInfo.latest}`
+              : 'Aplikasi sudah versi terbaru'
+          }
         >
           {updating ? <span className="spinner dark" /> : <Icon name="download" size={14} />}
           <span>{updating ? 'Memproses...' : 'Update'}</span>
         </button>
+      </div>
+
+      <div className={`update-version-hint${updateInfo.canUpdate ? ' available' : ''}${updateInfo.error ? ' error' : ''}`} role="status">
+        {updateInfo.loading
+          ? 'Memeriksa versi aplikasi...'
+          : updateInfo.error
+            ? `Gagal memeriksa versi: ${updateInfo.error}`
+            : updateInfo.canUpdate
+              ? `Pembaruan tersedia: versi terpasang ${updateInfo.installed || '-'}, server ${updateInfo.latest}`
+              : `Versi terpasang ${updateInfo.installed || '-'} sudah terbaru${updateInfo.latest ? ` (${updateInfo.latest})` : ''}`}
       </div>
 
       {syncRun && (
@@ -1394,6 +1450,11 @@ export default function MobileApp() {
     try {
       const info = await api.appVersion(endpoint);
       if (!info?.url) throw new Error('Belum ada berkas aplikasi di server.');
+      const installed = await getInstalledAppVersion();
+      if (!isDifferentAppVersion(installed.version, info.latest)) {
+        notify('Aplikasi sudah memakai versi terbaru.', 'info');
+        return;
+      }
       const base = endpoint.replace(/\/api\/?$/, '');
       const res = await downloadAndInstallApk(`${base}${info.url}`);
       notify(
