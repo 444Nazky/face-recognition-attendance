@@ -2717,6 +2717,166 @@ body:has(.m-shell) {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+.home-map-canvas-wrap {
+  height: 260px;
+}
+.home-map-canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.home-map-canvas:active {
+  cursor: grabbing;
+}
+.home-map-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.home-map-status.weak {
+  color: var(--warning-ink);
+  background: var(--warning-soft);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+.home-map-info {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 3;
+  width: 72%;
+  max-width: 260px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(10, 18, 32, 0.92);
+  color: #e2e8f0;
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.45);
+  backdrop-filter: blur(8px);
+}
+.home-map-info-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.home-map-info-who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.home-map-info-who strong {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8fafc;
+  overflow-wrap: anywhere;
+}
+.home-map-info-who span {
+  font-size: 9px;
+  color: #94a3b8;
+  overflow-wrap: anywhere;
+}
+.home-map-info-close {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.home-map-info-body {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+.home-map-info-body p {
+  margin: 0;
+}
+.home-map-info-body b {
+  color: #f8fafc;
+}
+.home-map-info-body .mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9px;
+}
+.home-map-credit {
+  position: absolute;
+  left: 56px;
+  bottom: 4px;
+  z-index: 2;
+  font-size: 9px;
+  color: rgba(148, 163, 184, 0.85);
+  pointer-events: none;
+}
+:root[data-theme='light'] .home-map-focus-btn,
+:root[data-theme='light'] .home-map-icon-btn {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #e2e8f0;
+  color: #334155;
+}
+:root[data-theme='light'] .home-map-icon-btn {
+  color: #2563eb;
+}
+:root[data-theme='light'] .home-map-info {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+:root[data-theme='light'] .home-map-info-who strong,
+:root[data-theme='light'] .home-map-info-body b {
+  color: #0f172a;
+}
+:root[data-theme='light'] .home-map-info-body {
+  color: #475569;
+}
+:root[data-theme='light'] .home-map-info-close {
+  background: #f1f5f9;
+  color: #475569;
+}
+:root[data-theme='light'] .home-map-credit {
+  color: #64748b;
+}
+.location-gate {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+.location-gate.blocked {
+  border-color: rgba(239, 68, 68, 0.3);
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+.location-gate > .ic,
+.location-gate > .spinner {
+  flex: none;
+  margin-top: 1px;
+}
+.location-gate-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.location-gate-info strong {
+  font-size: 12px;
+  font-weight: 700;
+}
+.location-gate-info span {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--sec);
+  overflow-wrap: anywhere;
+}
 
 .clock-card {
   display: flex;
@@ -3473,12 +3633,12 @@ body:has(.m-shell) {
 .scan-toast-body {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 10px 12px;
 }
 .scan-toast-icon {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   flex: none;
   border-radius: 50%;
   display: grid;
@@ -3502,7 +3662,7 @@ body:has(.m-shell) {
   line-height: 1.25;
 }
 .scan-toast-info strong {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: #ffffff;
   white-space: nowrap;
@@ -3510,19 +3670,21 @@ body:has(.m-shell) {
   text-overflow: ellipsis;
 }
 .scan-toast.is-error .scan-toast-info strong {
-  white-space: normal;
-  line-height: 1.3;
+  white-space: pre-line;
+  line-height: 1.25;
+  overflow: visible;
+  text-overflow: clip;
 }
 .scan-toast-info span {
-  font-size: 12px;
+  font-size: 11px;
   color: #cbd5e1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 .scan-toast-time {
   flex: none;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: #34d399;
   font-variant-numeric: tabular-nums;
