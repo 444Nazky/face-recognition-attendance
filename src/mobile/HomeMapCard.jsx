@@ -236,23 +236,27 @@ export default function HomeMapCard({
     [],
   );
 
-  const placesKey = places.map((p) => p.id).join('|');
-  const fitKey = `${placesKey}:${position ? 'gps' : 'nogps'}`;
+  const placesKey = places
+    .map((p) => `${p.id}:${p.lat}:${p.lng}:${p.radiusMeters}`)
+    .join('|');
+  // View hanya di-fit ke titik admin (bukan ke posisi GPS) agar titik tidak
+  // terlihat berpindah saat GPS masuk/hilang atau akurasinya berubah.
+  const fitKey = placesKey || 'empty';
   useEffect(() => {
     if (width <= 0) return;
     if (!viewReadyRef.current || fittedKeyRef.current !== fitKey) {
       fittedKeyRef.current = fitKey;
       viewReadyRef.current = true;
       viewRef.current = fitAllView(
-        position?.lat ?? places[0]?.lat ?? -2.95,
-        position?.lng ?? places[0]?.lng ?? 112.22,
+        places[0]?.lat ?? -2.95,
+        places[0]?.lng ?? 112.22,
         places,
         width,
-        Boolean(position),
+        false,
       );
       drawRef.current();
     }
-    // Sengaja tidak tergantung position.lat/lng: GPS masuk tidak mereset view.
+    // Sengaja tidak tergantung pada position/GPS agar peta stabil.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey, width, places.length]);
 
