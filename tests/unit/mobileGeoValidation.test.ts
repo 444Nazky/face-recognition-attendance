@@ -8,6 +8,7 @@ vi.mock('@capacitor/core', () => ({
 
 import {
   MAX_GPS_ACCURACY_M,
+  resolveLocationState,
   validateCoordinates,
   validateGpsAccuracy,
   verifyGeofence,
@@ -71,5 +72,21 @@ describe('validasi GPS mobile', () => {
   it('menolak akurasi buruk walau berada di dalam radius', async () => {
     stubGeolocation({ latitude: -2.95, longitude: 112.22, accuracy: 75 });
     await expect(verifyGeofence()).rejects.toThrow(/Akurasi GPS terlalu rendah/);
+  });
+
+  it('resolveLocationState mewajibkan lokasi segar, akurat, dan di dalam area aktif', () => {
+    const fresh = { lat: -2.95, lng: 112.22, accuracy: 10, timestamp: 10000 };
+    expect(resolveLocationState({ coords: null, locations: office, geofenceEnabled: true, now: 11000 }))
+      .toMatchObject({ ok: false, status: 'missing' });
+    expect(resolveLocationState({ coords: fresh, locations: office, geofenceEnabled: true, now: 10000 }))
+      .toMatchObject({ ok: true, status: 'inside', locationId: 'kantor' });
+    expect(resolveLocationState({ coords: { ...fresh, timestamp: 1000 }, locations: office, geofenceEnabled: true, now: 60000 }))
+      .toMatchObject({ ok: false, status: 'stale' });
+    expect(resolveLocationState({ coords: { ...fresh, accuracy: 90 }, locations: office, geofenceEnabled: true, now: 10000 }))
+      .toMatchObject({ ok: false, status: 'weak' });
+    expect(resolveLocationState({ coords: { ...fresh, lat: -2.9, lng: 112.9 }, locations: office, geofenceEnabled: true, now: 10000 }))
+      .toMatchObject({ ok: false, status: 'outside' });
+    expect(resolveLocationState({ coords: { ...fresh, lat: -2.9, lng: 112.9 }, locations: office, geofenceEnabled: false, now: 10000 }))
+      .toMatchObject({ ok: true, status: 'free' });
   });
 });

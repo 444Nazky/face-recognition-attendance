@@ -6,6 +6,20 @@ export const TILE_SIZE = 256;
 const images = new Map();
 const failed = new Set();
 
+export function unproject(x, y, worldSize) {
+  const lng = (x / worldSize) * 360 - 180;
+  const n = Math.PI - (2 * Math.PI * y) / worldSize;
+  const lat = (180 / Math.PI) * Math.atan(Math.sinh(n));
+  return {
+    lat: Math.max(-85, Math.min(85, lat)),
+    lng: Math.max(-180, Math.min(180, lng)),
+  };
+}
+
+export function clampZoom(zoom, min = 4, max = 17) {
+  return Math.max(min, Math.min(max, zoom));
+}
+
 export function project(lng, lat, worldSize) {
   const clamped = Math.max(-85, Math.min(85, lat));
   const sin = Math.sin((clamped * Math.PI) / 180);

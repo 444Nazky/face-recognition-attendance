@@ -2,116 +2,180 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import {
   TILE_SIZE,
+  clampZoom,
   clearFailedTiles,
   ensureTile,
   getTile,
   metersPerPixelAt,
+  pickScale,
   project,
+  unproject,
 } from '../lib/offlineMap.js';
-import { distanceMeters, getCurrentCoordinates } from '../lib/geo.js';
+import { loadIndonesiaMap } from '../lib/indonesiaMap.js';
+import { distanceMeters, resolveLocationState } from '../lib/geo.js';
 
-const MIN_ZOOM = 14;
+const MAP_HEIGHT = 260;
+const MIN_ZOOM = 4;
 const MAX_ZOOM = 17;
-const MAP_HEIGHT = 190;
-const POSITION_REFRESH_MS = 8000;
+const PREFERRED_SCALE_METERS = 200;
+// Ukuran dunia tetap untuk cache Path2D peta vektor (hemat CPU saat animasi).
+const REF_WORLD_SIZE = TILE_SIZE * 2 ** 8;
 
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
+function formatDistance(meters) {
+  if (!Number.isFinite(Number(meters))) return '-';
+  const value = Number(meters);
+  return value >= 1000 ? `${(value / 1000).toFixed(1)} km` : `${Math.round(value)} m`;
 }
 
-function validSites(locations) {
-  return (Array.isArray(locations) ? locations : []).filter((site) => {
-    if (!site) return false;
-    const lat = Number(site.lat);
-    const lng = Number(site.lng);
-    return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-  });
+function validPlaces(locations) {
+  const list = Array.isArray(locations) ? locations : [];
+  return list
+    .filter((site) => {
+      if (!site) return false;
+      const lat = Number(site.lat);
+      const lng = Number(site.lng);
+      return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    })
+    .map((site) => ({
+      id: String(site.id || `${site.name || 'lokasi'}-${site.lat}-${site.lng}`),
+      name: String(site.name || 'Area geofence'),
+      subtitle: String(site.note || ''),
+      lat: Number(site.lat),
+      lng: Number(site.lng),
+      radiusMeters: Math.max(Number(site.radius) || 0, 25),
+      active: site.active !== false && site.active !== 0 && site.active !== 'false',
+    }));
 }
 
-function fitView(fences, position, width, height) {
-  const points = [];
-  for (const site of fences) {
-    const lat = Number(site.lat);
-    const lng = Number(site.lng);
-    const radius = Math.max(Number(site.radius) || 100, 40);
-    const dLat = radius / 111320;
-    const dLng = radius / (111320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
-    points.push({ lat: lat + dLat, lng: lng + dLng }, { lat: lat - dLat, lng: lng - dLng });
+function fitAllView(lat, lng, places, width, hasPosition = true) {
+  const widthSafe = width > 0 ? width : 360;
+  if (!places.length) {
+    return hasPosition ? { lat, lng, zoom: 16 } : { lat: -2.95, lng: 112.22, zoom: 12 };
   }
-  if (position) {
-    const accuracy = Math.max(Number(position.accuracy) || 0, 25);
-    const dLat = accuracy / 111320;
-    const dLng = accuracy / (111320 * Math.max(0.2, Math.cos((position.lat * Math.PI) / 180)));
-    points.push(
-      { lat: position.lat + dLat, lng: position.lng + dLng },
-      { lat: position.lat - dLat, lng: position.lng - dLng }
-    );
-  }
-  if (!points.length || width <= 0 || height <= 0) return null;
-  let minLat = Infinity;
-  let maxLat = -Infinity;
-  let minLng = Infinity;
-  let maxLng = -Infinity;
-  for (const point of points) {
-    minLat = Math.min(minLat, point.lat);
-    maxLat = Math.max(maxLat, point.lat);
-    minLng = Math.min(minLng, point.lng);
-    maxLng = Math.max(maxLng, point.lng);
-  }
-  const lat = (minLat + maxLat) / 2;
-  const lng = (minLng + maxLng) / 2;
-  const pad = 18;
-  for (let zoom = MAX_ZOOM; zoom >= MIN_ZOOM; zoom -= 1) {
-    const worldSize = TILE_SIZE * 2 ** zoom;
-    const a = project(minLng, maxLat, worldSize);
-    const b = project(maxLng, minLat, worldSize);
-    if (Math.abs(b.x - a.x) <= width - pad * 2 && Math.abs(b.y - a.y) <= height - pad * 2) {
-      return { lat, lng, zoom };
+  const startLat = hasPosition ? lat : places[0].lat;
+  const startLng = hasPosition ? lng : places[0].lng;
+  let minLat = startLat;
+  let maxLat = startLat;
+  let minLng = startLng;
+  let maxLng = startLng;
+  const include = (pLat, pLng, radiusMeters) => {
+    const latPad = (radiusMeters + 60) / 111320;
+    const lngPad = (radiusMeters + 60) / (111320 * Math.max(0.2, Math.cos((pLat * Math.PI) / 180)));
+    minLat = Math.min(minLat, pLat - latPad);
+    maxLat = Math.max(maxLat, pLat + latPad);
+    minLng = Math.min(minLng, pLng - lngPad);
+    maxLng = Math.max(maxLng, pLng + lngPad);
+  };
+  for (const place of places) include(place.lat, place.lng, place.radiusMeters);
+  const centerLat = (minLat + maxLat) / 2;
+  const centerLng = (minLng + maxLng) / 2;
+  const latSpan = (maxLat - minLat) * 111320;
+  const lngSpan = (maxLng - minLng) * 111320 * Math.cos((centerLat * Math.PI) / 180);
+  const metersPerPixel = (Math.max(latSpan, lngSpan, 120) / Math.min(widthSafe, MAP_HEIGHT)) * 1.18;
+  const rawZoom = Math.log2(
+    (156543.03392 * Math.cos((centerLat * Math.PI) / 180)) / Math.max(metersPerPixel, 0.01),
+  );
+  return {
+    lat: centerLat,
+    lng: centerLng,
+    zoom: clampZoom(Math.round(rawZoom * 10) / 10, MIN_ZOOM, MAX_ZOOM),
+  };
+}
+
+function focusZoomForPlace(place) {
+  const radius = Math.max(place.radiusMeters, 25);
+  const metersPerPixel = radius / 48;
+  const raw = Math.log2(
+    (156543.03392 * Math.cos((place.lat * Math.PI) / 180)) / Math.max(metersPerPixel, 0.05),
+  );
+  return clampZoom(Math.max(12, Math.min(17, Math.round(raw * 10) / 10)), MIN_ZOOM, MAX_ZOOM);
+}
+
+function buildMapPath(geometries, worldSize) {
+  const path = new Path2D();
+  for (const geometry of geometries) {
+    const polygons =
+      geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+    for (const polygon of polygons) {
+      for (const ring of polygon) {
+        for (let i = 0; i < ring.length; i += 1) {
+          const point = project(ring[i][0], ring[i][1], worldSize);
+          if (i === 0) path.moveTo(point.x, point.y);
+          else path.lineTo(point.x, point.y);
+        }
+        path.closePath();
+      }
     }
   }
-  return { lat, lng, zoom: MIN_ZOOM };
+  return path;
 }
 
-export default function HomeMapCard({ locations = [] }) {
+export default function HomeMapCard({
+  locations = [],
+  position = null,
+  locationPhase = 'checking',
+  geofenceEnabled = true,
+  theme = 'dark',
+}) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
-  const canvasSizeRef = useRef({ width: 0, height: 0 });
-  const viewRef = useRef(null);
-  const fittedPositionRef = useRef(false);
-  const fittedFenceRef = useRef(false);
-  const [width, setWidth] = useState(0);
-  const [view, setView] = useState(null);
-  const [position, setPosition] = useState(null);
-  const [positionLoaded, setPositionLoaded] = useState(false);
-  const [tileTick, setTileTick] = useState(0);
-
-  const sites = useMemo(() => validSites(locations), [locations]);
-  const fences = useMemo(() => {
-    const active = sites.filter((site) => site.active !== false && site.active !== 0);
-    return active.length ? active : sites;
-  }, [sites]);
-
-  const fenceState = useMemo(
-    () => fences.map((site) => {
-      const inside = position
-        ? distanceMeters(position.lat, position.lng, Number(site.lat), Number(site.lng)) <= Number(site.radius || 0)
-        : null;
-      return { site, inside };
-    }),
-    [fences, position]
+  const drawRef = useRef(() => {});
+  const viewRef = useRef({ lat: -2.95, lng: 112.22, zoom: 14 });
+  const viewReadyRef = useRef(false);
+  const fittedKeyRef = useRef('');
+  const hitTargetsRef = useRef([]);
+  const dragRef = useRef(null);
+  const pointersRef = useRef(new Map());
+  const pinchRef = useRef(null);
+  const animRef = useRef(null);
+  const mapPathsRef = useRef(null);
+  const pulseOnRef = useRef(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
 
+  const [width, setWidth] = useState(0);
+  const [tilesReady, setTilesReady] = useState(0);
+  const [map, setMap] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+
+  const places = useMemo(() => validPlaces(locations), [locations]);
+  const selectedPlace = selectedId ? places.find((p) => p.id === selectedId) || null : null;
+  const selectedDistance =
+    selectedPlace && position
+      ? distanceMeters(position.lat, position.lng, selectedPlace.lat, selectedPlace.lng)
+      : null;
+  const resolved = useMemo(
+    () => resolveLocationState({ coords: position, locations, geofenceEnabled }),
+    [position, locations, geofenceEnabled],
+  );
+  const dark = theme !== 'light';
+
   const status = useMemo(() => {
-    if (!fences.length) return { key: 'empty', label: 'Area belum diatur' };
-    if (!position) return { key: 'waiting', label: 'Mencari lokasi...' };
-    return fenceState.some((item) => item.inside)
-      ? { key: 'inside', label: 'Di dalam area' }
-      : { key: 'outside', label: 'Di luar area' };
-  }, [fences.length, position, fenceState]);
+    if (!places.length) return { key: 'empty', label: 'Area belum diatur' };
+    if (!position) {
+      return locationPhase === 'checking'
+        ? { key: 'waiting', label: 'Mencari lokasi...' }
+        : { key: 'outside', label: 'Lokasi belum terdeteksi' };
+    }
+    if (!resolved.ok) {
+      if (resolved.status === 'outside') return { key: 'outside', label: 'Di luar area' };
+      if (resolved.status === 'weak') return { key: 'weak', label: 'GPS lemah' };
+      return { key: 'waiting', label: 'Mencari lokasi...' };
+    }
+    return { key: 'inside', label: resolved.status === 'free' ? 'Lokasi terdeteksi' : 'Di dalam area' };
+  }, [places.length, position, locationPhase, resolved]);
 
   useEffect(() => {
-    viewRef.current = view;
-  }, [view]);
+    let alive = true;
+    void loadIndonesiaMap().then((data) => {
+      if (alive) setMap(data);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -124,217 +188,505 @@ export default function HomeMapCard({ locations = [] }) {
     return () => observer.disconnect();
   }, []);
 
-  const refreshPosition = useCallback(async () => {
-    const coords = await getCurrentCoordinates({ timeoutMs: 5000, maximumAgeMs: 10000 }).catch(() => null);
-    if (coords) setPosition(coords);
-    setPositionLoaded(true);
-    return coords;
-  }, []);
-
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      const coords = await getCurrentCoordinates({ timeoutMs: 5000, maximumAgeMs: 15000 }).catch(() => null);
-      if (!mounted) return;
-      if (coords) setPosition(coords);
-      setPositionLoaded(true);
-    };
-    load();
-    const id = setInterval(load, POSITION_REFRESH_MS);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') load();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      mounted = false;
-      clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, []);
-
-  useEffect(() => {
-    fittedPositionRef.current = false;
-    fittedFenceRef.current = false;
-  }, [locations]);
-
-  useEffect(() => {
-    if (width <= 0) return;
-    if (position && !fittedPositionRef.current) {
-      const next = fitView(fences, position, width, MAP_HEIGHT);
-      if (next) {
-        setView(next);
-        fittedPositionRef.current = true;
-        fittedFenceRef.current = true;
-      }
-      return;
-    }
-    if (!fittedFenceRef.current && fences.length) {
-      const next = fitView(fences, null, width, MAP_HEIGHT);
-      if (next) {
-        setView(next);
-        fittedFenceRef.current = true;
-      }
-    }
-  }, [width, fences, position]);
-
   useEffect(() => {
     const retry = () => {
       clearFailedTiles();
-      setTileTick((n) => n + 1);
+      setTilesReady((n) => n + 1);
     };
     window.addEventListener('online', retry);
     return () => window.removeEventListener('online', retry);
   }, []);
 
+  useEffect(() => {
+    mapPathsRef.current = null;
+  }, [map]);
+
+  const animateViewTo = useCallback((target, duration = 260) => {
+    if (animRef.current != null) cancelAnimationFrame(animRef.current);
+    const start = { ...viewRef.current };
+    if (!pulseOnRef.current || duration <= 0) {
+      viewRef.current = { ...target };
+      drawRef.current();
+      return;
+    }
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      viewRef.current = {
+        lat: start.lat + (target.lat - start.lat) * ease,
+        lng: start.lng + (target.lng - start.lng) * ease,
+        zoom: start.zoom + (target.zoom - start.zoom) * ease,
+      };
+      drawRef.current();
+      if (p < 1) animRef.current = requestAnimationFrame(step);
+      else {
+        animRef.current = null;
+        viewRef.current = { ...target };
+        drawRef.current();
+      }
+    };
+    animRef.current = requestAnimationFrame(step);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (animRef.current != null) cancelAnimationFrame(animRef.current);
+    },
+    [],
+  );
+
+  const placesKey = places.map((p) => p.id).join('|');
+  const fitKey = `${placesKey}:${position ? 'gps' : 'nogps'}`;
+  useEffect(() => {
+    if (width <= 0) return;
+    if (!viewReadyRef.current || fittedKeyRef.current !== fitKey) {
+      fittedKeyRef.current = fitKey;
+      viewReadyRef.current = true;
+      viewRef.current = fitAllView(
+        position?.lat ?? places[0]?.lat ?? -2.95,
+        position?.lng ?? places[0]?.lng ?? 112.22,
+        places,
+        width,
+        Boolean(position),
+      );
+      drawRef.current();
+    }
+    // Sengaja tidak tergantung position.lat/lng: GPS masuk tidak mereset view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitKey, width, places.length]);
+
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || width <= 0) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const height = MAP_HEIGHT;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    const pixelWidth = Math.round(width * dpr);
+    const pixelHeight = Math.round(MAP_HEIGHT * dpr);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    canvasSizeRef.current = { width, height };
+    canvas.style.height = `${MAP_HEIGHT}px`;
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#0b1120';
-    ctx.fillRect(0, 0, width, height);
-
-    const current = viewRef.current;
-    if (!current) return;
-    const zoom = clamp(current.zoom, MIN_ZOOM, MAX_ZOOM);
+    const view = viewRef.current;
+    const zoom = clampZoom(view.zoom, MIN_ZOOM, MAX_ZOOM);
     const worldSize = TILE_SIZE * 2 ** zoom;
-    const mpp = metersPerPixelAt(current.lat, zoom);
-    const center = project(current.lng, current.lat, worldSize);
-    const left = center.x - width / 2;
-    const top = center.y - height / 2;
+    const metersPerPixel = metersPerPixelAt(view.lat, zoom);
+    const centerPx = project(view.lng, view.lat, worldSize);
+    const left = centerPx.x - width / 2;
+    const top = centerPx.y - MAP_HEIGHT / 2;
 
-    const startX = Math.floor(left / TILE_SIZE);
-    const endX = Math.floor((left + width) / TILE_SIZE);
-    const startY = Math.floor(top / TILE_SIZE);
-    const endY = Math.floor((top + height) / TILE_SIZE);
-    const maxIndex = 2 ** zoom - 1;
-    let drawn = 0;
-    for (let tx = startX; tx <= endX; tx += 1) {
-      for (let ty = startY; ty <= endY; ty += 1) {
-        if (ty < 0 || ty > maxIndex) continue;
-        const wrappedX = ((tx % (maxIndex + 1)) + maxIndex + 1) % (maxIndex + 1);
-        const key = `${zoom}/${wrappedX}/${ty}`;
-        const image = getTile(key);
-        if (image) {
-          ctx.drawImage(image, tx * TILE_SIZE - left, ty * TILE_SIZE - top, TILE_SIZE, TILE_SIZE);
-          drawn += 1;
+    context.clearRect(0, 0, width, MAP_HEIGHT);
+    context.fillStyle = dark ? '#0a1220' : '#f8fafc';
+    context.fillRect(0, 0, width, MAP_HEIGHT);
+
+    // Grid latar selalu ada, termasuk saat offline total.
+    context.strokeStyle = dark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.28)';
+    context.lineWidth = 1;
+    const grid = 32;
+    for (let x = 0; x <= width; x += grid) {
+      context.beginPath();
+      context.moveTo(x + 0.5, 0);
+      context.lineTo(x + 0.5, MAP_HEIGHT);
+      context.stroke();
+    }
+    for (let y = 0; y <= MAP_HEIGHT; y += grid) {
+      context.beginPath();
+      context.moveTo(0, y + 0.5);
+      context.lineTo(width, y + 0.5);
+      context.stroke();
+    }
+
+    // Peta dasar vektor Indonesia (Natural Earth) yang dibundel di APK.
+    if (map && map.land.length > 0) {
+      if (!mapPathsRef.current) {
+        mapPathsRef.current = {
+          land: buildMapPath(map.land, REF_WORLD_SIZE),
+          provinces: buildMapPath(map.provinces, REF_WORLD_SIZE),
+        };
+      }
+      const paths = mapPathsRef.current;
+      const scale = worldSize / REF_WORLD_SIZE;
+      context.save();
+      context.translate(-left, -top);
+      context.scale(scale, scale);
+      context.fillStyle = dark ? '#16243a' : '#e2e8f0';
+      context.fill(paths.land, 'evenodd');
+      context.strokeStyle = dark ? '#39506e' : '#94a3b8';
+      context.lineWidth = 1.1 / Math.max(scale, 0.0001);
+      context.stroke(paths.land);
+      if (zoom >= 5 && map.provinces.length > 0) {
+        context.strokeStyle = dark ? 'rgba(100, 135, 170, 0.55)' : 'rgba(148, 163, 184, 0.55)';
+        context.lineWidth = 0.8 / Math.max(scale, 0.0001);
+        context.stroke(paths.provinces);
+      }
+      context.restore();
+    }
+
+    // Ubin OSM offline hanya tersedia di z14–17; di luar itu cukup vektor+grid.
+    const tileZoom = Math.floor(zoom);
+    const tileScale = Math.pow(2, zoom - tileZoom);
+    const tileScreenSize = TILE_SIZE * tileScale;
+    let drawnTiles = 0;
+    if (tileZoom >= 14 && tileZoom <= 17) {
+      const startX = Math.floor(left / tileScreenSize);
+      const endX = Math.floor((left + width) / tileScreenSize);
+      const startY = Math.floor(top / tileScreenSize);
+      const endY = Math.floor((top + MAP_HEIGHT) / tileScreenSize);
+      const maxIndex = 2 ** tileZoom - 1;
+      for (let tx = startX; tx <= endX; tx += 1) {
+        for (let ty = startY; ty <= endY; ty += 1) {
+          if (ty < 0 || ty > maxIndex) continue;
+          const wrappedX = ((tx % (maxIndex + 1)) + maxIndex + 1) % (maxIndex + 1);
+          const key = `${tileZoom}/${wrappedX}/${ty}`;
+          const image = getTile(key);
+          if (image) {
+            context.drawImage(
+              image,
+              tx * tileScreenSize - left,
+              ty * tileScreenSize - top,
+              tileScreenSize,
+              tileScreenSize,
+            );
+            drawnTiles += 1;
+          } else {
+            ensureTile(key, () => setTilesReady((n) => n + 1));
+          }
+        }
+      }
+    }
+    if (drawnTiles > 0 && dark) {
+      context.fillStyle = 'rgba(5, 8, 15, 0.36)';
+      context.fillRect(0, 0, width, MAP_HEIGHT);
+    }
+    if (drawnTiles === 0) {
+      context.strokeStyle = dark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.25)';
+      for (let ring = 1; ring <= 3; ring += 1) {
+        context.beginPath();
+        context.arc(width / 2, MAP_HEIGHT / 2, ring * 42, 0, Math.PI * 2);
+        context.stroke();
+      }
+    }
+
+    const markers = [];
+
+    // Layer 1: lingkaran radius semua lokasi (selalu hijau; lebih pekat saat
+    // petugas berada di dalam radius).
+    for (const place of places) {
+      const px = project(place.lng, place.lat, worldSize);
+      const x = px.x - left;
+      const y = px.y - top;
+      const dist = position
+        ? distanceMeters(
+            { latitude: position.lat, longitude: position.lng },
+            { latitude: place.lat, longitude: place.lng },
+          )
+        : Number.POSITIVE_INFINITY;
+      const inside = Boolean(position) && dist <= place.radiusMeters;
+      const circleR = Math.max(place.radiusMeters / metersPerPixel, 4);
+      const selected = place.id === selectedId;
+      context.beginPath();
+      context.arc(x, y, circleR, 0, Math.PI * 2);
+      context.fillStyle = inside ? 'rgba(16, 185, 129, 0.20)' : 'rgba(16, 185, 129, 0.10)';
+      context.fill();
+      context.lineWidth = selected ? 2.8 : inside ? 2 : 1.7;
+      context.strokeStyle = selected
+        ? 'rgba(52, 211, 153, 0.98)'
+        : inside
+          ? 'rgba(5, 150, 105, 0.92)'
+          : 'rgba(16, 185, 129, 0.72)';
+      context.stroke();
+      markers.push({ place, x, y, inside });
+    }
+
+    // Layer 2: pin lokasi + label nama singkat di samping pin.
+    const hits = [];
+    for (const marker of markers) {
+      const { place, x, y, inside } = marker;
+      const selected = place.id === selectedId;
+      const pinColor = selected ? '#2563ea' : inside ? '#059669' : '#dc2626';
+      context.save();
+      context.shadowColor = 'rgba(15, 23, 42, 0.4)';
+      context.shadowBlur = 6;
+      context.beginPath();
+      context.arc(x, y, 8, 0, Math.PI * 2);
+      context.fillStyle = '#ffffff';
+      context.fill();
+      context.restore();
+      context.beginPath();
+      context.arc(x, y, 5.5, 0, Math.PI * 2);
+      context.fillStyle = pinColor;
+      context.fill();
+
+      const label = place.name.length > 22 ? `${place.name.slice(0, 21)}…` : place.name;
+      context.font = 'bold 10px system-ui, sans-serif';
+      const textW = context.measureText(label).width;
+      const bx = Math.min(width - textW - 10, x + 11);
+      const by = Math.max(4, y - 18);
+      if (bx > -20 && by < MAP_HEIGHT) {
+        context.fillStyle = dark ? 'rgba(10, 18, 32, 0.78)' : 'rgba(255, 255, 255, 0.86)';
+        if (typeof context.roundRect === 'function') {
+          context.beginPath();
+          context.roundRect(bx - 3, by, textW + 6, 13, 4);
+          context.fill();
         } else {
-          ensureTile(key, () => setTileTick((n) => n + 1));
+          context.fillRect(bx - 3, by, textW + 6, 13);
+        }
+        context.fillStyle = dark ? '#e2e8f0' : '#0f172a';
+        context.textAlign = 'left';
+        context.textBaseline = 'middle';
+        context.fillText(label, bx, by + 7);
+      }
+      hits.push({ id: place.id, x, y, r: 20 });
+    }
+    hitTargetsRef.current = hits;
+
+    // Layer 3: posisi petugas (akurasi + titik biru + radar pulse).
+    if (position) {
+      const officerPx = project(position.lng, position.lat, worldSize);
+      const officerX = officerPx.x - left;
+      const officerY = officerPx.y - top;
+      const accuracy = Number(position.accuracy) || 0;
+      if (accuracy > 0) {
+        context.beginPath();
+        context.arc(officerX, officerY, Math.max(accuracy / metersPerPixel, 4), 0, Math.PI * 2);
+        context.fillStyle = 'rgba(37, 99, 234, 0.14)';
+        context.fill();
+        context.strokeStyle = 'rgba(37, 99, 234, 0.45)';
+        context.lineWidth = 1;
+        context.stroke();
+      }
+      context.save();
+      context.shadowColor = 'rgba(15, 23, 42, 0.35)';
+      context.shadowBlur = 6;
+      context.beginPath();
+      context.arc(officerX, officerY, 8, 0, Math.PI * 2);
+      context.fillStyle = '#ffffff';
+      context.fill();
+      context.restore();
+      context.beginPath();
+      context.arc(officerX, officerY, 5, 0, Math.PI * 2);
+      context.fillStyle = '#2563ea';
+      context.fill();
+
+      if (pulseOnRef.current) {
+        const cycle = (Date.now() % 2400) / 2400;
+        for (let k = 0; k < 2; k += 1) {
+          const phase = (cycle + k / 2) % 1;
+          context.beginPath();
+          context.arc(officerX, officerY, 9 + phase * 26, 0, Math.PI * 2);
+          context.strokeStyle = `rgba(37, 99, 234, ${(0.5 * (1 - phase)).toFixed(3)})`;
+          context.lineWidth = 2;
+          context.stroke();
         }
       }
     }
 
-    // Selubung navy agar peta menyatu dengan tema gelap, tanpa menghilangkan jalan/label.
-    ctx.fillStyle = drawn > 0 ? 'rgba(11, 17, 32, 0.56)' : '#0b1120';
-    ctx.fillRect(0, 0, width, height);
-    if (drawn === 0) {
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.9)';
-      ctx.lineWidth = 1;
-      for (let ring = 1; ring <= 3; ring += 1) {
-        ctx.beginPath();
-        ctx.arc(width / 2, height / 2, ring * 42, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-
-    // Lingkaran radius geofence + label nama area.
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const item of fenceState) {
-      const site = item.site;
-      const point = project(Number(site.lng), Number(site.lat), worldSize);
-      const x = point.x - left;
-      const y = point.y - top;
-      const radiusPx = Math.max(Number(site.radius) / mpp, 4);
-      const color = !position ? '#94a3b8' : item.inside ? '#10b981' : '#ef4444';
-      const fill = !position ? 'rgba(148, 163, 184, 0.10)' : item.inside ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.12)';
-      ctx.beginPath();
-      ctx.arc(x, y, radiusPx, 0, Math.PI * 2);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 5]);
-      ctx.strokeStyle = color;
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.arc(x, y, 4, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-
-      const label = String(site.name || 'Area geofence').slice(0, 28);
-      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
-      const textWidth = ctx.measureText(label).width;
-      const lx = clamp(x - textWidth / 2 - 6, 6, Math.max(6, width - textWidth - 12));
-      const ly = clamp(y - radiusPx - 22, 6, height - 22);
-      ctx.fillStyle = 'rgba(11, 17, 32, 0.82)';
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') ctx.roundRect(lx, ly, textWidth + 12, 18, 9);
-      else ctx.rect(lx, ly, textWidth + 12, 18);
-      ctx.fill();
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillText(label, lx + (textWidth + 12) / 2, ly + 9.5);
-    }
-
-    // Titik biru pengguna + lingkaran akurasi GPS.
-    if (position) {
-      const point = project(position.lng, position.lat, worldSize);
-      const x = point.x - left;
-      const y = point.y - top;
-      const accuracyPx = Math.max((Number(position.accuracy) || 0) / mpp, 6);
-      ctx.beginPath();
-      ctx.arc(x, y, accuracyPx, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(96, 165, 250, 0.55)';
-      ctx.stroke();
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-      ctx.shadowBlur = 6;
-      ctx.beginPath();
-      ctx.arc(x, y, 7, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.restore();
-      ctx.beginPath();
-      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#2563eb';
-      ctx.fill();
-    }
-
-    if (drawn > 0) {
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.font = '9px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
-      ctx.fillText('© OpenStreetMap', 8, height - 6);
-    }
-  }, [width, view, fenceState, position, tileTick]);
+    // Skala jarak di pojok kiri bawah.
+    const maxScalePixels = Math.max(0, width - 16);
+    const preferredPixels = PREFERRED_SCALE_METERS / metersPerPixel;
+    const scale =
+      preferredPixels >= 40 && preferredPixels <= maxScalePixels
+        ? { meters: PREFERRED_SCALE_METERS, pixels: preferredPixels }
+        : pickScale(metersPerPixel);
+    const scaleY = MAP_HEIGHT - 14;
+    context.strokeStyle = dark ? 'rgba(226, 232, 240, 0.7)' : 'rgba(15, 23, 42, 0.55)';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(12, scaleY);
+    context.lineTo(12 + scale.pixels, scaleY);
+    context.stroke();
+    context.fillStyle = dark ? 'rgba(226, 232, 240, 0.85)' : 'rgba(15, 23, 42, 0.75)';
+    context.font = '10px system-ui, sans-serif';
+    context.textAlign = 'left';
+    context.textBaseline = 'alphabetic';
+    context.fillText(
+      scale.meters >= 1000 ? `${scale.meters / 1000} km` : `${scale.meters} m`,
+      12,
+      scaleY - 5,
+    );
+  }, [dark, map, places, position, selectedId, tilesReady, width]);
 
   useEffect(() => {
+    drawRef.current = draw;
     draw();
-  }, [draw, tileTick]);
+  }, [draw]);
 
-  function focusAll() {
-    const next = fitView(fences, position, width, MAP_HEIGHT);
-    if (next) setView(next);
-  }
+  // Render ulang berkala untuk radar pulse & animasi view.
+  useEffect(() => {
+    if (!pulseOnRef.current) return undefined;
+    let raf = 0;
+    let last = 0;
+    let alive = true;
+    const loop = (now) => {
+      if (!alive) return;
+      if (!document.hidden && now - last > 50) {
+        last = now;
+        drawRef.current();
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+    };
+  }, []);
 
-  async function focusMe() {
-    const coords = (await refreshPosition()) || position;
-    if (coords) setView({ lat: coords.lat, lng: coords.lng, zoom: MAX_ZOOM });
-  }
+  const recenterToUser = () => {
+    if (!position) return;
+    setSelectedId(null);
+    animateViewTo({ lat: position.lat, lng: position.lng, zoom: 16 }, 240);
+  };
+
+  const fitAll = () => {
+    animateViewTo(
+      fitAllView(
+        position?.lat ?? places[0]?.lat ?? -2.95,
+        position?.lng ?? places[0]?.lng ?? 112.22,
+        places,
+        width || 360,
+        Boolean(position),
+      ),
+      260,
+    );
+  };
+
+  const localPoint = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+
+  const startPinch = () => {
+    const points = [...pointersRef.current.values()];
+    if (points.length < 2) return;
+    const [a, b] = points;
+    const view = viewRef.current;
+    pinchRef.current = {
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      zoom: view.zoom,
+      lat: view.lat,
+      lng: view.lng,
+      midX: (a.x + b.x) / 2,
+      midY: (a.y + b.y) / 2,
+    };
+    dragRef.current = null;
+  };
+
+  const onPointerDown = (event) => {
+    const point = localPoint(event);
+    pointersRef.current.set(event.pointerId, point);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* abaikan */
+    }
+    if (pointersRef.current.size === 1) {
+      dragRef.current = { x: point.x, y: point.y, moved: false, startView: { ...viewRef.current } };
+    } else {
+      startPinch();
+    }
+  };
+
+  const onPointerMove = (event) => {
+    const point = localPoint(event);
+    if (!pointersRef.current.has(event.pointerId)) return;
+    pointersRef.current.set(event.pointerId, point);
+    if (pointersRef.current.size >= 2) {
+      const pinch = pinchRef.current;
+      if (!pinch) {
+        startPinch();
+        return;
+      }
+      const points = [...pointersRef.current.values()];
+      const [a, b] = points;
+      const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      const nextZoom = clampZoom(pinch.zoom + Math.log2(distance / pinch.distance), MIN_ZOOM, MAX_ZOOM);
+      const ratio = Math.pow(2, nextZoom - pinch.zoom);
+      const oldWorld = TILE_SIZE * Math.pow(2, pinch.zoom);
+      const newWorld = TILE_SIZE * Math.pow(2, nextZoom);
+      const oldCenter = project(pinch.lng, pinch.lat, oldWorld);
+      const oldLeft = oldCenter.x - width / 2;
+      const oldTop = oldCenter.y - MAP_HEIGHT / 2;
+      const anchorWorldX = oldLeft + pinch.midX;
+      const anchorWorldY = oldTop + pinch.midY;
+      const midX = (a.x + b.x) / 2;
+      const midY = (a.y + b.y) / 2;
+      const newLeft = anchorWorldX * ratio - midX;
+      const newTop = anchorWorldY * ratio - midY;
+      const center = unproject(newLeft + width / 2, newTop + MAP_HEIGHT / 2, newWorld);
+      viewRef.current = { lat: center.lat, lng: center.lng, zoom: nextZoom };
+      drawRef.current();
+      return;
+    }
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = point.x - drag.x;
+    const dy = point.y - drag.y;
+    if (Math.hypot(dx, dy) > 6) drag.moved = true;
+    const worldSize = TILE_SIZE * Math.pow(2, drag.startView.zoom);
+    const startPx = project(drag.startView.lng, drag.startView.lat, worldSize);
+    const center = unproject(startPx.x - dx, startPx.y - dy, worldSize);
+    viewRef.current = { lat: center.lat, lng: center.lng, zoom: drag.startView.zoom };
+    drawRef.current();
+  };
+
+  const endDrag = (event) => {
+    const point = localPoint(event);
+    const wasSingle = pointersRef.current.size === 1;
+    const drag = dragRef.current;
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size === 0) {
+      pinchRef.current = null;
+      dragRef.current = null;
+      if (wasSingle && drag && !drag.moved) {
+        const hit = [...hitTargetsRef.current]
+          .reverse()
+          .find((t) => Math.hypot(t.x - point.x, t.y - point.y) <= t.r);
+        if (hit) {
+          setSelectedId(hit.id);
+          const target = places.find((p) => p.id === hit.id);
+          if (target) {
+            animateViewTo({ lat: target.lat, lng: target.lng, zoom: focusZoomForPlace(target) }, 240);
+          }
+        } else {
+          setSelectedId(null);
+        }
+      }
+      return;
+    }
+    const remaining = [...pointersRef.current.values()][0];
+    pinchRef.current = null;
+    if (remaining) {
+      dragRef.current = { x: remaining.x, y: remaining.y, moved: true, startView: { ...viewRef.current } };
+    }
+  };
+
+  const onWheel = (event) => {
+    event.preventDefault();
+    const point = localPoint(event);
+    const view = viewRef.current;
+    const nextZoom = clampZoom(view.zoom - event.deltaY * 0.002, MIN_ZOOM, MAX_ZOOM);
+    if (nextZoom === view.zoom) return;
+    const oldWorld = TILE_SIZE * Math.pow(2, view.zoom);
+    const newWorld = TILE_SIZE * Math.pow(2, nextZoom);
+    const oldCenter = project(view.lng, view.lat, oldWorld);
+    const oldLeft = oldCenter.x - width / 2;
+    const oldTop = oldCenter.y - MAP_HEIGHT / 2;
+    const anchorX = oldLeft + point.x;
+    const anchorY = oldTop + point.y;
+    const ratio = newWorld / oldWorld;
+    const center = unproject(
+      anchorX * ratio - point.x + width / 2,
+      anchorY * ratio - point.y + MAP_HEIGHT / 2,
+      newWorld,
+    );
+    viewRef.current = { lat: center.lat, lng: center.lng, zoom: nextZoom };
+    drawRef.current();
+  };
 
   return (
     <div className="card home-map-card">
@@ -349,20 +701,65 @@ export default function HomeMapCard({ locations = [] }) {
         </span>
       </div>
       <div className="home-map-canvas-wrap" ref={wrapRef}>
-        <canvas ref={canvasRef} className="home-map-canvas" role="img" aria-label="Peta lokasi offline" />
-        {!view && positionLoaded && (
-          <div className="home-map-empty">
-            {fences.length ? 'Memuat peta...' : 'Belum ada lokasi geofence'}
+        <canvas
+          ref={canvasRef}
+          className="home-map-canvas"
+          style={{ height: `${MAP_HEIGHT}px` }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onWheel={onWheel}
+          role="img"
+          aria-label="Peta interaktif lokasi aktif dan area geofence"
+        />
+
+        {selectedPlace && (
+          <div className="home-map-info">
+            <div className="home-map-info-head">
+              <div className="home-map-info-who">
+                <strong>{selectedPlace.name}</strong>
+                {selectedPlace.subtitle && <span>{selectedPlace.subtitle}</span>}
+              </div>
+              <button
+                type="button"
+                className="home-map-info-close"
+                onClick={() => setSelectedId(null)}
+                aria-label="Tutup info lokasi"
+              >
+                <Icon name="x" size={11} />
+              </button>
+            </div>
+            <div className="home-map-info-body">
+              <p>
+                Radius: <b>{Math.round(selectedPlace.radiusMeters)} m</b>
+              </p>
+              <p className="mono">
+                {selectedPlace.lat.toFixed(5)}, {selectedPlace.lng.toFixed(5)}
+              </p>
+              <p>
+                Jarak: <b>{formatDistance(selectedDistance)}</b>
+              </p>
+            </div>
           </div>
         )}
+
         <div className="home-map-tools">
-          <button type="button" className="home-map-focus-btn" onClick={focusAll}>
+          <button type="button" className="home-map-focus-btn" onClick={fitAll} title="Fokus semua area">
             Fokus Semua
           </button>
-          <button type="button" className="home-map-icon-btn" onClick={focusMe} aria-label="Fokus ke posisi GPS">
+          <button
+            type="button"
+            className="home-map-icon-btn"
+            onClick={recenterToUser}
+            disabled={!position}
+            aria-label="Fokus ke posisi GPS"
+            title={position ? 'Kembali ke posisi GPS' : 'GPS belum tersedia'}
+          >
             <Icon name="target" size={16} />
           </button>
         </div>
+        <span className="home-map-credit">© OpenStreetMap</span>
       </div>
     </div>
   );

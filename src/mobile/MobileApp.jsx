@@ -24,7 +24,8 @@ import {
   todayStr,
 } from '../lib/store.js';
 import { getLocations, saveLocations } from '../lib/office.js';
-import { getCurrentCoordinates, setGeofenceEnabled } from '../lib/geo.js';
+import { getCurrentCoordinates, isGeofenceEnabled, resolveLocationState, setGeofenceEnabled } from '../lib/geo.js';
+import { useLocationMonitor } from '../lib/useLocationMonitor.js';
 import { assertAutomaticTime } from '../lib/timeguard.js';
 import { downloadAndInstallApk } from '../lib/apkupdate.js';
 import {
@@ -225,9 +226,31 @@ function waitAtMostMs(promise, ms) {
 }
 
 /* ---------------- Home ---------------- */
-function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan, scanStarting, scanStartStep, locations }) {
+function HomePage({
+  syncData,
+  clockMs,
+  online,
+  theme,
+  onToggleTheme,
+  onScan,
+  scanStarting,
+  scanStartStep,
+  locations,
+  location,
+  geofenceEnabled = true,
+}) {
   const users = syncData.users || [];
   const withFace = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
+  const locationBlocked = !location?.resolved?.ok;
+  const locationChecking = location?.phase === 'checking';
+  const locationReason = location?.resolved?.reason || location?.error || 'Lokasi belum terdeteksi. Aktifkan GPS dan izin lokasi.';
+  const locationTitle = locationChecking
+    ? 'Mencari lokasi...'
+    : location?.resolved?.status === 'outside'
+      ? 'Di luar area'
+      : location?.resolved?.status === 'weak'
+        ? 'GPS lemah'
+        : 'Lokasi belum terdeteksi';
 
   return (
     <div className="m-page home-page">
@@ -270,7 +293,27 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan, sca
         </div>
       </div>
 
-      <HomeMapCard locations={locations} />
+      <HomeMapCard
+        locations={locations}
+        position={location?.coords || null}
+        locationPhase={location?.phase || 'checking'}
+        geofenceEnabled={geofenceEnabled}
+        theme={theme}
+      />
+
+      {locationBlocked && (
+        <div className={`location-gate ${locationChecking ? 'checking' : 'blocked'}`} role="status" aria-live="polite">
+          {locationChecking ? (
+            <span className="spinner scan-spinner" />
+          ) : (
+            <Icon name="alert" size={16} />
+          )}
+          <div className="location-gate-info">
+            <strong>{locationTitle}</strong>
+            <span>{locationChecking ? 'Tunggu hingga GPS menemukan lokasi Anda.' : locationReason}</span>
+          </div>
+        </div>
+      )}
 
       <div className="grow" />
 
@@ -291,7 +334,7 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan, sca
         <button
           className="btn primary big"
           onClick={() => onScan('in')}
-          disabled={Boolean(scanStarting)}
+          disabled={Boolean(scanStarting) || locationBlocked}
           aria-busy={scanStarting === 'in'}
         >
           {scanStarting === 'in' ? <span className="spinner" /> : <Icon name="check" size={19} />}
@@ -300,7 +343,7 @@ function HomePage({ syncData, clockMs, online, theme, onToggleTheme, onScan, sca
         <button
           className="btn primary big"
           onClick={() => onScan('out')}
-          disabled={Boolean(scanStarting)}
+          disabled={Boolean(scanStarting) || locationBlocked}
           aria-busy={scanStarting === 'out'}
         >
           {scanStarting === 'out' ? <span className="spinner" /> : <Icon name="logout" size={19} />}
@@ -945,6 +988,8 @@ export default function MobileApp() {
   const [securityIssue, setSecurityIssue] = useState(null);
   const [geofence, setGeofence] = useState(null);
   const [locations, setLocationsState] = useState(() => getLocations());
+  const [geofenceEnabled, setGeofenceEnabledState] = useState(() => isGeofenceEnabled());
+  const locationMonitor = useLocationMonitor({ locations, geofenceEnabled });
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(getTheme);
   const toastTimer = useRef(null);
@@ -1029,7 +1074,10 @@ export default function MobileApp() {
         saveLocations(res.locations);
         setLocationsState(res.locations);
       }
-      if (typeof res.settings?.geofenceEnabled === 'boolean') setGeofenceEnabled(res.settings.geofenceEnabled);
+      if (typeof res.settings?.geofenceEnabled === 'boolean') {
+        setGeofenceEnabled(res.settings.geofenceEnabled);
+        setGeofenceEnabledState(res.settings.geofenceEnabled);
+      }
       const data = setSyncData(res.serverTime, users);
       setSyncDataState(data);
       return data;
@@ -1284,7 +1332,10 @@ export default function MobileApp() {
         const faces = users.filter((u) => (u.faceDescriptors || []).length > 0).length;
         const sameData = JSON.stringify(users) === JSON.stringify(localUsers);
         if (Array.isArray(res.locations)) saveLocations(res.locations);
-        if (typeof res.settings?.geofenceEnabled === 'boolean') setGeofenceEnabled(res.settings.geofenceEnabled);
+        if (typeof res.settings?.geofenceEnabled === 'boolean') {
+          setGeofenceEnabled(res.settings.geofenceEnabled);
+          setGeofenceEnabledState(res.settings.geofenceEnabled);
+        }
 
         await minCheck;
 
@@ -1378,7 +1429,8 @@ export default function MobileApp() {
     const users = syncData.users || [];
     // Ambil GPS paralel sejak layar scan dibuka agar tidak menahan
     // "Memverifikasi identitas..." saat wajah sudah terverifikasi.
-    const coordsPromise = getCurrentCoordinates({ timeoutMs: 3500, maximumAgeMs: 30000 })
+    const coordsPromise = getCurrentCoordinates({ timeoutMs: 5000, maximumAgeMs: 0 })
+      .then((coords) => (coords ? { ...coords, timestamp: Date.now() } : null))
       .catch(() => null);
 
     // Hasil capture native diproses di JS lalu dikirim balik ke Activity
@@ -1425,12 +1477,41 @@ export default function MobileApp() {
               status: 'error',
               kind: attDecision.kind,
               title: attDecision.title,
+              toastTitle: attDecision.toastTitle || attDecision.title,
               subtitle: attDecision.subtitle,
             };
           } else {
-          const mode = attDecision.type;
           const resolvedCoords = await waitAtMostMs(coordsPromise, 700);
-          const currentGeofence = resolvedCoords || geofenceResult || geofence || null;
+          const fallbackGeofence = geofenceResult || geofence || null;
+          const candidateCoords = resolvedCoords
+            ? resolvedCoords
+            : fallbackGeofence && Number.isFinite(Number(fallbackGeofence.lat)) && Number.isFinite(Number(fallbackGeofence.lng))
+              ? {
+                  lat: Number(fallbackGeofence.lat),
+                  lng: Number(fallbackGeofence.lng),
+                  accuracy: fallbackGeofence.accuracy ?? null,
+                  timestamp: fallbackGeofence.timestamp || Date.now(),
+                }
+              : null;
+          const locationCheck = resolveLocationState({ coords: candidateCoords, locations, geofenceEnabled });
+          if (!locationCheck.ok) {
+            const outside = locationCheck.status === 'outside';
+            decision = {
+              status: 'error',
+              kind: 'location',
+              title: outside ? 'Di luar area' : 'Lokasi belum terdeteksi',
+              toastTitle: outside ? 'Di luar area' : 'Lokasi belum terdeteksi',
+              subtitle: locationCheck.reason || '',
+            };
+          } else {
+          const mode = attDecision.type;
+          const currentGeofence = {
+            lat: locationCheck.lat,
+            lng: locationCheck.lng,
+            accuracy: locationCheck.accuracy,
+            locationId: locationCheck.locationId || '',
+            locationName: locationCheck.locationName || '',
+          };
           const recordId = `${now.getTime()}-${match.username}-${mode}`;
           const photo = await stampNativePhoto(images[0], {
             timestamp: now,
@@ -1478,6 +1559,7 @@ export default function MobileApp() {
               position: match.position || '',
             },
           };
+          }
           }
         }
       } else {
@@ -1542,8 +1624,8 @@ export default function MobileApp() {
     }
   }
 
-  // Buka kamera scan; guard perangkat (GPS/waktu/fake GPS) ditunda dulu
-  // selama tahap development agar scan cepat.
+  // Buka kamera scan: wajib lokasi GPS valid (dan di dalam geofence bila
+  // geofencing aktif) sebelum kamera/scan wajah boleh dibuka.
   async function handleOpenScan(type) {
     if (scanStarting) return;
     const mode = type === 'out' ? 'out' : 'in';
@@ -1561,8 +1643,35 @@ export default function MobileApp() {
         setScanOpen(false);
         return;
       }
+      setScanStartStep('Memeriksa lokasi GPS...');
+      await new Promise((resolve) => {
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+        else setTimeout(resolve, 0);
+      });
+      const fix = await locationMonitor.refresh();
+      const checkedCoords = fix?.ok && fix.coords
+        ? { ...fix.coords, timestamp: Date.now() }
+        : null;
+      const locationCheck = resolveLocationState({ coords: checkedCoords, locations, geofenceEnabled });
+      if (!locationCheck.ok) {
+        setPage('home');
+        notify(locationCheck.reason || 'Lokasi belum terdeteksi. Aktifkan GPS lalu coba lagi.', 'error');
+        return;
+      }
+      const validatedGeofence = {
+        lat: locationCheck.lat,
+        lng: locationCheck.lng,
+        accuracy: locationCheck.accuracy,
+        locationId: locationCheck.locationId || '',
+        locationName: locationCheck.locationName || '',
+        geofence: locationCheck.locationName || '',
+        distance: locationCheck.distance ?? null,
+        radius: locationCheck.radius ?? null,
+        geofenceDisabled: locationCheck.status === 'free',
+        timestamp: Date.now(),
+      };
       setScanMode(mode);
-      setGeofence(null);
+      setGeofence(validatedGeofence);
       setScanGuardReady(true);
       setScanStartStep(mode === 'out' ? 'Menyiapkan kamera absen pulang...' : 'Menyiapkan kamera absen masuk...');
       await new Promise((resolve) => {
@@ -1571,7 +1680,7 @@ export default function MobileApp() {
       });
       const useNative = shouldUseNativeFaceScan(Capacitor);
       if (!ENABLE_DEVICE_GUARDS) {
-        if (useNative) await runNativeScan(mode, null);
+        if (useNative) await runNativeScan(mode, validatedGeofence);
         else setScanOpen(true);
         return;
       }
@@ -1580,7 +1689,7 @@ export default function MobileApp() {
       try {
         await Promise.all([assertAutomaticTime()]);
         setScanGuardReady(true);
-        if (useNative) await runNativeScan(mode, null);
+        if (useNative) await runNativeScan(mode, validatedGeofence);
       } catch (err) {
         setScanGuardReady(true);
         setScanOpen(false);
@@ -1593,6 +1702,15 @@ export default function MobileApp() {
       setScanStartStep('');
     }
   }
+
+  // Jika lokasi hilang/keluar area saat overlay scan web terbuka, scan ditutup.
+  useEffect(() => {
+    if (!scanOpen) return;
+    if (locationMonitor.phase !== 'checking' && !locationMonitor.resolved.ok) {
+      setScanOpen(false);
+      notify(locationMonitor.resolved.reason || 'Lokasi tidak valid.', 'error');
+    }
+  }, [scanOpen, locationMonitor.phase, locationMonitor.resolved.ok, locationMonitor.resolved.reason]);
 
   // Jika waktu otomatis dimatikan saat kamera terbuka, scan langsung ditutup.
   useEffect(() => {
@@ -1661,6 +1779,8 @@ export default function MobileApp() {
             scanStarting={scanStarting}
             scanStartStep={scanStartStep}
             locations={locations}
+            location={locationMonitor}
+            geofenceEnabled={geofenceEnabled}
           />
         )}
 

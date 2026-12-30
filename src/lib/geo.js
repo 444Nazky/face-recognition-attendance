@@ -114,6 +114,164 @@ export function getCurrentCoordinates(options = {}) {
   });
 }
 
+export const LOCATION_FRESH_MS = 12000;
+
+// Validasi lokasi mentah + geofence aktif. Dipakai monitor lokasi terus-menerus
+// (gaya G-Trip) dan sebelum membuka/menyimpan absensi.
+export function resolveLocationState({
+  coords = null,
+  locations = [],
+  geofenceEnabled = true,
+  now = Date.now(),
+  maxAgeMs = LOCATION_FRESH_MS,
+  maxAccuracy = MAX_GPS_ACCURACY_M,
+} = {}) {
+  if (!coords) {
+    return {
+      ok: false,
+      status: 'missing',
+      reason: 'Lokasi belum terdeteksi. Aktifkan GPS dan izin lokasi lalu tunggu hingga lokasi ditemukan.',
+    };
+  }
+  const coordCheck = validateCoordinates(coords.lat, coords.lng);
+  if (!coordCheck.ok) {
+    return { ok: false, status: 'missing', reason: coordCheck.reason };
+  }
+  if (coords.timestamp && Number.isFinite(Number(coords.timestamp)) && now - Number(coords.timestamp) > maxAgeMs) {
+    return {
+      ok: false,
+      status: 'stale',
+      reason: 'Lokasi belum diperbarui. Menunggu sinyal GPS terbaru...',
+    };
+  }
+  const accuracyCheck = validateGpsAccuracy(coords.accuracy, maxAccuracy);
+  if (!accuracyCheck.ok) {
+    return { ok: false, status: 'weak', reason: accuracyCheck.reason };
+  }
+  const cleanCoords = {
+    lat: coordCheck.lat,
+    lng: coordCheck.lng,
+    accuracy: accuracyCheck.accuracy,
+    timestamp: Number.isFinite(Number(coords.timestamp)) ? Number(coords.timestamp) : now,
+  };
+  if (geofenceEnabled === false) {
+    return {
+      ok: true,
+      status: 'free',
+      reason: '',
+      coords: cleanCoords,
+      lat: cleanCoords.lat,
+      lng: cleanCoords.lng,
+      accuracy: cleanCoords.accuracy,
+      locationId: '',
+      locationName: '',
+      location: null,
+      distance: null,
+      radius: null,
+      geofenceDisabled: true,
+    };
+  }
+  const sites = (Array.isArray(locations) ? locations : []).filter((site) => {
+    if (!site) return false;
+    const lat = Number(site.lat);
+    const lng = Number(site.lng);
+    return isValidCoord(lat, lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  });
+  const active =
+    sites.find((site) => site.active === true || site.active === 1 || site.active === 'true') ||
+    sites[0] ||
+    null;
+  if (!active) {
+    return {
+      ok: false,
+      status: 'empty',
+      reason: 'Lokasi kantor belum diatur. Minta admin mengisi titik geofence di dashboard Lokasi.',
+    };
+  }
+  const distance = distanceMeters(cleanCoords.lat, cleanCoords.lng, Number(active.lat), Number(active.lng));
+  const radius = Math.max(0, Number(active.radius) || 0);
+  const base = {
+    coords: cleanCoords,
+    lat: cleanCoords.lat,
+    lng: cleanCoords.lng,
+    accuracy: cleanCoords.accuracy,
+    locationId: active.id || '',
+    locationName: active.name || '',
+    location: active,
+    distance: Math.round(distance),
+    radius: Math.round(radius),
+  };
+  if (distance > radius) {
+    return {
+      ...base,
+      ok: false,
+      status: 'outside',
+      reason: `Di luar area ${active.name || 'kantor'}: ${Math.round(distance)} m dari titik kantor (maksimal ${Math.round(radius)} m).`,
+    };
+  }
+  return {
+    ...base,
+    ok: true,
+    status: 'inside',
+    reason: '',
+  };
+}
+
+// Ambil satu fix GPS terbaru lengkap dengan alasan bila gagal.
+export function getLocationFix(options = {}) {
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 6000;
+  const maximumAgeMs = Number.isFinite(Number(options.maximumAgeMs)) ? Number(options.maximumAgeMs) : 0;
+  return new Promise((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      resolve({ ok: false, status: 'unavailable', reason: 'Perangkat ini tidak mendukung GPS.' });
+      return;
+    }
+    let settled = false;
+    let timer = null;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(value);
+    };
+    timer = setTimeout(
+      () => finish({ ok: false, status: 'timeout', reason: 'Gagal membaca lokasi (timeout). Pindah ke area terbuka lalu coba lagi.' }),
+      timeoutMs + 250,
+    );
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const c = position?.coords || {};
+        const lat = Number(c.latitude);
+        const lng = Number(c.longitude);
+        const accuracy = Number(c.accuracy);
+        if (!validateCoordinates(lat, lng).ok) {
+          finish({ ok: false, status: 'invalid', reason: 'Koordinat GPS tidak valid.' });
+          return;
+        }
+        finish({
+          ok: true,
+          coords: {
+            lat,
+            lng,
+            accuracy: Number.isFinite(accuracy) && accuracy > 0 ? Math.round(accuracy) : null,
+            timestamp: Date.now(),
+          },
+        });
+      },
+      (err) => {
+        if (err?.code === 1) {
+          finish({ ok: false, status: 'permission', reason: 'Izin lokasi ditolak. Aktifkan izin lokasi untuk aplikasi ini.' });
+        } else if (err?.code === 3) {
+          finish({ ok: false, status: 'timeout', reason: 'Gagal membaca lokasi (timeout). Pindah ke area terbuka lalu coba lagi.' });
+        } else {
+          finish({ ok: false, status: 'unavailable', reason: 'Lokasi tidak tersedia. Pastikan GPS aktif.' });
+        }
+      },
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: maximumAgeMs },
+    );
+  });
+}
+
 export function getCurrentPosition() {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
