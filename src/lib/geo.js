@@ -114,7 +114,7 @@ export function getCurrentCoordinates(options = {}) {
   });
 }
 
-export const LOCATION_FRESH_MS = 12000;
+export const LOCATION_FRESH_MS = 30000;
 
 // Validasi lokasi mentah + geofence aktif. Dipakai monitor lokasi terus-menerus
 // (gaya G-Trip) dan sebelum membuka/menyimpan absensi.
@@ -218,9 +218,47 @@ export function resolveLocationState({
 }
 
 // Ambil satu fix GPS terbaru lengkap dengan alasan bila gagal.
-export function getLocationFix(options = {}) {
+export async function getLocationFix(options = {}) {
   const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 6000;
   const maximumAgeMs = Number.isFinite(Number(options.maximumAgeMs)) ? Number(options.maximumAgeMs) : 0;
+  // Di Android native, pakai plugin LocationManager semua provider (network +
+  // gps + fused). WebView geolocation high-accuracy sering menunggu GPS indoor
+  // lalu timeout padahal fix network sudah tersedia.
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const res = await LocationSecurity.getCurrentLocation({ timeoutMs });
+      const lat = Number(res?.latitude);
+      const lng = Number(res?.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        if (res?.isMock) {
+          return { ok: false, status: 'mock', reason: 'Fake GPS terdeteksi. Matikan lokasi palsu lalu coba lagi.' };
+        }
+        const accuracy = Number(res?.accuracy);
+        const ts = Number(res?.timestamp);
+        return {
+          ok: true,
+          coords: {
+            lat,
+            lng,
+            accuracy: Number.isFinite(accuracy) && accuracy > 0 ? Math.round(accuracy) : null,
+            timestamp: Number.isFinite(ts) && ts > 0 ? ts : Date.now(),
+          },
+        };
+      }
+    } catch (err) {
+      const code = err?.code || '';
+      if (code === 'NO_PERMISSION') {
+        return { ok: false, status: 'permission', reason: 'Izin lokasi ditolak. Aktifkan izin lokasi untuk aplikasi ini.' };
+      }
+      if (code === 'LOCATION_DISABLED') {
+        return { ok: false, status: 'disabled', reason: 'GPS/lokasi perangkat tidak aktif. Aktifkan lokasi lalu coba lagi.' };
+      }
+      if (code === 'LOCATION_UNAVAILABLE' || code === 'LOCATION_FAILED') {
+        return { ok: false, status: 'timeout', reason: 'Lokasi belum terdeteksi. Tunggu sinyal GPS lalu coba lagi.' };
+      }
+      // Plugin lama / error tak dikenal: coba fallback geolocation WebView.
+    }
+  }
   return new Promise((resolve) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       resolve({ ok: false, status: 'unavailable', reason: 'Perangkat ini tidak mendukung GPS.' });

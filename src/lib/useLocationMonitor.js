@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getLocationFix, resolveLocationState } from './geo.js';
+import { LOCATION_FRESH_MS, getLocationFix, resolveLocationState } from './geo.js';
 
 export const LOCATION_MONITOR_POLL_MS = 2500;
 
@@ -36,10 +36,21 @@ export function useLocationMonitor({
         if (res.ok) {
           setState({ phase: 'ok', coords: res.coords, error: '' });
         } else {
-          setState({
-            phase: 'error',
-            coords: null,
-            error: res.reason || 'Lokasi belum terdeteksi. Aktifkan GPS dan izin lokasi.',
+          setState((prev) => {
+            const keep =
+              prev.coords &&
+              Date.now() - Number(prev.coords.timestamp || 0) <= LOCATION_FRESH_MS &&
+              res.status !== 'permission' &&
+              res.status !== 'disabled' &&
+              res.status !== 'mock';
+            if (keep) {
+              return { ...prev, error: res.reason || prev.error || '' };
+            }
+            return {
+              phase: 'error',
+              coords: null,
+              error: res.reason || 'Lokasi belum terdeteksi. Aktifkan GPS dan izin lokasi.',
+            };
           });
         }
         return res;
