@@ -1,7 +1,10 @@
 package com.karyamas.absensi;
 
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -18,6 +21,26 @@ import java.net.URL;
 // tanpa melempar pengguna ke browser.
 @CapacitorPlugin(name = "ApkUpdater")
 public class ApkUpdaterPlugin extends Plugin {
+
+    @PluginMethod
+    public void getAppVersion(PluginCall call) {
+        try {
+            PackageManager pm = getContext().getPackageManager();
+            PackageInfo info;
+            if (Build.VERSION.SDK_INT >= 33) {
+                info = pm.getPackageInfo(getContext().getPackageName(), PackageManager.PackageInfoFlags.of(0));
+            } else {
+                info = pm.getPackageInfo(getContext().getPackageName(), 0);
+            }
+            JSObject ret = new JSObject();
+            ret.put("version", info.versionName == null ? "" : info.versionName);
+            long code = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : (long) info.versionCode;
+            ret.put("build", code);
+            call.resolve(ret);
+        } catch (Throwable err) {
+            call.reject(err.getMessage() == null ? "Gagal membaca versi aplikasi" : err.getMessage());
+        }
+    }
 
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
